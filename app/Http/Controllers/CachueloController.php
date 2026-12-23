@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Servicios\Cachuelo\Acuerdos;
+use App\Servicios\Cachuelo\Conversaciones;
 use App\Servicios\Cachuelo\Perfiles;
 use App\Servicios\Cachuelo\Portafolio;
 use App\Servicios\Cachuelo\Trabajos;
@@ -12,7 +14,8 @@ use Illuminate\Http\Request;
 
 /**
  * API de Cachuelo (/api/cachuelo): perfil profesional o cliente, requerimientos de trabajo, feed por cercanía,
- * profesionales cercanos y guardados. Conectar con un cliente es gratis; la comisión llega con los acuerdos (Fase 4).
+ * profesionales cercanos, guardados, portafolio, conversaciones, propuestas y acuerdos. Conversar es gratis; solo el
+ * profesional paga una comisión al cerrar un acuerdo (ver Cachuelo\Acuerdos).
  */
 class CachueloController extends Controlador
 {
@@ -136,5 +139,99 @@ class CachueloController extends Controlador
     {
         $bytes = Portafolio::imagen($r->user(), $id);
         return response($bytes, 200, ['Content-Type' => Imagenes::tipoMime($bytes), 'Cache-Control' => 'public, max-age=86400', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    // Conversaciones
+
+    public function postular(Request $r, int $id)
+    {
+        return response()->json(Conversaciones::postular($this->persona($r), $id, $r->input('texto')), 201);
+    }
+
+    public function invitar(Request $r, int $id)
+    {
+        return response()->json(Conversaciones::invitar($this->persona($r), $id, $r->input('trabajoId'), $r->input('texto')), 201);
+    }
+
+    public function conversaciones(Request $r)
+    {
+        return Conversaciones::lista($r->user());
+    }
+
+    public function noLeidos(Request $r)
+    {
+        return ['noLeidos' => Conversaciones::totalNoLeidos($r->user())];
+    }
+
+    public function conversacion(Request $r, int $id)
+    {
+        return Conversaciones::detalle($r->user(), $id, $r->query());
+    }
+
+    public function escribir(Request $r, int $id)
+    {
+        return response()->json(Conversaciones::escribir($this->persona($r), $id, $r->input('texto')), 201);
+    }
+
+    /** El archivo llega como cuerpo de la petición (como las fotos del portafolio); el nombre, en ?nombre=. */
+    public function adjuntar(Request $r, int $id)
+    {
+        return response()->json(Conversaciones::adjuntar($this->persona($r), $id, $r->getContent(), $r->query('nombre')), 201);
+    }
+
+    /** Solo para quienes participan. Los PDF se descargan (no se abren en la página) y nada se interpreta como HTML. */
+    public function archivo(Request $r, int $id, int $mensaje)
+    {
+        $a = Conversaciones::archivo($r->user(), $id, $mensaje);
+        $imagen = str_starts_with((string) $a['tipo'], 'image/');
+        $nombre = rawurlencode((string) $a['nombre']);
+        return response($a['bytes'], 200, [
+            'Content-Type' => $imagen ? $a['tipo'] : 'application/pdf',
+            'Content-Disposition' => ($imagen ? 'inline' : 'attachment')."; filename*=UTF-8''{$nombre}",
+            'Cache-Control' => 'private, max-age=86400', 'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+        ]);
+    }
+
+    public function llamar(Request $r, int $id)
+    {
+        return response()->json(Conversaciones::llamar($this->persona($r), $id, (bool) $r->boolean('video', true)), 201);
+    }
+
+    // Propuestas y acuerdos
+
+    public function proponer(Request $r, int $id)
+    {
+        return response()->json(Acuerdos::proponer($this->persona($r), $id, $r->all()), 201);
+    }
+
+    public function aceptar(Request $r, int $id, int $mensaje)
+    {
+        return Acuerdos::aceptar($this->persona($r), $id, $mensaje);
+    }
+
+    public function rechazar(Request $r, int $id, int $mensaje)
+    {
+        return Acuerdos::responder($this->persona($r), $id, $mensaje, 'rechazar');
+    }
+
+    public function retirar(Request $r, int $id, int $mensaje)
+    {
+        return Acuerdos::responder($this->persona($r), $id, $mensaje, 'retirar');
+    }
+
+    public function acuerdos(Request $r)
+    {
+        return Acuerdos::mios($r->user());
+    }
+
+    public function pagarAcuerdo(Request $r, int $id)
+    {
+        return Acuerdos::pagar($this->persona($r), $id);
+    }
+
+    public function cancelarAcuerdo(Request $r, int $id)
+    {
+        return Acuerdos::cancelar($this->persona($r), $id, $r->input('motivo'));
     }
 }

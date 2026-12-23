@@ -100,7 +100,8 @@ export function TarjetaTrabajo({ t, compacta = false, razones = true, pie, alGua
       <div className="cchTrabajoInsignias">
         {t.esMio ? <span className="cchPastilla azul">Tu publicación</span> : <InsigniaCercania c={t.cercania} />}
         {t.estado === "cerrado" && <span className="cchPastilla gris">Cerrado</span>}
-        {t.urgencia === "hoy" && t.estado !== "cerrado" && <span className="cchPastilla rojo">{u?.icono} Urgente</span>}
+        {t.estado === "acordado" && <span className="cchPastilla verde">🤝 Con acuerdo</span>}
+        {t.urgencia === "hoy" && t.estado === "publicado" && <span className="cchPastilla rojo">{u?.icono} Urgente</span>}
         <span className="cchEspacio" />
         <BotonGuardar t={t} alCambiar={alGuardar} />
       </div>

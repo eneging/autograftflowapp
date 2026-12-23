@@ -28,6 +28,17 @@ export function costoEnvio(firmantes: number, varios = false, t: Tarifas = TARIF
   return (base + extra) / 100;
 }
 
+/**
+ * Comisión de Cachuelo que paga el profesional al cerrar un acuerdo: el porcentaje del total, entre el mínimo y el
+ * máximo, y nunca más que el total. Igual que Saldo::comision.
+ */
+export function comision(total: number, t: Tarifas = TARIFAS): number {
+  const c = centavos(total);
+  if (c <= 0) return 0;
+  const monto = Math.round((c * t.comision.porcentaje) / 100);
+  return Math.min(Math.max(monto, centavos(t.comision.minimo)), centavos(t.comision.maximo), c) / 100;
+}
+
 /** Cuántas veces alcanza el saldo para un cobro (0 si el cobro es gratis o no alcanza). */
 export function alcanzaPara(saldo: number, costo: number): number {
   return costo > 0 ? Math.floor(centavos(saldo) / centavos(costo)) : 0;

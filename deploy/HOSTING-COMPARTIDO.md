@@ -85,6 +85,14 @@ Si el comando `php` es otra versión, usa la ruta completa que indique tu hostin
 
 Comprueba que funciona abriendo `https://tu-dominio.com/api/salud`: debe responder `{"ok":true}`.
 
+**Tareas programadas (obligatorio):** en cPanel → *Tareas Cron*, agrega una tarea que se ejecute **cada minuto**:
+
+```bash
+cd ~/autograflow && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Con ella se envían los correos pendientes del Libro de Reclamaciones, se acreditan los bonos de referidos y se vencen los acuerdos de Cachuelo que esperaban saldo. Usa la misma ruta de `php` que en los comandos de arriba.
+
 ## 5. Mercado Pago
 
 1. Entra a <https://www.mercadopago.com/developers/panel>, crea una aplicación (Checkout Pro) y copia el **Access Token** en `MP_ACCESS_TOKEN`.
@@ -104,7 +112,7 @@ Las imágenes se suben como **privadas**: no tienen una dirección pública. Aut
 
 Respalda dos cosas:
 - **La base de datos:** cPanel → *Copias de seguridad*, o exportándola con phpMyAdmin.
-- **La carpeta `storage/app`:** tiene los PDF originales y firmados.
+- **La carpeta `storage/app`:** tiene los PDF originales y firmados, y los PDF que se envían por el chat de Cachuelo.
 
 Las imágenes ya quedan guardadas en Cloudinary.
 
@@ -115,3 +123,4 @@ Las imágenes ya quedan guardadas en Cloudinary.
 3. **Versión del 22 de diciembre de 2026 (saldo en lugar de planes):** respalda la base antes. Esta migración necesita Terminal (o la Tarea Cron de cPanel con el mismo comando), porque convierte en PHP lo que quedaba de cada plan de pago y de los documentos comprados en saldo y da el bono de bienvenida a las cuentas existentes; no hay un SQL equivalente. Después ejecuta `php artisan saldo:cerrar-suscripciones` (o usa «Cerrar suscripciones antiguas» en `/admin`) para cancelar en Mercado Pago las suscripciones del plan Básico. Si un cobro de esas suscripciones llega tarde, se suma al saldo y la suscripción se cancela sola.
 4. **Versión con la base de Cachuelo (Fase 2):** la migración crea las tablas de Cachuelo y carga el catálogo de lugares (unos 48 000 registros, unos segundos). También necesita Terminal o la Tarea Cron, porque la carga se hace en PHP. Si más adelante cambia `resources/shared/geo/lugares.json`, vuelve a cargarlo con `php artisan cachuelo:lugares`; no toca perfiles ni trabajos.
 5. **Versión con la app de Cachuelo (Fase 3):** la migración crea la tabla `portafolio` (fotos de los profesionales; se guardan donde ya se guardan las imágenes: Cloudinary si está configurado o `storage`). «Mis documentos» se mueve de `/app` a `/app/documentos`: los enlaces viejos a `/app` ahora abren el inicio de Cachuelo, desde donde se llega a los documentos con un clic.
+6. **Versión con los mensajes de Cachuelo (Fase 4):** la migración crea las tablas `conversaciones`, `mensajes` y `acuerdos`. Las fotos del chat se guardan donde ya se guardan las imágenes; los PDF del chat, en `storage/app/private/cachuelo/chat` (respáldalos junto con `storage`). Revisa que exista la tarea programada `schedule:run` (paso 4): vence los acuerdos que esperaban saldo. Las llamadas usan Jitsi Meet (`meet.jit.si`); para usar otro servidor, cambia `llamadas.servidor` en `resources/shared/cachuelo.json`.

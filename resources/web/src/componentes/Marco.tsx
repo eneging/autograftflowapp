@@ -72,6 +72,7 @@ const ICONOS: Record<string, ReactNode> = {
   explorar: <><circle cx="10" cy="10" r="6.5" {...trazo} /><path d="m12.8 7.2-1.6 4-4 1.6 1.6-4z" {...trazo} /></>,
   maletin: <><rect x="3" y="6.5" width="14" height="9.5" rx="1.8" {...trazo} /><path d="M7.5 6.5V5a1.2 1.2 0 0 1 1.2-1.2h2.6A1.2 1.2 0 0 1 12.5 5v1.5M3 10.5h14" {...trazo} /></>,
   pin: <><path d="M10 17s5-4.6 5-8.7A5 5 0 0 0 5 8.3C5 12.4 10 17 10 17z" {...trazo} /><circle cx="10" cy="8.3" r="1.8" {...trazo} /></>,
+  chat: <><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v6a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3h0A1.5 1.5 0 0 1 4 11.5z" {...trazo} /><path d="M7 7.6h6M7 10h4" {...trazo} /></>,
   megafono: <><path d="M4 8.2v3.6h2.5L13 15V5L6.5 8.2z" {...trazo} /><path d="M15.5 8a3 3 0 0 1 0 4M6.5 11.8 7.6 16" {...trazo} /></>,
 };
 export const Icono = ({ n, tam = 18 }: { n: keyof typeof ICONOS; tam?: number }) => (
@@ -119,7 +120,7 @@ export function Marco({ children }: { children: ReactNode }) {
   const portada = RUTAS_PORTADA.test(pathname) || (usuario === null && RUTAS_CACHUELO_PUBLICAS.test(pathname));
   const firmante = RUTAS_FIRMANTE.test(pathname);
   // Editor y «Organizar PDF»: usan todo el ancho que deja la barra lateral (abierta o plegada).
-  const ancho = pathname.startsWith("/app/d/") || pathname.startsWith("/app/pdf") || pathname.startsWith("/app/flow-tools");
+  const ancho = pathname.startsWith("/app/d/") || pathname.startsWith("/app/pdf") || pathname.startsWith("/app/flow-tools") || pathname.startsWith("/app/mensajes");
   useEffect(() => {
     document.body.classList.toggle("conPortada", portada);
     window.scrollTo({ top: 0 });
@@ -163,6 +164,7 @@ function tituloRuta(pathname: string) {
   if (pathname === "/app/explorar") return "Explorar";
   if (pathname.startsWith("/app/publicar")) return pathname === "/app/publicar" ? "Publicar un trabajo" : "Editar publicación";
   if (pathname === "/app/mis-trabajos") return "Mis trabajos";
+  if (pathname.startsWith("/app/mensajes")) return "Mensajes";
   if (pathname.startsWith("/t/")) return "Trabajo";
   if (pathname.startsWith("/p/")) return "Perfil público";
   if (pathname.startsWith("/app/pdf")) return "Organizar PDF";
@@ -198,6 +200,7 @@ function BotonVerDocumento() {
 
 function ConLateral({ ancho, children }: { ancho: boolean; children: ReactNode }) {
   const { usuario } = usarSesion();
+  const { noLeidos } = usarCachuelo();
   const { pathname } = useLocation();
   const [plegada, setPlegada] = useState(() => { try { return localStorage.getItem(CLAVE_LATERAL) === "1"; } catch { return false; } });
   const [abierta, setAbierta] = useState(false); // celular: la barra lateral se abre encima
@@ -210,7 +213,9 @@ function ConLateral({ ancho, children }: { ancho: boolean; children: ReactNode }
       <div className="afVelo" onClick={() => setAbierta(false)} aria-hidden />
       <div className="afContenido">
         <div className="afTopbar">
-          <button type="button" className="botonIcono soloMovil" aria-label="Abrir menú" onClick={() => setAbierta(true)}><Icono n="menu" /></button>
+          <button type="button" className="botonIcono soloMovil cchMenuGlobo" aria-label={noLeidos ? `Abrir menú (${noLeidos} mensajes sin leer)` : "Abrir menú"} onClick={() => setAbierta(true)}>
+            <Icono n="menu" />{noLeidos > 0 && <i aria-hidden />}
+          </button>
           {plegada && <button type="button" className="botonIcono soloEscritorio" title="Mostrar barra lateral" aria-label="Mostrar barra lateral" onClick={() => setPlegada(false)}><Icono n="menu" /></button>}
           <nav className="migas" aria-label="Ruta">
             <Link to="/app">{usuario?.invitado ? "Invitado" : usuario?.cuenta || "Mi espacio"}</Link>
@@ -293,6 +298,7 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
   const [menuCuenta, setMenuCuenta] = useState(false);
   const [verOrganizar, setVerOrganizar] = useState(false);
   const { accesos: favoritos } = usarFavoritos();
+  const { noLeidos } = usarCachuelo();
   const caja = useRef<HTMLDivElement>(null);
   const intro = usarIntroLogo();
   // Los documentos recientes se actualizan al cambiar de página (p. ej. al crear o enviar uno).
@@ -310,8 +316,11 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
     return () => document.removeEventListener("pointerdown", fuera);
   }, [menuCuenta]);
   if (!usuario) return null;
-  const item = (icono: keyof typeof ICONOS, texto: string, a: string, activo = pathname === a) => (
-    <Link to={a} className={`navItem ${activo ? "activo" : ""}`}><Icono n={icono} /><span>{texto}</span></Link>
+  const item = (icono: keyof typeof ICONOS, texto: string, a: string, activo = pathname === a, globo = 0) => (
+    <Link to={a} className={`navItem ${activo ? "activo" : ""}`}>
+      <Icono n={icono} /><span>{texto}</span>
+      {globo > 0 && <b className="navGlobo" aria-label={`${globo} sin leer`}>{globo > 99 ? "99+" : globo}</b>}
+    </Link>
   );
   const inicial = (usuario.invitado ? "I" : usuario.nombre.trim()[0] || "A").toUpperCase();
   return (
@@ -355,6 +364,7 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
         {item("inicio", "Inicio", "/app")}
         {item("explorar", "Explorar", "/app/explorar")}
         {!usuario.invitado && item("megafono", "Publicar", "/app/publicar", pathname.startsWith("/app/publicar"))}
+        {!usuario.invitado && item("chat", "Mensajes", "/app/mensajes", pathname.startsWith("/app/mensajes"), noLeidos)}
         {!usuario.invitado && item("maletin", "Mis trabajos", "/app/mis-trabajos")}
         {!usuario.invitado && item("usuario", "Mi perfil", "/app/perfil")}
       </nav>

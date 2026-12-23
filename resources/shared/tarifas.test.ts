@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TARIFAS, alcanzaPara, costoEnvio, formatoPrecio, type Tarifas } from "./tarifas";
+import { TARIFAS, alcanzaPara, comision, costoEnvio, formatoPrecio, type Tarifas } from "./tarifas";
 
 // Los mismos casos que prueba Laravel (tests/Feature/SaldoTest.php): la página y el servidor deben cobrar lo mismo.
 describe("tarifas", () => {
@@ -49,5 +49,16 @@ describe("tarifas", () => {
     expect(TARIFAS.bienvenida.monto).toBeGreaterThan(0);
     expect(TARIFAS.recargas.minimo).toBeLessThanOrEqual(Math.min(...TARIFAS.recargas.montos));
     expect(TARIFAS.recargas.maximo).toBeGreaterThanOrEqual(Math.max(...TARIFAS.recargas.montos));
+  });
+
+  // Con las tarifas reales (5 %, mínimo 1, máximo 40): los mismos casos que SaldoTest::test_comision_de_cachuelo.
+  it("la comisión de Cachuelo: porcentaje entre el mínimo y el máximo, nunca más que el total", () => {
+    expect(TARIFAS.comision).toMatchObject({ porcentaje: 5, minimo: 1, maximo: 40 });
+    expect(comision(150)).toBe(7.5);
+    expect(comision(30.3)).toBe(1.52);
+    expect(comision(10)).toBe(1);
+    expect(comision(0.5)).toBe(0.5);
+    expect(comision(1000)).toBe(40);
+    expect(comision(0)).toBe(0);
   });
 });

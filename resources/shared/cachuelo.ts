@@ -68,12 +68,17 @@ export interface Trabajo {
   presupuesto: number | null; formaPago: IdFormaPago; urgencia: IdUrgencia; fecha: string | null;
   /** El lugar del trabajo, sin GPS: los trabajos se ubican por el centro de su lugar. */
   placeId: string; ubicacion: Ubicacion; lugarTexto: string; alcance: Alcance; alcanceTexto: string;
-  estado: "publicado" | "cerrado"; publicadoEn: string; cerradoEn: string | null;
+  /** acordado: tiene un acuerdo vigente (activo o esperando el saldo del profesional); sale del feed. */
+  estado: EstadoTrabajo; publicadoEn: string; cerradoEn: string | null;
   /** Para los demás, el nombre corto («Ana P.»). */
   cliente: { nombre: string; avatar: string | null };
   esMio: boolean; guardado: boolean;
-  /** Solo para quien lo publicó o si es pública. */
+  /** Para quien lo publicó, si es pública o para el profesional con un acuerdo activo. */
   direccion?: string | null; direccionVisible?: VisibilidadDireccion;
+  /** Detalle visto por un profesional: su conversación por este trabajo, si ya escribió. */
+  conversacionId?: number | null;
+  /** Detalle y «mis trabajos» de quien lo publicó: cuántos profesionales conversan por él. */
+  interesados?: number;
   /** null en «mis trabajos» y si no se sabe desde dónde mira la persona. */
   cercania: Cercania | null; razones: string[];
 }
@@ -106,6 +111,84 @@ export interface DatosTrabajo {
   /** Si falta, la del perfil. */
   ubicacion?: Ubicacion; alcance?: Alcance; direccion?: string | null; direccionVisible?: VisibilidadDireccion;
 }
+
+export type EstadoTrabajo = "publicado" | "acordado" | "cerrado";
+
+// ------------------------------------------------------------------ mensajes, propuestas y acuerdos (Fase 4)
+
+export type Rol = "cliente" | "profesional";
+export type TipoMensaje = "texto" | "propuesta" | "archivo" | "llamada" | "sistema";
+export type EstadoPropuesta = "pendiente" | "aceptada" | "rechazada" | "retirada" | "reemplazada" | "contraofertada" | "cerrada" | "vencida" | "cancelada";
+export type EstadoAcuerdo = "esperando_saldo" | "activo" | "vencido" | "cancelado";
+/** Formas de pago de una propuesta: todas menos «a convenir». Por hora, semana o mes llevan cantidad estimada. */
+export type FormaPropuesta = Exclude<IdFormaPago, "convenir">;
+export const CON_CANTIDAD: readonly IdFormaPago[] = ["hora", "semana", "mes"];
+export const UNIDADES: Record<string, [string, string]> = { hora: ["hora", "horas"], semana: ["semana", "semanas"], mes: ["mes", "meses"] };
+
+export interface Propuesta { precio: number; formaPago: FormaPropuesta; cantidad: number; total: number; estado: EstadoPropuesta }
+
+export interface Mensaje {
+  id: number; tipo: TipoMensaje; autor: "yo" | "otro" | "sistema"; texto: string | null; creadoEn: string;
+  propuesta?: Propuesta;
+  archivo?: { nombre: string; tipo: string; bytes: number; imagen: boolean; url: string };
+  llamada?: { url: string; video: boolean };
+}
+
+/** La otra persona: con nombre corto hasta que hay un acuerdo activo. */
+export interface OtraPersona { id: number; nombre: string; avatar: string | null; oficio: string | null }
+
+export interface ResumenConversacion {
+  id: number; rol: Rol;
+  trabajo: { id: number; titulo: string; estado: EstadoTrabajo };
+  otro: OtraPersona;
+  ultimo: { tipo: TipoMensaje; texto: string; mio: boolean; en: string | null } | null;
+  noLeidos: number;
+  /** Estado del acuerdo vigente de esta conversación, si hay. */
+  acuerdo: "esperando_saldo" | "activo" | null;
+}
+
+export interface Acuerdo {
+  id: number; estado: EstadoAcuerdo; conversacionId: number; trabajoId: number;
+  /** Total acordado (por hora, semana o mes: el total estimado). */
+  precio: number; formaPago: FormaPropuesta; cantidad: number;
+  /** Solo para el profesional (la paga él). */
+  comision: number | null; porcentaje: number | null;
+  venceEn: string | null; cobradoEn: string | null; canceladoEn: string | null;
+  canceladoPor: "cliente" | "profesional" | "sistema" | null; motivo: string | null; devuelto: boolean; creadoEn: string;
+}
+
+/** Lo que se comparte con un acuerdo activo. */
+export interface Contacto { nombre: string; telefono: string | null; direccion: string | null; lugarTexto: string | null; miTelefono: boolean }
+
+export interface DetalleConversacion {
+  conversacion: {
+    id: number; rol: Rol;
+    trabajo: { id: number; titulo: string; estado: EstadoTrabajo; presupuesto: number | null; formaPago: IdFormaPago; lugarTexto: string; modalidad: IdModalidad };
+    otro: OtraPersona & { verificado: boolean; esProfesional: boolean };
+    puedeProponer: boolean;
+    /** Por qué no se pueden enviar propuestas. */
+    motivo: string | null;
+    creadaEn: string | null;
+  };
+  mensajes: Mensaje[];
+  hayAnteriores: boolean;
+  /** Estado de todas las propuestas de la conversación (cambian sin mensajes nuevos). */
+  propuestas: Record<string, EstadoPropuesta>;
+  acuerdo: Acuerdo | null;
+  contacto: Contacto | null;
+  /** Hasta qué mensaje leyó la otra persona. */
+  leidoPorOtro: number;
+  /** Solo para el profesional: su saldo disponible (para la comisión). */
+  saldo: number | null;
+}
+
+export interface AcuerdoFila extends Acuerdo {
+  rol: Rol;
+  trabajo: { id: number; titulo: string; lugarTexto: string };
+  otro: { id: number; nombre: string; avatar: string | null };
+}
+
+export interface DatosPropuesta { precio: number; formaPago: FormaPropuesta; cantidad?: number; nota?: string }
 
 /** Lo que se envía al guardar el perfil (solo lo que cambia). */
 export type DatosPerfil = Partial<Omit<PerfilCachuelo, "lugarTexto" | "verificado">>;

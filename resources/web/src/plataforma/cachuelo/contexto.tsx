@@ -11,8 +11,16 @@ interface ContextoCachuelo {
   perfil: PerfilCachuelo | null | undefined;
   guardar: (d: DatosPerfil) => Promise<PerfilCachuelo>;
   recargar: () => Promise<void>;
+  /** Mensajes sin leer (el globo de «Mensajes» del menú). */
+  noLeidos: number;
+  refrescarNoLeidos: () => void;
 }
-const Contexto = createContext<ContextoCachuelo>({ perfil: undefined, guardar: async () => { throw new Error("Sin perfil"); }, recargar: async () => {} });
+const Contexto = createContext<ContextoCachuelo>({
+  perfil: undefined, guardar: async () => { throw new Error("Sin perfil"); }, recargar: async () => {}, noLeidos: 0, refrescarNoLeidos: () => {},
+});
+
+/** Cada cuánto se consultan los mensajes sin leer (solo con la pestaña visible): el hosting no tiene WebSockets. */
+const CADA_GLOBO = 30_000;
 
 export function CachueloProveedor({ children }: { children: ReactNode }) {
   const { usuario } = usarSesion();
@@ -25,12 +33,25 @@ export function CachueloProveedor({ children }: { children: ReactNode }) {
     try { setPerfil(await cachuelo.perfil()); } catch { setPerfil(null); }
   }, [clave]);
   useEffect(() => { setPerfil(undefined); recargar(); }, [recargar]);
+  const [noLeidos, setNoLeidos] = useState(0);
+  const refrescarNoLeidos = useCallback(() => {
+    if (!clave) { setNoLeidos(0); return; }
+    cachuelo.noLeidos().then((r) => setNoLeidos(r.noLeidos)).catch(() => { /* sin conexión: se reintenta en la próxima vuelta */ });
+  }, [clave]);
+  useEffect(() => {
+    refrescarNoLeidos();
+    if (!clave) return;
+    const vuelta = setInterval(() => { if (document.visibilityState === "visible") refrescarNoLeidos(); }, CADA_GLOBO);
+    const alVolver = () => { if (document.visibilityState === "visible") refrescarNoLeidos(); };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => { clearInterval(vuelta); document.removeEventListener("visibilitychange", alVolver); };
+  }, [clave, refrescarNoLeidos]);
   const guardar = useCallback(async (d: DatosPerfil) => {
     const p = await cachuelo.guardarPerfil(d);
     setPerfil(p);
     return p;
   }, []);
-  return <Contexto.Provider value={{ perfil, guardar, recargar }}>{children}</Contexto.Provider>;
+  return <Contexto.Provider value={{ perfil, guardar, recargar, noLeidos, refrescarNoLeidos }}>{children}</Contexto.Provider>;
 }
 
 export const usarCachuelo = () => useContext(Contexto);

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { rubro, textoPresupuesto, type PerfilPublico as Perfil } from "../../../../shared/cachuelo";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { rubro, textoPresupuesto, type PerfilPublico as Perfil, type Trabajo } from "../../../../shared/cachuelo";
 import { formatoKm } from "../../../../shared/geo";
 import { Avatar } from "../../componentes/Avatar";
 import { cachuelo } from "../api";
@@ -23,6 +23,7 @@ function Contenido() {
   const [p, setP] = useState<Perfil | null>(null);
   const [error, setError] = useState("");
   const [abierta, setAbierta] = useState<number | null>(null);
+  const [invitando, setInvitando] = useState(false);
   useEffect(() => {
     setP(null); setError("");
     cachuelo.profesional(Number(id)).then(setP).catch((e) => setError((e as Error).message));
@@ -59,11 +60,12 @@ function Contenido() {
         {p.sobreMi && <p className="cchDetalleTexto">{p.sobreMi}</p>}
         {p.habilidades.length > 0 && <div className="cchMeta">{p.habilidades.map((h) => <span key={h} className="cchPastilla">{h}</span>)}</div>}
         <div className="pfBotones">
-          {!p.esMio && (usuario
-            ? <span className="cchProximamente">💬 Muy pronto podrás escribirle desde aquí. Mientras, publica tu trabajo: le llegará si está en su zona.</span>
+          {!p.esMio && (usuario && !usuario.invitado
+            ? !invitando && <button type="button" className="primary" onClick={() => setInvitando(true)}>💬 Invitar a mi trabajo</button>
             : <Link className="boton primary" to={`/registro?volver=${encodeURIComponent(`/p/${p.id}`)}`}>Crear mi cuenta para contactarlo</Link>)}
           <Compartir ruta={`/p/${p.id}`} texto={`${p.nombre} · ${p.oficio}${p.lugarTexto ? ` en ${p.lugarTexto}` : ""}`} />
         </div>
+        {invitando && <Invitar p={p} alCerrar={() => setInvitando(false)} />}
       </section>
 
       <section className="card pfSeccion" aria-labelledby="cchPortafolio">
@@ -82,6 +84,53 @@ function Contenido() {
       </section>
       {abierta !== null && p.portafolio[abierta] && <Visor fotos={p.portafolio} indice={abierta} alCambiar={setAbierta} />}
     </div>
+  );
+}
+
+/** El cliente invita al profesional a uno de sus trabajos publicados: se abre la conversación (gratis). */
+function Invitar({ p, alCerrar }: { p: Perfil; alCerrar: () => void }) {
+  const navegar = useNavigate();
+  const [trabajos, setTrabajos] = useState<Trabajo[] | null>(null);
+  const [trabajo, setTrabajo] = useState("");
+  const [texto, setTexto] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    cachuelo.misTrabajos().then((r) => {
+      const abiertos = r.trabajos.filter((t) => t.estado === "publicado");
+      setTrabajos(abiertos);
+      if (abiertos.length) setTrabajo(String(abiertos[0].id));
+    }).catch((e) => setError((e as Error).message));
+  }, []);
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    setOcupado(true); setError("");
+    try { navegar(`/app/mensajes/${(await cachuelo.invitar(p.id, Number(trabajo), texto.trim())).id}`); }
+    catch (err) { setError((err as Error).message); setOcupado(false); }
+  }
+  if (!trabajos) return error ? <div className="afAlerta">{error}</div> : <p id="loading">Cargando tus trabajos…</p>;
+  if (!trabajos.length) {
+    return (
+      <div className="cchProximamente">
+        Para invitar a {p.nombre}, primero publica lo que necesitas (es gratis). <Link to="/app/publicar">Publicar un trabajo</Link>
+      </div>
+    );
+  }
+  return (
+    <form className="cchPostular" onSubmit={enviar}>
+      <label className="pfCampo"><span>¿A cuál de tus trabajos?</span>
+        <select value={trabajo} onChange={(e) => setTrabajo(e.target.value)}>
+          {trabajos.map((t) => <option key={t.id} value={t.id}>{t.titulo} · {textoPresupuesto(t.presupuesto, t.formaPago)}</option>)}
+        </select></label>
+      <label className="pfCampo"><span>Mensaje (opcional)</span>
+        <textarea rows={3} maxLength={2000} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={`Hola, vi tu perfil. ¿Podrías ayudarme con esto?`} /></label>
+      {error && <div className="afAlerta">{error}</div>}
+      <div className="pfBotones">
+        <button type="submit" className="primary" disabled={ocupado}>Enviar invitación</button>
+        <button type="button" onClick={alCerrar}>Cancelar</button>
+      </div>
+      <p className="small cchTenue">Conversar es gratis. Sus datos de contacto se comparten cuando cierren un acuerdo.</p>
+    </form>
   );
 }
 

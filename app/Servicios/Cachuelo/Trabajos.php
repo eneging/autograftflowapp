@@ -45,7 +45,7 @@ class Trabajos
     {
         $t = self::propio($u, $id);
         if ($t->estado !== 'publicado') {
-            throw new ErrorUso('Este trabajo ya está cerrado', 409);
+            throw new ErrorUso($t->estado === 'acordado' ? 'Este trabajo ya tiene un acuerdo: no se puede editar' : 'Este trabajo ya está cerrado', 409);
         }
         DB::table('trabajos')->where('id', $id)->update([...self::columnas($u, $e, $t), 'updated_at' => now()]);
         return self::detalle($u, $id);
@@ -60,9 +60,13 @@ class Trabajos
         return self::detalle($u, $id);
     }
 
+    /** Solo si nadie le escribió todavía: con conversaciones se cierra (así no se pierden los mensajes ni los acuerdos). */
     public static function eliminar(User $u, int $id): void
     {
         self::propio($u, $id);
+        if (DB::table('conversaciones')->where('trabajo_id', $id)->exists()) {
+            throw new ErrorUso('Este trabajo tiene conversaciones: ciérralo en lugar de eliminarlo, así no se pierden los mensajes.', 409);
+        }
         DB::table('trabajos')->where('id', $id)->delete();
     }
 
@@ -147,16 +151,27 @@ class Trabajos
 
     // ------------------------------------------------------------------ leer
 
-    /** Un trabajo. Los cerrados solo los ve quien los publicó. */
+    /**
+     * Un trabajo. Los que no están publicados (acordados o cerrados) solo los ven quien los publicó y los profesionales
+     * que conversaron por él. El profesional con un acuerdo activo ve también la dirección «al confirmar un acuerdo».
+     */
     public static function detalle(?User $u, int $id, ?string $lugar = null): array
     {
         $t = DB::table('trabajos as t')->join('users as u', 'u.id', '=', 't.user_id')->where('t.id', $id)->first(self::COLUMNAS);
         $mio = $t && $u && (int) $t->user_id === (int) $u->id;
-        if (! $t || ($t->estado !== 'publicado' && ! $mio)) {
+        $conversacion = $t && $u && ! $mio ? Conversaciones::delProfesional($t->id, $u->id) : null;
+        if (! $t || ($t->estado !== 'publicado' && ! $mio && ! $conversacion)) {
             throw new ErrorUso('Este trabajo ya no está disponible', 404);
         }
         $o = $mio ? null : Cercania::origen($u ? Perfiles::fila($u->id) : null, $lugar);
-        return self::formato($t, $u, $o, self::guardadosDe($u, [$t->id]), ! $mio);
+        $extra = $mio
+            ? ['interesados' => DB::table('conversaciones')->where('trabajo_id', $t->id)->count()]
+            : ['conversacionId' => $conversacion];
+        $acordadoConmigo = $conversacion && DB::table('acuerdos')->where('conversacion_id', $conversacion)->where('estado', 'activo')->exists();
+        if ($acordadoConmigo && $t->direccion_visible === 'acuerdo') {
+            $extra += ['direccion' => $t->direccion, 'direccionVisible' => $t->direccion_visible];
+        }
+        return [...self::formato($t, $u, $o, self::guardadosDe($u, [$t->id]), ! $mio), ...$extra];
     }
 
     /** Los trabajos que publicó la persona, del más reciente al más antiguo. */
@@ -165,7 +180,9 @@ class Trabajos
         $filas = DB::table('trabajos as t')->join('users as u', 'u.id', '=', 't.user_id')->where('t.user_id', $u->id)
             ->orderByDesc('t.id')->limit(200)->get(self::COLUMNAS);
         $guardados = self::guardadosDe($u, $filas->pluck('id')->all());
-        return ['trabajos' => $filas->map(fn ($t) => self::formato($t, $u, null, $guardados, false))->all()];
+        $interesados = $filas->isEmpty() ? [] : DB::table('conversaciones')->whereIn('trabajo_id', $filas->pluck('id'))
+            ->groupBy('trabajo_id')->select('trabajo_id', DB::raw('count(*) as n'))->pluck('n', 'trabajo_id')->all();
+        return ['trabajos' => $filas->map(fn ($t) => [...self::formato($t, $u, null, $guardados, false), 'interesados' => (int) ($interesados[$t->id] ?? 0)])->all()];
     }
 
     /** Los trabajos guardados que siguen publicados, del último guardado al primero. */
@@ -295,7 +312,7 @@ class Trabajos
             'estado' => $t->estado, 'publicadoEn' => Fechas::iso($t->created_at), 'cerradoEn' => Fechas::iso($t->cerrado_en),
             'cliente' => ['nombre' => $mio ? $u->name : Validar::nombreCorto($t->cliente_nombre), 'avatar' => $t->cliente_avatar],
             'esMio' => $mio, 'guardado' => isset($guardados[(int) $t->id]),
-            // La dirección: quien publicó la ve siempre; los demás, solo si es pública (la de «al confirmar un acuerdo» llega en la Fase 4).
+            // La dirección: quien publicó la ve siempre; los demás, solo si es pública (con un acuerdo activo, ver detalle()).
             ...($mio || $publica ? ['direccion' => $t->direccion, 'direccionVisible' => $t->direccion_visible] : []),
             'cercania' => $c,
             'razones' => $mio || ! $conCercania ? [] : Cercania::razones($t, $c, $o, $ahora),

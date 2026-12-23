@@ -99,28 +99,49 @@ Route::prefix('api')->middleware(CabeceraAutograFlow::class)->group(function () 
     });
 
     // Cachuelo: el feed y el detalle de un trabajo son públicos; lo demás, con sesión.
+    // Cada límite lleva su propio prefijo: sin él, Laravel suma en un solo contador por persona todas las rutas con
+    // «throttle», y la consulta del chat cada pocos segundos agotaría el límite de las demás.
     Route::prefix('cachuelo')->controller(CachueloController::class)->group(function () {
-        Route::get('trabajos', 'feed')->middleware('throttle:60,1');
-        Route::get('trabajos/{id}', 'trabajo')->whereNumber('id')->middleware('throttle:120,1');
-        Route::get('profesionales/{id}', 'profesional')->whereNumber('id')->middleware('throttle:120,1');
-        Route::get('portafolio/{id}/imagen', 'foto')->whereNumber('id')->middleware('throttle:240,1');
+        Route::get('trabajos', 'feed')->middleware('throttle:60,1,cch-feed');
+        Route::get('trabajos/{id}', 'trabajo')->whereNumber('id')->middleware('throttle:120,1,cch-ver');
+        Route::get('profesionales/{id}', 'profesional')->whereNumber('id')->middleware('throttle:120,1,cch-ver');
+        Route::get('portafolio/{id}/imagen', 'foto')->whereNumber('id')->middleware('throttle:240,1,cch-fotos');
         Route::middleware(ConSesion::class)->group(function () {
             Route::get('portafolio', 'portafolio');
-            Route::post('portafolio', 'subirFoto')->middleware('throttle:30,1');
+            Route::post('portafolio', 'subirFoto')->middleware('throttle:30,1,cch-portafolio');
             Route::put('portafolio/{id}', 'titularFoto')->whereNumber('id');
             Route::delete('portafolio/{id}', 'quitarFoto')->whereNumber('id');
             Route::get('perfil', 'perfil');
-            Route::put('perfil', 'guardarPerfil')->middleware('throttle:30,1');
-            Route::post('trabajos', 'publicar')->middleware('throttle:20,1');
-            Route::put('trabajos/{id}', 'editar')->whereNumber('id')->middleware('throttle:30,1');
+            Route::put('perfil', 'guardarPerfil')->middleware('throttle:30,1,cch-perfil');
+            Route::post('trabajos', 'publicar')->middleware('throttle:20,1,cch-publicar');
+            Route::put('trabajos/{id}', 'editar')->whereNumber('id')->middleware('throttle:30,1,cch-editar');
             Route::post('trabajos/{id}/cerrar', 'cerrar')->whereNumber('id');
             Route::delete('trabajos/{id}', 'eliminar')->whereNumber('id');
-            Route::post('trabajos/{id}/guardado', 'guardar')->whereNumber('id')->middleware('throttle:60,1');
+            Route::post('trabajos/{id}/guardado', 'guardar')->whereNumber('id')->middleware('throttle:60,1,cch-guardar');
             Route::delete('trabajos/{id}/guardado', 'quitarGuardado')->whereNumber('id');
             Route::get('mis-trabajos', 'misTrabajos');
             Route::get('guardados', 'guardados');
-            Route::get('profesionales', 'profesionales')->middleware('throttle:60,1');
-            Route::get('alcance', 'alcance')->middleware('throttle:60,1');
+            Route::get('profesionales', 'profesionales')->middleware('throttle:60,1,cch-profesionales');
+            Route::get('alcance', 'alcance')->middleware('throttle:60,1,cch-alcance');
+
+            // Conversaciones (el antispam de conversaciones nuevas por día está en Cachuelo\Conversaciones)
+            Route::post('trabajos/{id}/conversacion', 'postular')->whereNumber('id')->middleware('throttle:20,1,cch-empezar');
+            Route::post('profesionales/{id}/invitar', 'invitar')->whereNumber('id')->middleware('throttle:20,1,cch-empezar');
+            Route::get('conversaciones', 'conversaciones')->middleware('throttle:60,1,cch-lista');
+            Route::get('conversaciones/no-leidos', 'noLeidos')->middleware('throttle:60,1,cch-globo');
+            Route::get('conversaciones/{id}', 'conversacion')->whereNumber('id')->middleware('throttle:120,1,cch-chat');
+            Route::post('conversaciones/{id}/mensajes', 'escribir')->whereNumber('id')->middleware('throttle:40,1,cch-escribir');
+            Route::post('conversaciones/{id}/archivos', 'adjuntar')->whereNumber('id')->middleware('throttle:15,1,cch-archivos');
+            Route::get('conversaciones/{id}/archivos/{mensaje}', 'archivo')->whereNumber(['id', 'mensaje'])->middleware('throttle:120,1,cch-ver-archivo');
+            Route::post('conversaciones/{id}/llamada', 'llamar')->whereNumber('id')->middleware('throttle:6,1,cch-llamada');
+            // Propuestas y acuerdos
+            Route::post('conversaciones/{id}/propuestas', 'proponer')->whereNumber('id')->middleware('throttle:20,1,cch-propuesta');
+            Route::post('conversaciones/{id}/propuestas/{mensaje}/aceptar', 'aceptar')->whereNumber(['id', 'mensaje'])->middleware('throttle:20,1,cch-propuesta');
+            Route::post('conversaciones/{id}/propuestas/{mensaje}/rechazar', 'rechazar')->whereNumber(['id', 'mensaje'])->middleware('throttle:20,1,cch-propuesta');
+            Route::post('conversaciones/{id}/propuestas/{mensaje}/retirar', 'retirar')->whereNumber(['id', 'mensaje'])->middleware('throttle:20,1,cch-propuesta');
+            Route::get('acuerdos', 'acuerdos');
+            Route::post('acuerdos/{id}/pagar', 'pagarAcuerdo')->whereNumber('id')->middleware('throttle:20,1,cch-acuerdo');
+            Route::post('acuerdos/{id}/cancelar', 'cancelarAcuerdo')->whereNumber('id')->middleware('throttle:20,1,cch-acuerdo');
         });
     });
 

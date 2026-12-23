@@ -1,12 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CACHUELO, formaPago, modalidad, rubro, textoPresupuesto, tipo, urgencia, type Trabajo } from "../../../../shared/cachuelo";
 import { formatoMinutos } from "../../../../shared/geo";
 import { Avatar } from "../../componentes/Avatar";
+import { TARIFAS, formatoPrecio } from "../../../../shared/tarifas";
 import { cachuelo } from "../api";
 import { PortadaMarco } from "../Portada";
 import { usarSesion } from "../sesion";
 import { BotonGuardar, Compartir, InsigniaCercania, emojiRubro, hace } from "./comun";
+import { perfilProfesionalCompleto, usarCachuelo } from "./contexto";
 import "../perfil.css";
 import "./cachuelo.css";
 
@@ -72,7 +74,8 @@ function Detalle() {
         <div className="cchTrabajoInsignias">
           {t.esMio ? <span className="cchPastilla azul">Tu publicación</span> : <InsigniaCercania c={c} />}
           {t.estado === "cerrado" && <span className="cchPastilla gris">Cerrado</span>}
-          {t.urgencia === "hoy" && t.estado !== "cerrado" && <span className="cchPastilla rojo">{u?.icono} Urgente</span>}
+          {t.estado === "acordado" && <span className="cchPastilla verde">🤝 Con acuerdo</span>}
+          {t.urgencia === "hoy" && t.estado === "publicado" && <span className="cchPastilla rojo">{u?.icono} Urgente</span>}
           <span className="cchPastilla">{tipo(t.tipo)?.nombre}</span>
           <span className="cchEspacio" />
           <BotonGuardar t={t} />
@@ -99,16 +102,22 @@ function Detalle() {
             <div className="cchProTexto"><strong>{t.esMio ? "Tú" : t.cliente.nombre}</strong><div className="cchCliente">Publicado {hace(t.publicadoEn)}</div></div>
           </div>
           {t.esMio
-            ? <div className="pfBotones">
-              {t.estado === "publicado" && <Link className="boton botonChico" to={`/app/publicar/${t.id}`}>✏️ Editar</Link>}
-              {t.estado === "publicado" && <button type="button" className="botonChico" disabled={ocupado} onClick={cerrar}>✓ Cerrar</button>}
-              <button type="button" className="botonChico danger" disabled={ocupado} onClick={eliminar}>Eliminar</button>
-            </div>
-            : t.estado === "cerrado"
-              ? <p className="cchProximamente">Este trabajo ya no recibe postulaciones.</p>
-              : usuario
-                ? <p className="cchProximamente">💬 Muy pronto podrás escribirle desde aquí. Mientras tanto, guárdalo con ♡ para no perderlo.</p>
-                : <>
+            ? <>
+              {t.interesados ? <Link className="boton primary" to="/app/mensajes">💬 {t.interesados} {t.interesados === 1 ? "profesional te escribió" : "profesionales te escribieron"}</Link>
+                : t.estado === "publicado" && <p className="small cchTenue">Cuando un profesional te escriba, lo verás en «Mensajes». También puedes invitar a uno desde su perfil.</p>}
+              <div className="pfBotones">
+                {t.estado === "publicado" && <Link className="boton botonChico" to={`/app/publicar/${t.id}`}>✏️ Editar</Link>}
+                {t.estado === "publicado" && <button type="button" className="botonChico" disabled={ocupado} onClick={cerrar}>✓ Cerrar</button>}
+                {!t.interesados && <button type="button" className="botonChico danger" disabled={ocupado} onClick={eliminar}>Eliminar</button>}
+              </div>
+            </>
+            : t.conversacionId
+              ? <Link className="boton primary" to={`/app/mensajes/${t.conversacionId}`}>💬 Ir a la conversación</Link>
+              : t.estado !== "publicado"
+                ? <p className="cchProximamente">Este trabajo ya no recibe postulaciones.</p>
+                : usuario && !usuario.invitado
+                  ? <Postular t={t} />
+                  : <>
                   <p className="small">Crea tu cuenta gratis para guardar este trabajo y contactar a quien lo publicó.</p>
                   <Link className="boton primary" to={`/registro?volver=${encodeURIComponent(`/t/${t.id}`)}`}>Crear mi cuenta gratis</Link>
                   <Link className="boton botonChico" to={`/ingresar?volver=${encodeURIComponent(`/t/${t.id}`)}`}>Ya tengo cuenta</Link>
@@ -120,5 +129,43 @@ function Detalle() {
         </div>
       </aside>
     </div>
+  );
+}
+
+/** El profesional se presenta y abre la conversación con el cliente. Conversar es gratis. */
+function Postular({ t }: { t: Trabajo }) {
+  const { perfil } = usarCachuelo();
+  const { usuario } = usarSesion();
+  const navegar = useNavigate();
+  const [texto, setTexto] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState("");
+  const c = TARIFAS.comision;
+  const condiciones = <p className="small cchTenue">Escribir es gratis. Si cierras un acuerdo, pagas una comisión del {c.porcentaje} % del precio (mínimo {formatoPrecio(c.minimo, usuario?.moneda ?? "PEN")}) con tu saldo.</p>;
+  if (perfil === undefined) return null;
+  if (!perfilProfesionalCompleto(perfil) || perfil?.modo !== "profesional") {
+    return (
+      <>
+        <p className="small">Para escribirle al cliente, activa tu perfil de profesional: tu oficio, rubro y dónde trabajas.</p>
+        <Link className="boton primary" to="/app/perfil#cachuelo">Completar mi perfil</Link>
+        {condiciones}
+      </>
+    );
+  }
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    setOcupado(true); setError("");
+    try { navegar(`/app/mensajes/${(await cachuelo.postular(t.id, texto.trim())).id}`); }
+    catch (err) { setError((err as Error).message); setOcupado(false); }
+  }
+  return (
+    <form className="cchPostular" onSubmit={enviar}>
+      <label className="pfCampo"><span>Preséntate al cliente</span>
+        <textarea rows={3} maxLength={2000} value={texto} onChange={(e) => setTexto(e.target.value)}
+          placeholder="Hola, soy gasfitero con 5 años de experiencia. Puedo ir hoy por la tarde…" /></label>
+      {error && <div className="afAlerta">{error}</div>}
+      <button type="submit" className="primary" disabled={ocupado}>💬 Escribir al cliente</button>
+      {condiciones}
+    </form>
   );
 }

@@ -160,6 +160,10 @@ main.mainPortada { max-width: none; margin: 0; padding: 0; }
 /* Más específico que «.navItem > span { flex: 1 }»: si no, el emoji se queda con la mitad del ancho y empuja el texto. */
 .navItem > .navEmoji { flex: 0 0 18px; }
 .navItem > svg { flex: 0 0 auto; }
+/* Mensajes sin leer (Cachuelo): en el menú y como punto sobre el botón del menú en el celular. */
+.navGlobo { flex: 0 0 auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--rojoInk); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.cchMenuGlobo { position: relative; }
+.cchMenuGlobo > i { position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--rojoInk); box-shadow: 0 0 0 2px var(--fondo); }
 .navItem.nuevoDoc, .navItem.nuevoDoc .icono { color: var(--accent); }
 /* Acceso destacado (Organizar PDF): borde en degradado y velo de color, como Escanear a PDF (herramientas.css). */
 .navItem.navEspecial { border: 1px solid transparent; background: var(--hrVelo) padding-box, linear-gradient(var(--lateral), var(--lateral)) padding-box, var(--hrBorde) border-box; }

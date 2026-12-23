@@ -53,6 +53,9 @@
   "radio": { "minimo": 2, "maximo": 50, "defecto": 15 },
   "limites": {
     "titulo": 100, "descripcion": 2000, "oficio": 80, "sobreMi": 1000, "habilidades": 10, "habilidad": 40,
-    "direccion": 140, "presupuestoMaximo": 100000, "trabajosAbiertos": 20, "porPagina": 30
-  }
+    "direccion": 140, "presupuestoMaximo": 100000, "trabajosAbiertos": 20, "porPagina": 30,
+    "mensaje": 2000, "notaPropuesta": 500, "cantidadMaxima": 1000, "conversacionesPorDia": 20, "archivosPorConversacion": 40,
+    "horasEsperaSaldo": 24
+  },
+  "llamadas": { "servidor": "https://meet.jit.si", "prefijo": "cachuelo" }
 }

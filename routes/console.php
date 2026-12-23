@@ -43,6 +43,20 @@ Artisan::command('cachuelo:lugares', function () {
 })->purpose('Recarga el catálogo de lugares de Cachuelo desde resources/shared/geo/lugares.json');
 
 /*
+ * php artisan cachuelo:vencer-acuerdos
+ * Vence los acuerdos que esperaban el saldo del profesional y pasaron sus 24 horas: el trabajo vuelve a publicarse.
+ * La lista y cada conversación también lo revisan al abrirse, por si el cron se atrasa.
+ */
+Artisan::command('cachuelo:vencer-acuerdos', function () {
+    $total = 0;
+    do {
+        $total += $vencidos = \App\Servicios\Cachuelo\Acuerdos::vencer(null, 200);
+    } while ($vencidos === 200);
+    $this->info("Acuerdos vencidos: {$total}.");
+})->purpose('Vence los acuerdos de Cachuelo que esperaban saldo y pasaron su plazo');
+Schedule::command('cachuelo:vencer-acuerdos')->everyFiveMinutes()->withoutOverlapping();
+
+/*
  * php artisan autograflow:probar
  * Comprueba las credenciales del .env contra los servicios reales, sin cobrar ni dejar datos:
  *  - Cloudinary: sube una imagen privada, la descarga, comprueba que no sea pública y la borra.

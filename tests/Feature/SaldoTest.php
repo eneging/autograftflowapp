@@ -32,6 +32,17 @@ class SaldoTest extends TestCase
         $this->assertSame('S/ 0.05', Saldo::texto(5));
     }
 
+    /** Los mismos casos que tarifas.test.ts (5 %, mínimo 1, máximo 40, nunca más que el total). */
+    public function test_comision_de_cachuelo(): void
+    {
+        $this->assertSame(750, Saldo::comision(15000));
+        $this->assertSame(152, Saldo::comision(3030));
+        $this->assertSame(100, Saldo::comision(1000));
+        $this->assertSame(50, Saldo::comision(50));
+        $this->assertSame(4000, Saldo::comision(100000));
+        $this->assertSame(0, Saldo::comision(0));
+    }
+
     public function test_cobra_primero_el_bono_que_vence_antes_y_nunca_deja_saldo_negativo(): void
     {
         $c = $this->cuenta();

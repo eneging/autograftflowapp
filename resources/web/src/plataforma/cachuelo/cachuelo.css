@@ -364,3 +364,102 @@
   .cchRadarBarrido { animation: none; }
   .cchTrabajo, .cchFoto button.cchFotoAbrir img { transition: none; }
 }
+
+/* ---------------------------------------------------------------- mensajes (Fase 4) */
+.cchMensajes {
+  display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 0; max-width: 1200px; margin: 0 auto; width: 100%;
+  height: calc(100dvh - 104px); min-height: 460px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--fondo);
+}
+.cchBandeja { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+.cchBandejaCabeza { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+.cchBandejaCabeza h1 { margin: 0; font-size: 20px; }
+.cchBandeja > .afAlerta, .cchBandeja > #loading { margin: 12px; }
+.cchBandeja .cchVacio { margin: 12px; }
+.cchConversaciones { list-style: none; margin: 0; padding: 4px; overflow-y: auto; flex: 1; }
+.cchConversacion { display: flex; gap: 10px; padding: 10px; border-radius: 8px; color: var(--ink); text-decoration: none; align-items: flex-start; }
+.cchConversacion:hover { background: var(--hover); }
+.cchConversacion.activa { background: var(--hover2); }
+.cchConversacionTexto { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.cchConversacionFila { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cchConversacionFila > strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.cchConversacionTrabajo { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cchConversacionUltimo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ink2); }
+.cchConversacion.sinLeer .cchConversacionUltimo { color: var(--ink); font-weight: 600; }
+.cchGlobo { flex: 0 0 auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--rojoInk); color: #fff; font-size: 11px; font-weight: 700; line-height: 20px; text-align: center; }
+
+.cchChatZona { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.cchChatVacio { margin: auto; display: grid; justify-items: center; gap: 6px; color: var(--muted); }
+.cchChatVacio span { font-size: 38px; }
+.cchChat { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.cchChat > .afAlerta, .cchChat > #loading { margin: 16px; }
+.cchChatCabeza { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.cchChatQuien { display: grid; flex: 1; min-width: 0; }
+.cchChatQuien strong, .cchChatQuien > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cchChatQuien a { color: inherit; }
+.cchChatLlamadas { display: flex; gap: 6px; flex: 0 0 auto; }
+.cchChatMensajes { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; background: var(--fondo2, var(--fondo)); }
+.cchChatMensajes > div { display: flex; flex-direction: column; }
+.cchDia { align-self: center; margin: 8px 0 4px; font-size: 12px; color: var(--muted); }
+.cchDia span { background: var(--gris); padding: 2px 10px; border-radius: 999px; }
+.cchSistema { align-self: center; max-width: min(560px, 92%); text-align: center; font-size: 12.5px; line-height: 1.45; color: var(--ink2); background: var(--gris); padding: 6px 12px; border-radius: 10px; margin: 4px 0; }
+.cchBurbuja { max-width: min(520px, 82%); padding: 8px 12px 6px; border-radius: 14px; background: var(--hover2); color: var(--ink); display: grid; gap: 4px; border: 1px solid transparent; }
+.cchBurbuja.otro { align-self: flex-start; border-bottom-left-radius: 4px; }
+.cchBurbuja.yo { align-self: flex-end; background: var(--azulBg); color: var(--ink); border-bottom-right-radius: 4px; }
+.cchBurbujaTexto { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.cchHora { justify-self: end; font-size: 11px; color: var(--muted); }
+.cchBurbuja.foto { padding: 4px 4px 4px; }
+.cchBurbuja.foto img { display: block; width: auto; height: auto; max-width: min(320px, 68vw); max-height: 280px; border-radius: 10px; }
+.cchBurbuja.foto .cchHora { padding: 0 6px; }
+.cchArchivo { display: flex; gap: 10px; align-items: center; color: inherit; text-decoration: none; }
+.cchArchivo > span:first-child { font-size: 26px; }
+.cchArchivo strong, .cchArchivo small { display: block; overflow-wrap: anywhere; }
+.cchArchivo small, .cchBurbuja.llamada small { color: var(--muted); font-size: 12px; }
+.cchBurbuja.llamada { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px; }
+.cchBurbuja.llamada > span:nth-child(2) { display: grid; }
+.cchBurbuja.llamada .cchHora { grid-column: 1 / -1; }
+.cchLlamadaIcono { font-size: 22px; }
+.cchBurbuja.propuesta { background: var(--fondo); border-color: var(--lineFuerte); min-width: min(300px, 82%); padding: 12px 14px 8px; }
+.cchBurbuja.propuesta.yo { border-color: var(--azulInk); }
+.cchPropuestaCabeza { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.cchPropuestaTotal { font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+.cchPropuestaTotal small { font-size: 13px; font-weight: 500; color: var(--muted); }
+.cchPropuestaBotones { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+.cchNotaComision { margin: 4px 0 0; font-size: 12.5px; line-height: 1.45; padding: 6px 8px; border-radius: 6px; background: var(--cchLimaSuave); }
+
+.cchAcuerdo { display: grid; gap: 6px; margin: 10px 14px 0; padding: 12px 14px; border-radius: 10px; font-size: 14px; line-height: 1.45; }
+.cchAcuerdo.activo { background: var(--verdeBg); color: var(--verdeInk); }
+.cchAcuerdo.espera { background: var(--amarilloBg, var(--gris)); color: var(--amarilloInk, var(--ink)); }
+.cchAcuerdo a { color: inherit; font-weight: 600; }
+.cchAcuerdo .pfBotones { margin: 2px 0 0; }
+.cchAcuerdo .enlace { justify-self: start; color: inherit !important; opacity: .8; padding: 0; text-decoration: underline; }
+.cchContacto { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px 14px; margin: 2px 0; }
+.cchContacto dt { font-size: 12px; opacity: .75; }
+.cchContacto dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.cchCancelar { display: grid; gap: 6px; padding-top: 6px; border-top: 1px solid currentColor; border-color: rgba(0,0,0,.12); }
+.cchCancelar p { margin: 0; }
+
+.cchAvisoSaldo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 14px 0; padding: 10px 12px; border-radius: 8px; background: var(--rojoBg); color: var(--rojoInk); font-size: 13.5px; }
+.cchAvisoSaldo > span { flex: 1; min-width: 200px; }
+.cchChat > .afAlerta[role="alert"] { margin: 8px 14px 0; }
+.cchChatMotivo { margin: 8px 14px 0; font-size: 13px; color: var(--muted); text-align: center; }
+.cchFormPropuesta { display: grid; gap: 10px; margin: 10px 14px 0; padding: 12px 14px; border: 1px solid var(--lineFuerte); border-radius: 10px; background: var(--fondo); max-height: 52vh; overflow-y: auto; }
+.cchFormPropuesta .cchAvisoSaldo { margin: 0; }
+.cchFormPropuesta .pfBotones { margin: 0; }
+.cchPropuestaResumen { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--cchLimaSuave); }
+.cchRedactor { display: flex; align-items: flex-end; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--line); margin-top: 10px; }
+.cchRedactor textarea { flex: 1; min-width: 0; resize: none; min-height: 40px; max-height: 140px; field-sizing: content; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--lineFuerte); background: var(--fondo); color: var(--ink); font: inherit; }
+.cchRedactor .botonIcono { font-size: 18px; }
+.cchBotonProponer { white-space: nowrap; }
+
+@media (max-width: 900px) {
+  .cchMensajes { grid-template-columns: minmax(0, 1fr); height: calc(100dvh - 90px); border-radius: 10px; }
+  .cchMensajes.conChat .cchBandeja { display: none; }
+  .cchMensajes:not(.conChat) .cchChatZona { display: none; }
+  .cchBandeja { border-right: 0; }
+  .cchBurbuja { max-width: 88%; }
+  .cchChatCabeza { padding: 8px 10px; gap: 8px; }
+  .cchVolver { font-size: 18px; text-decoration: none; }
+}
+.cchPostular { display: grid; gap: 10px; }
+.cchPostular p { margin: 0; }
+.cchPerfil .cchPostular { margin-top: 12px; max-width: 560px; }

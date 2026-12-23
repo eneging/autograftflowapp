@@ -33,6 +33,7 @@ const Publicar = lazy(() => import("./plataforma/cachuelo/Publicar").then((m) =>
 const MisTrabajos = lazy(() => import("./plataforma/cachuelo/MisTrabajos").then((m) => ({ default: m.MisTrabajos })));
 const DetalleTrabajo = lazy(() => import("./plataforma/cachuelo/DetalleTrabajo").then((m) => ({ default: m.DetalleTrabajo })));
 const PerfilPublico = lazy(() => import("./plataforma/cachuelo/PerfilPublico").then((m) => ({ default: m.PerfilPublico })));
+const Mensajes = lazy(() => import("./plataforma/cachuelo/Mensajes").then((m) => ({ default: m.Mensajes })));
 const cargando = <div className="card"><p id="loading">Cargando…</p></div>;
 import "./estilos.css";
 import "./plataforma/plataforma.css";
@@ -57,6 +58,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="/app/explorar" element={<ConSesion><Explorar /></ConSesion>} />
             <Route path="/app/publicar/:id?" element={<ConSesion><Publicar /></ConSesion>} />
             <Route path="/app/mis-trabajos" element={<ConSesion><MisTrabajos /></ConSesion>} />
+            <Route path="/app/mensajes/:id?" element={<ConSesion><Mensajes /></ConSesion>} />
             {/* Herramientas de AutograFlow (incluidas en la cuenta): firma de cualquier PDF */}
             <Route path="/herramientas" element={<Inicio />} />
             <Route path="/como-funciona" element={<Asistente />} />

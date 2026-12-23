@@ -58,6 +58,20 @@ class Saldo
         return self::tarifa($varios ? 'envioVarios' : 'envio') + $extra;
     }
 
+    /**
+     * Comisión de Cachuelo que paga el profesional al cerrar un acuerdo, en centavos: el porcentaje del total, entre el
+     * mínimo y el máximo de tarifas.json, y nunca más que el total. Igual que comision() de tarifas.ts.
+     */
+    public static function comision(int $totalCentavos): int
+    {
+        if ($totalCentavos <= 0) {
+            return 0;
+        }
+        $c = self::tarifas()['comision'];
+        $monto = (int) round($totalCentavos * (float) $c['porcentaje'] / 100);
+        return min(max($monto, self::centavos($c['minimo'])), self::centavos($c['maximo']), $totalCentavos);
+    }
+
     /** Bonos vigentes con algo por gastar, en el orden en que se gastan: el que vence antes primero; los que no vencen, al final. */
     private static function bonosVigentes(int $cuentaId, bool $bloquear = false): Collection
     {

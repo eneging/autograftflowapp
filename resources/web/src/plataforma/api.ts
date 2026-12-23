@@ -1,8 +1,8 @@
 import type { DatosGuardarDocumento, DocumentoDetalle, EstadoDocumento, EstadoFirmante, Evidencias, VistaFirmante } from "../../../shared/plataforma";
 import type { EstadoSaldo, Movimiento, PagoFila, Tarifas } from "../../../shared/tarifas";
 import type {
-  Alcance, AlcanceEstimado, DatosPerfil, DatosTrabajo, FiltrosFeed, FotoPortafolio, IdModalidad, IdRubro, PerfilCachuelo, PerfilPublico,
-  RespuestaFeed, RespuestaProfesionales, Trabajo,
+  Acuerdo, AcuerdoFila, Alcance, AlcanceEstimado, DatosPerfil, DatosPropuesta, DatosTrabajo, DetalleConversacion, FiltrosFeed, FotoPortafolio,
+  IdModalidad, IdRubro, Mensaje, PerfilCachuelo, PerfilPublico, RespuestaFeed, RespuestaProfesionales, ResumenConversacion, Trabajo,
 } from "../../../shared/cachuelo";
 import { prepararPdf } from "./prepararPdf";
 
@@ -192,6 +192,26 @@ export const cachuelo = {
     pedir<FotoPortafolio>(`/api/cachuelo/portafolio${consulta({ titulo })}`, { method: "POST", body: foto, headers: { "Content-Type": foto.type || "image/jpeg" } }),
   titularFoto: (id: number, titulo: string) => pedir<FotoPortafolio>(`/api/cachuelo/portafolio/${id}`, json("PUT", { titulo })),
   quitarFoto: (id: number) => pedir<{ ok: true }>(`/api/cachuelo/portafolio/${id}`, { method: "DELETE" }),
+
+  // Conversaciones, propuestas y acuerdos
+  postular: (trabajoId: number, texto = "") => pedir<{ id: number; nueva: boolean }>(`/api/cachuelo/trabajos/${trabajoId}/conversacion`, json("POST", { texto })),
+  invitar: (profesionalId: number, trabajoId: number, texto = "") =>
+    pedir<{ id: number; nueva: boolean }>(`/api/cachuelo/profesionales/${profesionalId}/invitar`, json("POST", { trabajoId, texto })),
+  conversaciones: () => pedir<{ conversaciones: ResumenConversacion[]; noLeidos: number }>("/api/cachuelo/conversaciones"),
+  noLeidos: () => pedir<{ noLeidos: number }>("/api/cachuelo/conversaciones/no-leidos"),
+  conversacion: (id: number, q: { desde?: number; antes?: number } = {}) => pedir<DetalleConversacion>(`/api/cachuelo/conversaciones/${id}${consulta(q)}`),
+  escribir: (id: number, texto: string) => pedir<Mensaje>(`/api/cachuelo/conversaciones/${id}/mensajes`, json("POST", { texto })),
+  /** Una foto (ya reducida) o un PDF, como cuerpo de la petición. */
+  adjuntar: (id: number, archivo: Blob, nombre: string) =>
+    pedir<Mensaje>(`/api/cachuelo/conversaciones/${id}/archivos${consulta({ nombre })}`, { method: "POST", body: archivo, headers: { "Content-Type": archivo.type || "application/octet-stream" } }),
+  llamar: (id: number, video: boolean) => pedir<Mensaje>(`/api/cachuelo/conversaciones/${id}/llamada`, json("POST", { video })),
+  proponer: (id: number, d: DatosPropuesta) => pedir<Mensaje>(`/api/cachuelo/conversaciones/${id}/propuestas`, json("POST", d)),
+  aceptar: (id: number, mensaje: number) => pedir<Acuerdo>(`/api/cachuelo/conversaciones/${id}/propuestas/${mensaje}/aceptar`, json("POST", {})),
+  rechazar: (id: number, mensaje: number) => pedir<{ estado: string }>(`/api/cachuelo/conversaciones/${id}/propuestas/${mensaje}/rechazar`, json("POST", {})),
+  retirar: (id: number, mensaje: number) => pedir<{ estado: string }>(`/api/cachuelo/conversaciones/${id}/propuestas/${mensaje}/retirar`, json("POST", {})),
+  acuerdos: () => pedir<{ acuerdos: AcuerdoFila[] }>("/api/cachuelo/acuerdos"),
+  pagarAcuerdo: (id: number) => pedir<Acuerdo>(`/api/cachuelo/acuerdos/${id}/pagar`, json("POST", {})),
+  cancelarAcuerdo: (id: number, motivo = "") => pedir<Acuerdo>(`/api/cachuelo/acuerdos/${id}/cancelar`, json("POST", { motivo })),
 };
 
 /** origen: «Celular|id» o «Computadora|id» (tipo de dispositivo y quién lo envió, para no mostrarse sus propios envíos). */
