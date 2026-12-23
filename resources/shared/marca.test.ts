@@ -3,8 +3,8 @@ import { iconoPestana, marcaDeRuta, rutaLimpia, simboloDeRuta, tituloPestana } f
 
 describe("marca por ruta", () => {
   it("las herramientas, los documentos y las páginas de firma son de AutograFlow", () => {
-    for (const r of ["/herramientas", "/como-funciona", "/verificar", "/reembolso", "/admin", "/app/documentos", "/app/d/12",
-      "/app/pdf", "/app/pdf/unir", "/app/flow-tools", "/app/flow-tools/ex-trae", "/app/estadisticas", "/f/abc123", "/s/tok", "/a/tok"]) {
+    for (const r of ["/herramientas", "/como-funciona", "/verificar", "/admin", "/app/documentos", "/app/plantillas", "/app/d/12",
+      "/app/pdf", "/app/pdf/unir", "/app/flow-tools", "/app/flow-tools/ex-trae", "/app/estadisticas", "/f/abc123"]) {
       expect(marcaDeRuta(r), r).toBe("autograflow");
     }
   });

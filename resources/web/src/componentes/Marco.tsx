@@ -10,7 +10,7 @@ import { usarCachuelo } from "../plataforma/cachuelo/contexto";
 import { Campana } from "../plataforma/cachuelo/Campana";
 import { Footer } from "./Footer";
 import { BotonGuia } from "../plataforma/GuiaProceso";
-import { CargaLogoPantalla, LogoMarca } from "./CargaLogo";
+import { LogoMarca } from "./CargaLogo";
 import { cambiarApariencia, usarApariencia } from "./apariencia";
 import { BotonPaletas } from "./Paletas";
 import { EtiquetaEspecial, EtiquetaNueva, IconoDegradado } from "../plataforma/pdf/herramientas";
@@ -77,7 +77,7 @@ const ICONOS: Record<string, ReactNode> = {
   equipo: <><circle cx="7.5" cy="7.5" r="2.5" {...trazo} /><circle cx="13.5" cy="8.5" r="2" {...trazo} /><path d="M3 16c.6-2.8 2.4-4 4.5-4s3.9 1.2 4.5 4M12.5 12.3c2 .1 3.4 1.3 4 3.7" {...trazo} /></>,
   estrella: <><path d="M10 3 12 7.5l5 .6-3.7 3.4 1 4.9L10 14l-4.3 2.4 1-4.9L3 8.1l5-.6z" {...trazo} /></>,
   verificar: <><circle cx="9" cy="9" r="5" {...trazo} /><path d="m13 13 4 4M7 9l1.5 1.5L11.5 7.5" {...trazo} /></>,
-  recibo: <><path d="M5 3h10v14l-2-1.3-1.7 1.3-1.6-1.3-1.7 1.3L6.3 15.7 5 17z" {...trazo} /><path d="M7.5 7h5M7.5 10h5" {...trazo} /></>,
+  plantillas: <><path d="M7.5 3h6l3 3v9.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" {...trazo} /><path d="M13.5 3v3h3" {...trazo} /><path d="M9 9.5h5M9 12.5h3.5" {...trazo} /><path d="M3.5 6.5V17a1 1 0 0 0 1 1H12" {...trazo} /></>,
   mas: <path d="M10 4v12M4 10h12" {...trazo} />,
   salir: <><path d="M8 4H4.5v12H8" {...trazo} /><path d="M12 6.5 15.5 10 12 13.5M15.5 10H8" {...trazo} /></>,
   luna: <path d="M15.5 12.2A6 6 0 0 1 7.8 4.5 6 6 0 1 0 15.5 12.2z" {...trazo} />,
@@ -125,7 +125,7 @@ const RUTAS_CACHUELO_PUBLICAS = /^\/(t|p)\/\d+$/;
 /** Páginas de documentos: ahí tiene sentido la guía del proceso de firma. */
 const RUTAS_DOCUMENTOS = /^\/app\/(documentos|d\/\d+)$/;
 /** Páginas que abren los firmantes con su enlace: sin menú de cuenta. */
-const RUTAS_FIRMANTE = /^\/(f|s|a)\/|^\/reembolso$/;
+const RUTAS_FIRMANTE = /^\/f\//;
 const CLAVE_LATERAL = "autograflow_lateral_plegada";
 
 /** Marco de la aplicación y aviso cuando el enlace se abre dentro de WhatsApp u otra aplicación. */
@@ -188,6 +188,7 @@ export function Marco({ children }: { children: ReactNode }) {
 function tituloRuta(pathname: string) {
   if (pathname === "/app") return "Inicio";
   if (pathname === "/app/documentos") return "Mis documentos";
+  if (pathname === "/app/plantillas") return "Docs Plantillas frecuentes";
   if (pathname === "/app/explorar") return "Explorar";
   if (pathname.startsWith("/app/publicar")) return pathname === "/app/publicar" ? "Publicar un trabajo" : "Editar publicación";
   if (pathname === "/app/mis-trabajos") return "Mis trabajos";
@@ -213,13 +214,12 @@ function tituloRuta(pathname: string) {
 const TITULOS_PUBLICOS: Record<string, string> = {
   "/cachuelos": "Cachuelos cerca de ti", "/tarifas": "Tarifas", "/ingresar": "Iniciar sesión", "/registro": "Crear cuenta",
   "/olvide": "Recuperar contraseña", "/restablecer": "Nueva contraseña", "/referidos": "Invita y gana", "/herramientas": "Herramientas",
-  "/como-funciona": "Cómo funciona", "/libro-de-reclamaciones": "Libro de Reclamaciones", "/reembolso": "Solicitud de reembolso",
+  "/como-funciona": "Cómo funciona", "/libro-de-reclamaciones": "Libro de Reclamaciones",
   "/admin/reclamaciones": "Libro de Reclamaciones",
 };
 function tituloPagina(pathname: string) {
   const ruta = pathname.replace(/\/+$/, "") || "/";
   if (/^\/f\//.test(ruta)) return "Firmar un documento";
-  if (/^\/(s|a)\//.test(ruta)) return "Solicitud de reembolso";
   return tituloRuta(ruta) || TITULOS_PUBLICOS[ruta] || "";
 }
 
@@ -353,7 +353,6 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
   const { pathname } = useLocation();
   const [recientes, setRecientes] = useState<FilaDocumento[]>([]);
   const [plantillas, setPlantillas] = useState<FilaDocumento[]>([]);
-  const [reembolsoOculto, setReembolsoOculto] = usarReembolsoOculto();
   const [menuCuenta, setMenuCuenta] = useState(false);
   const [verOrganizar, setVerOrganizar] = useState(false);
   const { accesos: favoritos } = usarFavoritos();
@@ -412,7 +411,6 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
             {!usuario.invitado && <Link to="/app/perfil" role="menuitem"><Icono n="usuario" />Mi perfil</Link>}
             {!usuario.invitado && <Link to="/app/saldo" role="menuitem"><Icono n="plan" />Mi saldo · {formatoPrecio(usuario.saldo, usuario.moneda)}</Link>}
             {usuario.invitado && <Link to="/registro" role="menuitem"><Icono n="usuario" />Crear mi cuenta</Link>}
-            {reembolsoOculto && <button type="button" role="menuitem" onClick={() => { setReembolsoOculto(false); setMenuCuenta(false); }}><Icono n="recibo" />Mostrar «Plantilla de reembolso»</button>}
             <div className="menuDivider" />
             <button type="button" role="menuitem" className="menuLogoutBtn" onClick={async () => { await salir(); navegar("/"); }}>
               <Icono n="salir" />{usuario.invitado ? "Salir" : "Cerrar sesión"}
@@ -435,6 +433,7 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
       <nav className="navGrupo" aria-label="Herramientas de AutograFlow">
         <div className="navTitulo tituloMarca" aria-hidden><LogoMarca tam={14} />Herramientas de AutograFlow</div>
         {item("doc", "Documentos y firma", "/app/documentos")}
+        {item("plantillas", "Docs Plantillas frecuentes", "/app/plantillas")}
         <button type="button" className={`navItem navEspecial ${pathname.startsWith("/app/pdf") ? "activo" : ""}`} aria-haspopup="dialog" onClick={() => setVerOrganizar(true)}>
           {/* La hoja de la derecha va abierta arriba: ahí titilan las estrellas. */}
           <IconoDegradado tam={18}><rect x="2.5" y="3" width="6" height="7.5" rx="1.2" {...trazo} /><path d="M11 6.5v2.8a1.2 1.2 0 0 0 1.2 1.2h3.6a1.2 1.2 0 0 0 1.2-1.2" {...trazo} /><path d="M2.5 14h15M2.5 17h9" {...trazo} /></IconoDegradado>
@@ -447,7 +446,6 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
           <span className="hrNombreEspecial">Flow Tools</span><EtiquetaEspecial texto="Demos" />
         </Link>
         {item("verificar", "Verificar un PDF", "/verificar")}
-        {!reembolsoOculto && item("recibo", "Plantilla de reembolso", "/reembolso")}
       </nav>
 
       {recientes.length > 0 && (
@@ -505,75 +503,7 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
   );
 }
 
-// ---------------------------------------------------------------- plantilla incluida «Solicitud de reembolso»
-
-const CLAVE_REEMBOLSO_OCULTO = "autograflow_ocultar_reembolso";
-const reembolsoOculto = () => { try { return localStorage.getItem(CLAVE_REEMBOLSO_OCULTO) === "1"; } catch { return false; } };
-/** Si el usuario quitó la plantilla incluida de su barra lateral (se guarda en este navegador). */
-function usarReembolsoOculto() {
-  const [oculto, setOculto] = useState(reembolsoOculto);
-  useEffect(() => {
-    const actualizar = () => setOculto(reembolsoOculto());
-    window.addEventListener("af-reembolso", actualizar);
-    return () => window.removeEventListener("af-reembolso", actualizar);
-  }, []);
-  const cambiar = (v: boolean) => {
-    try { localStorage.setItem(CLAVE_REEMBOLSO_OCULTO, v ? "1" : "0"); } catch { /* sin almacenamiento */ }
-    window.dispatchEvent(new Event("af-reembolso"));
-  };
-  return [oculto, cambiar] as const;
-}
-
-/**
- * Barra de la plantilla incluida (solo con sesión): no se puede modificar directamente porque viene con AutograFlow,
- * así que «Editar» crea una copia en el editor (editable, guardable como plantilla propia y eliminable) y
- * «Quitar» la saca de la barra lateral.
- */
-export function AdministrarPlantillaIncluida() {
-  const { usuario } = usarSesion();
-  const navegar = useNavigate();
-  const [oculto, setOculto] = usarReembolsoOculto();
-  const [creando, setCreando] = useState(false);
-  const [avance, setAvance] = useState(0);
-  const [error, setError] = useState("");
-  if (!usuario) return null;
-  async function editar() {
-    setCreando(true);
-    setAvance(0);
-    setError("");
-    try {
-      const r = await plataforma.desdePlantillaReembolso(setAvance);
-      navegar(`/app/d/${r.id}`, { state: { detectados: r.camposDetectados, preguntarQuien: true } });
-    } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : "No se pudo abrir la plantilla.");
-      setCreando(false);
-    }
-  }
-  return (
-    <div className="card plantillaIncluida">
-      {creando && <CargaLogoPantalla avance={avance} texto="Abriendo la plantilla en el editor…" />}
-      <div className="plantillaIncluidaFila">
-        <div>
-          <strong>📋 Plantilla incluida: Solicitud de reembolso</strong>
-          <p className="small">Viene con AutograFlow y no se puede modificar directamente. Para cambiarla, ábrela en el editor: se crea una copia tuya que puedes editar, guardar como plantilla y eliminar cuando quieras.</p>
-        </div>
-        <div className="row">
-          <button type="button" className="primary" disabled={creando} onClick={editar}>{creando ? "Abriendo…" : "✏️ Editar (copia en el editor)"}</button>
-          {oculto
-            ? <button type="button" onClick={() => setOculto(false)}>Mostrar en la barra lateral</button>
-            : <button type="button" className="danger" onClick={() => {
-                if (!confirm("¿Quitar «Plantilla de reembolso» de tu barra lateral? Podrás volver a mostrarla desde el menú de tu espacio.")) return;
-                setOculto(true);
-                navegar("/app/documentos");
-              }}>🗑️ Quitar de mi barra lateral</button>}
-        </div>
-      </div>
-      {error && <div className="afAlerta">{error}</div>}
-    </div>
-  );
-}
-
-/** Aviso de privacidad, adaptado a que la solicitud sí se guarda en el servidor. */
+/** Aviso de privacidad para quien firma: lo firmado se guarda de forma privada en el servidor. */
 export function AvisoPrivacidad() {
   const t = usarT();
   return (

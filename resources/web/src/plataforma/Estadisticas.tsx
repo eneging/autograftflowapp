@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { enlaceWhatsApp } from "../api";
+import { enlaceWhatsApp } from "../compartir";
 import { ErrorApi, plataforma, type Contacto, type FilaDocumento } from "./api";
 import { fechaHora } from "./Panel";
 

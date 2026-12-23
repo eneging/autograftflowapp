@@ -1,5 +1,11 @@
 import { z } from "zod";
-import "./esquema"; // mensajes de validación en español
+
+// Mensajes de validación en español (para todos los esquemas de zod).
+z.setErrorMap((issue, ctx) => {
+  if (issue.code === "invalid_type") return { message: issue.received === "undefined" ? "Campo obligatorio" : "Valor inválido" };
+  if (issue.code === "too_small" && issue.type === "string") return { message: "Campo obligatorio" };
+  return { message: ctx.defaultError };
+});
 
 /** Plataforma AutograFlow: firma de cualquier PDF con varios firmantes. */
 
@@ -51,6 +57,12 @@ export type EstadoFirmante = "pendiente" | "firmado" | "rechazado";
 export const ETIQUETA_ESTADO: Record<EstadoDocumento, string> = {
   borrador: "Borrador", en_firma: "En firma", completado: "Completado", rechazado: "Rechazado", anulado: "Anulado",
 };
+
+/** «2026-10-06» → «06/10/2026» (vacío si no es una fecha). */
+export function formatoFecha(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+}
 
 export interface Pagina { ancho: number; alto: number }
 

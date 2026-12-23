@@ -15,8 +15,8 @@ class MarcaTest extends TestCase
             '/app/mensajes/3', '/app/mis-trabajos', '/app/saldo', '/app/perfil', '/admin/cachuelo', '/herramientasx', '/f/'] as $ruta) {
             $this->assertSame('cachuelo', Marca::deRuta($ruta), $ruta);
         }
-        foreach (['/herramientas', 'herramientas/', '/como-funciona', '/como-funciona?desde=panel', '/verificar', '/reembolso', '/admin',
-            '/app/documentos', '/app/d/12', '/app/pdf/unir', '/app/flow-tools/ex-trae', '/app/estadisticas', '/f/abc', 's/tok', '/a/tok'] as $ruta) {
+        foreach (['/herramientas', 'herramientas/', '/como-funciona', '/como-funciona?desde=panel', '/verificar', '/admin',
+            '/app/documentos', '/app/plantillas', '/app/d/12', '/app/pdf/unir', '/app/flow-tools/ex-trae', '/app/estadisticas', '/f/abc'] as $ruta) {
             $this->assertSame('autograflow', Marca::deRuta($ruta), $ruta);
         }
     }

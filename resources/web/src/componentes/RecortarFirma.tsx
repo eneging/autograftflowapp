@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { LIMITES } from "../../../shared/esquema";
 import { detectarFirma, girarRecorte, limpiarFirma, moverRecorte, type Asa, type Recorte } from "../../../shared/firmaImagen";
 import { cargarImagen, girar } from "./Huella";
 import { usarT } from "./idioma";
@@ -8,10 +7,13 @@ const ASAS: Exclude<Asa, "mover">[] = ["n", "s", "e", "o", "no", "ne", "so", "se
 const TODA: Recorte = { x: 0, y: 0, w: 1, h: 1 };
 const AL_CENTRO: Recorte = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
 
+/** Tope de una firma: holgado bajo LIMITES_PLATAFORMA.imagenBytes, para que el servidor siempre la acepte. */
+const FIRMA_MAX_BYTES = 400_000;
+
 /** PNG que entra en el límite de una firma: si pesa de más se reduce, sin tocar sus colores. */
 function aPng(c: HTMLCanvasElement): string {
   let png = c.toDataURL("image/png"), actual = c;
-  while (png.length >= LIMITES.firmaBytes * 1.37 && actual.width > 120) {
+  while (png.length >= FIRMA_MAX_BYTES * 1.37 && actual.width > 120) {
     const menor = document.createElement("canvas");
     menor.width = Math.round(actual.width * 0.8);
     menor.height = Math.round(actual.height * 0.8);

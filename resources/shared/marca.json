@@ -1,7 +1,7 @@
 {
   "_nota": "Dos marcas en un mismo sitio. Cachuelo: los trabajos cerca y todo lo compartido (portada, cuenta, saldo, tarifas, acceso). AutograFlow: las herramientas (documentos, firmas, PDF, Flow Tools). La ruta decide cuál se ve: lo que coincide con «rutas.autograflow» es AutograFlow y todo lo demás, Cachuelo. Dentro de Cachuelo el símbolo cambia con lo que se hace: «pin» al buscar cerca, «trato» al conversar y acordar, «conexion» en lo demás. Lo usan la página (marca.ts) y Laravel (App\\Servicios\\Marca): las expresiones deben valer en JavaScript y en PHP, y se prueban contra la ruta sin consulta ni barra final.",
   "rutas": {
-    "autograflow": "^/(admin|(herramientas|como-funciona|verificar|reembolso|app/(documentos|pdf|flow-tools|estadisticas))(/.*)?|(f|s|a|app/d)/.+)$",
+    "autograflow": "^/(admin|(herramientas|como-funciona|verificar|app/(documentos|plantillas|pdf|flow-tools|estadisticas))(/.*)?|(f|app/d)/.+)$",
     "pin": "^/(cachuelos|app/explorar|app/publicar(/.*)?|t/.+)$",
     "trato": "^/app/(mensajes|mis-trabajos)(/.*)?$"
   },

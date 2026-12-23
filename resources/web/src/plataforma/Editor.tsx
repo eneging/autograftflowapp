@@ -80,8 +80,10 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "", ane
   const pasivo = usarPasivo();
   const pasoPasivo = useRef<PasoPasivo | null>(null);
   const { usuario, recargar: recargarSesion } = usarSesion();
-  const estadoNav = useLocation().state as { detectados?: number; preguntarQuien?: boolean } | null;
+  // plantilla: nombre de la plantilla frecuente de la que viene (sus firmas ya tienen lugar y firmante).
+  const estadoNav = useLocation().state as { detectados?: number; preguntarQuien?: boolean; plantilla?: string } | null;
   const detectados = estadoNav?.detectados ?? 0;
+  const plantilla = estadoNav?.plantilla;
   const { doc, error: errorPdf, avance: avancePdf } = usarPdf(urls.original(inicial.id));
   // Sin respuesta guardada (borradores anteriores) se muestra todo, como antes.
   const [quien, setQuien] = useState<Quien>(() => quienGuardado(inicial.id) ?? "ambos");
@@ -108,9 +110,11 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "", ane
   const [paraMi, setParaMi] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [guardado, setGuardado] = useState<"listo" | "pendiente" | "guardando" | "error">("listo");
-  const [aviso, setAviso] = useState(avisoInicial || (detectados
-    ? `Se detectaron ${detectados} campos del PDF. Escribe en los recuadros rojos lo que llenas tú, o asígnalos a un firmante en «Campos del PDF». Marca tú dónde firma cada persona; los campos ƒx los calcula el PDF.`
-    : ""));
+  const [aviso, setAviso] = useState(avisoInicial || (plantilla
+    ? `Plantilla «${plantilla}» lista: escribe los datos en los recuadros rojos (o asígnalos a un firmante en «Campos del PDF»). Las firmas ya tienen su lugar${inicial.campos.some((c) => c.tipo === "sello") ? "; si no habrá sello, desmarca «Solicitar sello»" : ""}.`
+    : detectados
+      ? `Se detectaron ${detectados} campos del PDF. Escribe en los recuadros rojos lo que llenas tú, o asígnalos a un firmante en «Campos del PDF». Marca tú dónde firma cada persona; los campos ƒx los calcula el PDF.`
+      : ""));
   // Resultado de los campos calculados por el PDF (por su nombre en el PDF), con lo escrito hasta ahora.
   const [calculo, setCalculo] = useState<Record<string, string>>({});
   // «Agregar mi firma»: firmante que es quien prepara el documento. Al enviar se abre su enlace de firma si ya es su turno.
@@ -537,7 +541,9 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "", ane
       setMisImagenes({});
       setCapturando(null);
       abrirTrasColocar.current = false;
-      setAviso("Marca dónde firma cada persona y, en «Apodo y envío», su WhatsApp o correo para enviarle su enlace.");
+      setAviso(plantilla
+        ? "Las firmas ya están en su lugar. En «Apodo y envío», pon el WhatsApp o correo de cada persona para enviarle su enlace."
+        : "Marca dónde firma cada persona y, en «Apodo y envío», su WhatsApp o correo para enviarle su enlace.");
       return;
     }
     const ya = (miClave ? firmantes.find((f) => f.clave === miClave) : undefined) ?? miFirmante();

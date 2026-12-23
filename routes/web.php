@@ -7,7 +7,6 @@ use App\Http\Controllers\DocumentosController;
 use App\Http\Controllers\ExTraeController;
 use App\Http\Controllers\FirmaController;
 use App\Http\Controllers\PerfilController;
-use App\Http\Controllers\ReembolsoController;
 use App\Http\Controllers\ReclamacionesController;
 use App\Http\Controllers\ReferidosController;
 use App\Http\Middleware\CabeceraAutograFlow;
@@ -88,7 +87,6 @@ Route::prefix('api')->middleware(CabeceraAutograFlow::class)->group(function () 
         Route::post('contactos', [DocumentosController::class, 'guardarContacto']);
         Route::put('contactos/{id}', [DocumentosController::class, 'guardarContacto'])->whereNumber('id');
         Route::delete('contactos/{id}', [DocumentosController::class, 'eliminarContacto'])->whereNumber('id');
-        Route::get('plantillas/reembolso.pdf', [DocumentosController::class, 'pdfPlantillaReembolso']);
         Route::get('cuenta/logo', [CuentaController::class, 'logo']);
         Route::put('cuenta/logo', [CuentaController::class, 'subirLogo']);
         Route::delete('cuenta/logo', [CuentaController::class, 'quitarLogo']);
@@ -155,20 +153,12 @@ Route::prefix('api')->middleware(CabeceraAutograFlow::class)->group(function () 
         });
     });
 
-    // Plantilla «Solicitud de reembolso»
-    Route::post('solicitudes', [ReembolsoController::class, 'crear']);
-    Route::get('solicitudes/{token}', [ReembolsoController::class, 'ver']);
-    Route::get('solicitudes/{token}/pdf', [ReembolsoController::class, 'pdf']);
-    Route::get('solicitudes/{token}/firma/{quien}', [ReembolsoController::class, 'firma']);
-    Route::post('solicitudes/{token}/decision', [ReembolsoController::class, 'decision']);
-
     // Administración (contraseña ADMIN_PASSWORD)
     Route::middleware(ClaveAdmin::class)->prefix('admin')->group(function () {
         Route::get('reclamaciones', [ReclamacionesController::class, 'listar']);
         Route::post('reclamaciones/{id}/respuesta', [ReclamacionesController::class, 'responder'])->whereNumber('id');
         Route::post('reclamaciones/{id}/reintentar', [ReclamacionesController::class, 'reintentar'])->whereNumber('id');
         Route::get('reclamaciones/{id}/pdf', [ReclamacionesController::class, 'pdfAdmin'])->whereNumber('id');
-        Route::get('solicitudes', [ReembolsoController::class, 'admin']);
         Route::get('cuentas', [CuentaController::class, 'adminCuentas']);
         Route::post('cuentas/{id}/recarga', [CuentaController::class, 'adminRecarga'])->whereNumber('id');
         Route::post('cuentas/{id}/ajuste', [CuentaController::class, 'adminAjuste'])->whereNumber('id');

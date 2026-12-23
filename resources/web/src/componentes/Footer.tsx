@@ -15,8 +15,8 @@ export function Footer() {
   const { pathname } = useLocation();
   const cachuelo = marcaDeRuta(pathname) === "cachuelo";
   const herramientas = <>
-    <Link to="/herramientas">Herramientas</Link><Link to="/app/documentos">Mis documentos</Link><Link to="/como-funciona">Cómo funciona</Link>
-    <Link to="/verificar">Verificar un PDF</Link><Link to="/reembolso">Plantilla de reembolso</Link>
+    <Link to="/herramientas">Herramientas</Link><Link to="/app/documentos">Mis documentos</Link><Link to="/app/plantillas">Plantillas frecuentes</Link>
+    <Link to="/como-funciona">Cómo funciona</Link><Link to="/verificar">Verificar un PDF</Link>
   </>;
   return <footer className={`footerAf ${cachuelo ? "footerCachuelo" : ""}`} aria-label="Información y atención al consumidor">
     <div className="footerInterior">

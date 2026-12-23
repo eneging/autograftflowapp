@@ -10,7 +10,7 @@ $cloudinary = parse_url((string) env('CLOUDINARY_URL', '')) ?: [];
 return [
     'admin_password' => (string) env('ADMIN_PASSWORD', ''),
     'moneda' => (string) env('MONEDA', 'PEN'),
-    // Zona horaria para las fechas que se imprimen en la plantilla de reembolso (la base guarda todo en UTC).
+    // Zona horaria de las fechas que se muestran e imprimen (inicio de mes del saldo, certificados…); la base guarda todo en UTC.
     'zona' => (string) env('ZONA_HORARIA', 'America/Lima'),
     // Días que el firmante puede descargar su copia después de firmar; luego tiene que pedirla a quien le envió el documento.
     'copia_dias' => (int) env('COPIA_DIAS', 7),

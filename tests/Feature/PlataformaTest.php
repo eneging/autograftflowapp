@@ -766,7 +766,7 @@ class PlataformaTest extends TestCase
         $pdf = file_get_contents(base_path('tests/fixtures/contrato.pdf'));
         $formulario = ['objects' => ['Total' => [['id' => '9R', 'type' => 'text', 'value' => '']]], 'calculationOrder' => ['9R'], 'actions' => [], 'numPages' => 2];
         $id = $this->post('/api/documentos', [
-            'original' => UploadedFile::fake()->createWithContent('reembolso.pdf', $pdf),
+            'original' => UploadedFile::fake()->createWithContent('formulario.pdf', $pdf),
             'preparado' => UploadedFile::fake()->createWithContent('preparado.pdf', $pdf),
             'campos' => json_encode([
                 ['tipo' => 'texto', 'pagina' => 1, 'x' => 190, 'y' => 349, 'w' => 250, 'h' => 18, 'etiqueta' => 'Nombre', 'nombrePdf' => 'Nombre'],
@@ -774,7 +774,7 @@ class PlataformaTest extends TestCase
                 ['tipo' => 'firma', 'pagina' => 2, 'x' => 60, 'y' => 540, 'w' => 180, 'h' => 50, 'etiqueta' => 'Firma'],
             ]),
             'formulario' => json_encode($formulario),
-            'nombre' => 'Reembolso.pdf',
+            'nombre' => 'Formulario.pdf',
         ], self::H)->assertCreated()->json('id');
         // Los datos y el cálculo detectados quedan para quien prepara (y el PDF); la firma, para el Firmante 1
         $det = $this->getJson("/api/documentos/{$id}")->assertJsonPath('formulario.calculationOrder', ['9R'])->json();
@@ -790,7 +790,7 @@ class PlataformaTest extends TestCase
             ['firmante' => 'preparador', 'tipo' => 'calculo', 'y' => 380, 'nombrePdf' => 'Total'] + $base,
             ['firmante' => 'f0', 'tipo' => 'firma', 'pagina' => 2, 'y' => 540, 'w' => 180, 'h' => 50] + $base,
         ];
-        $guardar = fn (array $c) => $this->putJson("/api/documentos/{$id}", ['nombre' => 'Reembolso', 'orden' => 'secuencial', 'mensaje' => '', 'firmantes' => $f, 'campos' => $c], self::H);
+        $guardar = fn (array $c) => $this->putJson("/api/documentos/{$id}", ['nombre' => 'Formulario', 'orden' => 'secuencial', 'mensaje' => '', 'firmantes' => $f, 'campos' => $c], self::H);
         // La firma no la puede «llenar» quien prepara
         $guardar([['firmante' => 'preparador', 'tipo' => 'firma', 'y' => 500] + $base])->assertStatus(400);
         $guardar($campos)->assertOk();
@@ -809,6 +809,46 @@ class PlataformaTest extends TestCase
         $texto = $this->texto($this->get("/api/documentos/{$id}/final")->getContent());
         $this->assertStringContainsString('Ana Torres', $texto);
         $this->assertStringContainsString('25.50', $texto);
+    }
+
+    public function test_plantilla_frecuente_con_varios_firmantes_y_valores_iniciales(): void
+    {
+        $this->registrar();
+        $pdf = file_get_contents(base_path('tests/fixtures/contrato.pdf'));
+        $subir = fn (array $campos) => $this->post('/api/documentos', [
+            'original' => UploadedFile::fake()->createWithContent('plantilla.pdf', $pdf),
+            'preparado' => UploadedFile::fake()->createWithContent('preparado.pdf', $pdf),
+            'campos' => json_encode($campos),
+            'nombre' => 'Autorización de viaje de menor de edad.pdf',
+        ], self::H)->assertCreated();
+        $dato = fn (string $tipo, int $y, string $etiqueta, array $extra = []) => ['tipo' => $tipo, 'pagina' => 1, 'x' => 100, 'y' => $y, 'w' => 150, 'h' => 16, 'etiqueta' => $etiqueta, 'nombrePdf' => ''] + $extra;
+        $imagen = fn (string $tipo, int $x, $firmante, array $extra = []) => ['tipo' => $tipo, 'pagina' => 1, 'x' => $x, 'y' => 540, 'w' => 60, 'h' => 54, 'etiqueta' => '', 'nombrePdf' => '', 'firmante' => $firmante] + $extra;
+
+        $id = $subir([
+            $dato('texto', 100, 'Ciudad'),
+            $dato('texto', 130, 'Vigencia', ['valor' => '  la culminación del trámite  ']),
+            $dato('fecha', 160, 'Fecha de salida', ['valor' => '2026-12-31']),
+            // Un valor inicial que no sirve (fecha en otro formato, o no es texto) se descarta
+            $dato('fecha', 190, 'Fecha de retorno', ['valor' => '31/12/2026']),
+            $dato('texto', 220, 'Destino', ['valor' => ['no es texto']]),
+            $imagen('firma', 60, 1), $imagen('huella', 130, 1),
+            $imagen('firma', 300, 2), $imagen('huella', 370, 2),
+            // Un firmante que no sirve va al Firmante 1; una firma no trae valor
+            $imagen('sello', 440, 99, ['valor' => 'x']),
+        ])->assertJson(['camposDetectados' => 10])->json('id');
+        $det = $this->getJson("/api/documentos/{$id}")->json();
+        $this->assertSame(['Firmante 1', 'Firmante 2'], array_column($det['firmantes'], 'nombre'));
+        $this->assertSame(array_slice(\App\Servicios\Documentos::COLORES, 0, 2), array_column($det['firmantes'], 'color'));
+        [$f1, $f2] = array_column($det['firmantes'], 'clave');
+        $this->assertSame(array_merge(array_fill(0, 5, 'preparador'), [$f1, $f1, $f2, $f2, $f1]), array_column($det['campos'], 'firmante'));
+        $this->assertSame([null, 'la culminación del trámite', '2026-12-31', null, null, null, null, null, null, null], array_column($det['campos'], 'valor'));
+        $this->assertSame([false, false, false, false, false, true, false, true, false, false], array_column($det['campos'], 'obligatorio'));
+
+        // Los firmantes se numeran seguidos aunque la plantilla salte números
+        $id = $subir([$imagen('firma', 60, 3), $imagen('firma', 300, 5)])->json('id');
+        $det = $this->getJson("/api/documentos/{$id}")->json();
+        $this->assertSame(['Firmante 1', 'Firmante 2'], array_column($det['firmantes'], 'nombre'));
+        $this->assertSame(array_column($det['firmantes'], 'clave'), array_column($det['campos'], 'firmante'));
     }
 
     /** Correos enviados en la prueba (MAIL_MAILER=array): [para, asunto, html]. */

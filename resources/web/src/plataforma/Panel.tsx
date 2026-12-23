@@ -96,6 +96,7 @@ export function Panel() {
             <span className="small">{subiendo ? "Detectando sus campos" : "o arrastra el PDF aquí"}</span>
           </div>
           <p className="small centro">Hasta {LIMITES_PLATAFORMA.pdfBytes / 1024 / 1024} MB y {LIMITES_PLATAFORMA.paginas} páginas. Si el PDF trae campos para llenar, se detectan solos.</p>
+          <p className="small centro">¿Necesitas una declaración jurada, una constancia o una carta poder? Usa las <Link to="/app/plantillas">plantillas frecuentes</Link>.</p>
           <input ref={entrada} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => { subir(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
         {error && <div className="afAlerta" role="alert">{error}</div>}

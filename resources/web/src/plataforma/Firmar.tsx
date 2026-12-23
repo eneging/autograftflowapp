@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
-import { formatoFecha } from "../../../shared/calculos";
-import { ETIQUETA_TIPO, TIPOS_IMAGEN, leerDedo, type Evidencias, type Idioma, type Momento, type VistaFirmante } from "../../../shared/plataforma";
-import { enlaceWhatsApp } from "../api";
+import { ETIQUETA_TIPO, TIPOS_IMAGEN, formatoFecha, leerDedo, type Evidencias, type Idioma, type Momento, type VistaFirmante } from "../../../shared/plataforma";
+import { enlaceWhatsApp } from "../compartir";
 import { EncuadrarDni } from "../componentes/Dni";
 import { CamaraEnVivo } from "../componentes/CamaraEnVivo";
 import { EncajarHuella } from "../componentes/Huella";

@@ -72,6 +72,8 @@ class Documentos
         }
 
         // Campos detectados en el PDF (texto, casillas, firmas): son sugerencias, se validan y se recortan a la página.
+        // Los de una plantilla frecuente («Docs Plantillas frecuentes») traen además el firmante de cada firma, sello o
+        // huella (1, 2…) y el valor inicial de algunos datos (la fecha de hoy…), que quien prepara puede cambiar.
         $campos = [];
         foreach (array_slice($detectados, 0, config('autograflow.limites.campos')) as $c) {
             $p = $paginas[(int) ($c['pagina'] ?? 0) - 1] ?? null;
@@ -79,11 +81,21 @@ class Documentos
                 continue;
             }
             $nombrePdf = Str::limit((string) ($c['nombrePdf'] ?? ''), 197, '');
-            $campos[] = self::recortar(['tipo' => $c['tipo'], 'pagina' => (int) $c['pagina'], 'x' => (float) $c['x'], 'y' => (float) $c['y'],
+            $campo = self::recortar(['tipo' => $c['tipo'], 'pagina' => (int) $c['pagina'], 'x' => (float) $c['x'], 'y' => (float) $c['y'],
                 'w' => (float) $c['w'], 'h' => (float) $c['h'], 'etiqueta' => Str::limit((string) ($c['etiqueta'] ?? ''), 117), 'nombre_pdf' => $nombrePdf ?: null], $p);
+            $firmante = null;
+            if (in_array($c['tipo'], self::TIPOS_IMAGEN, true)) {
+                $firmante = filter_var($c['firmante'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => count(self::COLORES)]]) ?: 1;
+            } elseif (in_array($c['tipo'], ['texto', 'fecha'], true) && ($valor = self::valorInicial($c)) !== null) {
+                $campo['valor'] = $valor;
+            }
+            $campos[] = [$campo, $firmante];
         }
+        // Firmantes: el 1 o los que pida la plantilla, numerados seguidos (1, 2…) y cada uno con su color.
+        $numeros = array_values(array_unique(array_filter(array_column($campos, 1)))) ?: [1];
+        sort($numeros);
 
-        $id = DB::transaction(function () use ($u, $nombre, $original, $preparado, $paginas, $campos, $origen, $formulario, $idioma) {
+        $id = DB::transaction(function () use ($u, $nombre, $original, $preparado, $paginas, $campos, $numeros, $origen, $formulario, $idioma) {
             $id = DB::table('documentos')->insertGetId([
                 'cuenta_id' => $u->cuenta_id, 'user_id' => $u->id, 'nombre' => Str::limit($nombre, 157), 'archivo' => '', 'idioma' => $idioma,
                 'sha256_original' => hash('sha256', $original), 'paginas' => json_encode($paginas), 'formulario' => $formulario, 'created_at' => now(), 'updated_at' => now(),
@@ -91,16 +103,29 @@ class Documentos
             $ruta = "documentos/{$id}/original.pdf";
             self::disco()->put($ruta, $preparado);
             DB::table('documentos')->where('id', $id)->update(['archivo' => $ruta]);
-            $f = DB::table('firmantes')->insertGetId(['documento_id' => $id, 'orden' => 1, 'nombre' => 'Firmante 1', 'color' => self::COLORES[0]]);
+            $ids = [];
+            foreach ($numeros as $i => $k) {
+                $ids[$k] = DB::table('firmantes')->insertGetId(['documento_id' => $id, 'orden' => $i + 1, 'nombre' => 'Firmante '.($i + 1), 'color' => self::COLORES[$i]]);
+            }
             // Como en el prototipo: los datos detectados los llena quien prepara el documento (puede asignarlos a un
-            // firmante en el editor); las firmas, al Firmante 1; los calculados, el PDF.
-            foreach ($campos as $c) {
-                DB::table('campos')->insert($c + ['documento_id' => $id, 'firmante_id' => in_array($c['tipo'], self::TIPOS_IMAGEN, true) ? $f : null, 'obligatorio' => $c['tipo'] === 'firma']);
+            // firmante en el editor); las firmas, sellos y huellas, a su firmante (el 1 si no dice); los calculados, el PDF.
+            foreach ($campos as [$c, $k]) {
+                DB::table('campos')->insert($c + ['documento_id' => $id, 'firmante_id' => $k ? $ids[$k] : null, 'obligatorio' => $c['tipo'] === 'firma']);
             }
             self::evento($id, 'creado', "Documento creado por {$u->name} ({$u->email})", $origen);
             return $id;
         });
         return ['id' => $id, 'camposDetectados' => count($campos)];
+    }
+
+    /** Valor inicial de un dato que viene con el PDF: se acepta como lo que escribe quien prepara; si no sirve, sin valor. */
+    private static function valorInicial(array $c): ?string
+    {
+        try {
+            return self::valorDelPreparador(['tipo' => $c['tipo'], 'valor' => $c['valor'] ?? null]);
+        } catch (ErrorUso) {
+            return null;
+        }
     }
 
     private static function recortar(array $c, array $p): array

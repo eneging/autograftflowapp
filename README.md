@@ -1,6 +1,6 @@
 # AutograFlow + Cachuelo (Laravel + React)
 
-**Cachuelo** es lo principal: quien necesita un servicio publica lo que busca y los profesionales cercanos le escriben, conversan, cierran un acuerdo y se califican. Las **herramientas de AutograFlow** (firma electrónica, PDF, EX-Trae, pizarra y plantilla de reembolso) vienen incluidas en la misma cuenta.
+**Cachuelo** es lo principal: quien necesita un servicio publica lo que busca y los profesionales cercanos le escriben, conversan, cierran un acuerdo y se califican. Las **herramientas de AutograFlow** (firma electrónica, plantillas de documentos frecuentes, PDF, EX-Trae y pizarra) vienen incluidas en la misma cuenta.
 
 No hay planes: cada cuenta **recarga saldo** cuando quiere. Del saldo salen la comisión del profesional al cerrar un acuerdo y las funciones que usan el servidor. Publicar, postular, conversar y las herramientas que funcionan en el dispositivo son gratis.
 
@@ -23,7 +23,8 @@ El proyecto está pensado para un **hosting compartido**:
 - **Herramientas**
   - Firma electrónica: editor de campos, varios firmantes con su enlace, sello, huella, DNI y foto del rostro.
   - PDF final con certificado de firmas y verificación pública en `/verificar`.
-  - Herramientas para PDF y escáner con la cámara, EX-Trae, la pizarra Pro Marker y la plantilla de reembolso.
+  - Docs Plantillas frecuentes (`/app/plantillas`): declaraciones juradas, constancias, autorización de viaje de menores y carta poder, listas para llenar y enviar a firmar (`resources/shared/plantillasDocs.ts`).
+  - Herramientas para PDF y escáner con la cámara, EX-Trae y la pizarra Pro Marker.
 - **Cuenta:** perfil y comprobantes, programa de referidos, Libro de Reclamaciones virtual y guía de introducción.
 - **Textos legales:** Términos, Términos para firmantes y Política de Privacidad en `resources/web/src/componentes/Legal.tsx`. **Debe revisarlos un abogado antes de publicar.**
 

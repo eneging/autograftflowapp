@@ -169,7 +169,7 @@ describe("armarOptimizado", () => {
     expect((contenido as PDFRawStream).getContentsString().length).toBeLessThan(texto.length);
   });
 
-  it.each(["tests/fixtures/contrato.pdf", "resources/pdf/plantilla-reembolso.pdf"])("archivo real %s: mismo dibujo y no crece", async (ruta) => {
+  it.each(["tests/fixtures/contrato.pdf"])("archivo real %s: mismo dibujo y no crece", async (ruta) => {
     const bytes = new Uint8Array(readFileSync(ruta));
     const esperado = await dibujo(bytes);
     const r = await armar(paginasDe("a", esperado.map((_, i) => i).reverse()), { a: bytes });

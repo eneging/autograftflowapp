@@ -1,46 +1,30 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { formatoMonto } from "../../../shared/calculos";
-import type { Estado } from "../../../shared/esquema";
-import { api, ErrorApi, urlPdf, type FilaAdmin } from "../api";
-import { EstadoInsignia, fechaHora } from "../componentes/Estado";
 
-export const CLAVE = "reembolso-admin";
+export const CLAVE = "autograflow-admin";
 export const leerClave = () => {
   try { return sessionStorage.getItem(CLAVE) ?? ""; } catch { return ""; }
 };
+const olvidarClave = () => {
+  try { sessionStorage.removeItem(CLAVE); } catch { /* sin almacenamiento */ }
+};
+/** El servidor responde 401 «Contraseña incorrecta» si la clave no coincide con ADMIN_PASSWORD. */
+const esClaveIncorrecta = (e: unknown) => /contraseña|autoriz|401/i.test((e as Error).message);
+const fechaHora = (iso: string) =>
+  new Date(iso).toLocaleString("es", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-/** Panel para quien recopila las solicitudes: lista, filtra y abre los PDF. */
+/** Administración de AutograFlow (contraseña ADMIN_PASSWORD): cuentas y saldo, y los enlaces a Reclamaciones y a Cachuelo. */
 export function Admin() {
   const [clave, setClave] = useState(leerClave);
   const [entrada, setEntrada] = useState("");
-  const [filas, setFilas] = useState<FilaAdmin[] | null>(null);
-  const [estado, setEstado] = useState<Estado | "">("");
-  const [buscar, setBuscar] = useState("");
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!clave) return;
-    const t = setTimeout(async () => {
-      try {
-        setFilas(await api.listar(clave, { estado, buscar }));
-        setError("");
-        try { sessionStorage.setItem(CLAVE, clave); } catch { /* sin almacenamiento */ }
-      } catch (e) {
-        if (e instanceof ErrorApi && e.status === 401) {
-          setClave("");
-          try { sessionStorage.removeItem(CLAVE); } catch { /* sin almacenamiento */ }
-        }
-        setError((e as Error).message);
-      }
-    }, 250);
-    return () => clearTimeout(t);
-  }, [clave, estado, buscar]);
+  const salir = (mensaje = "") => { setClave(""); setError(mensaje); olvidarClave(); };
 
   if (!clave)
     return (
-      <form className="tarjeta angosta" onSubmit={(e: FormEvent) => { e.preventDefault(); setClave(entrada); }}>
-        <h1>Panel de solicitudes</h1>
+      <form className="tarjeta angosta" onSubmit={(e: FormEvent) => { e.preventDefault(); setError(""); setClave(entrada); }}>
+        <h1>Administración</h1>
         <label className="campo ancho-completo">
           <span className="campo-etiqueta">Contraseña</span>
           <input type="password" value={entrada} onChange={(e) => setEntrada(e.target.value)} autoFocus autoComplete="current-password" />
@@ -50,49 +34,15 @@ export function Admin() {
       </form>
     );
 
-  const total = (filas ?? []).filter((f) => f.estado !== "rechazada").reduce((a, f) => a + f.totalCentavos, 0);
-
   return (
     <>
       <div className="titulo-pagina">
-        <h1>Solicitudes</h1>
+        <h1>Administración</h1>
         <Link to="/admin/reclamaciones">Atender Libro de Reclamaciones →</Link>
         <Link to="/admin/cachuelo">Moderar Cachuelo (reportes) →</Link>
-        <p>{filas ? `${filas.length} solicitud${filas.length === 1 ? "" : "es"} · total no rechazado ${formatoMonto(total)}` : "Cargando…"}</p>
+        <button type="button" className="boton-texto" onClick={() => salir()}>Salir</button>
       </div>
-      <div className="filtros">
-        <input type="search" placeholder="Buscar por nombre, estaca, barrio o factura" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
-        <select value={estado} onChange={(e) => setEstado(e.target.value as Estado | "")}>
-          <option value="">Todas</option>
-          <option value="pendiente">Pendientes</option>
-          <option value="aprobada">Aprobadas</option>
-          <option value="rechazada">Rechazadas</option>
-        </select>
-        <button type="button" className="boton-texto" onClick={() => { setClave(""); try { sessionStorage.removeItem(CLAVE); } catch { /* */ } }}>Salir</button>
-      </div>
-      {error && <div className="alerta error-bloque">{error}</div>}
-      <div className="tarjeta tabla-envoltura">
-        <table>
-          <thead>
-            <tr><th>Factura</th><th>Beneficiario</th><th>Estaca / Barrio</th><th>Firmada</th><th>Estado</th><th className="num">Total</th><th /></tr>
-          </thead>
-          <tbody>
-            {filas?.map((f) => (
-              <tr key={f.token}>
-                <td><Link to={`/s/${f.token}`}>{f.numeroFactura}</Link></td>
-                <td>{f.nombre}</td>
-                <td>{f.estaca} / {f.barrio}</td>
-                <td>{fechaHora(f.firmadoEn)}</td>
-                <td><EstadoInsignia estado={f.estado} />{f.aprobadorNombre && <div className="nota">{f.aprobadorNombre}</div>}</td>
-                <td className="num">{formatoMonto(f.totalCentavos)}</td>
-                <td><a href={urlPdf(f.token)} target="_blank" rel="noopener">PDF</a></td>
-              </tr>
-            ))}
-            {filas?.length === 0 && <tr><td colSpan={7} className="nota">No hay solicitudes.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-      <CuentasAdmin clave={clave} />
+      <CuentasAdmin clave={clave} alRechazarClave={salir} />
     </>
   );
 }
@@ -116,13 +66,19 @@ export async function accionAdmin<T>(clave: string, ruta: string, cuerpo?: unkno
  * Clientes de la plataforma: saldo, bonos y uso; recargas manuales (Yape, Plin, transferencia), ajustes con motivo y
  * el cierre de las suscripciones del Básico que quedaron de cuando había planes.
  */
-function CuentasAdmin({ clave }: { clave: string }) {
+function CuentasAdmin({ clave, alRechazarClave }: { clave: string; alRechazarClave: (mensaje: string) => void }) {
   const [datos, setDatos] = useState<{ suscripcionesAbiertas: number; cuentas: FilaCuenta[] } | null>(null);
   const [error, setError] = useState("");
   const [cerrando, setCerrando] = useState(false);
   const cargar = async () => {
-    try { setDatos(await accionAdmin(clave, "/api/admin/cuentas")); setError(""); }
-    catch (e) { setError((e as Error).message); }
+    try {
+      setDatos(await accionAdmin(clave, "/api/admin/cuentas"));
+      setError("");
+      try { sessionStorage.setItem(CLAVE, clave); } catch { /* sin almacenamiento */ }
+    } catch (e) {
+      if (esClaveIncorrecta(e)) alRechazarClave((e as Error).message);
+      else setError((e as Error).message);
+    }
   };
   useEffect(() => { cargar(); }, [clave]);
 
@@ -154,7 +110,7 @@ function CuentasAdmin({ clave }: { clave: string }) {
   const cuentas = datos?.cuentas;
   return (
     <>
-      <div className="titulo-pagina"><h1>Cuentas de AutograFlow</h1><p>{cuentas ? `${cuentas.length} cliente(s) · saldo total ${cuentas.reduce((a, c) => a + c.saldo, 0).toFixed(2)}` : "Cargando…"}</p></div>
+      <div className="titulo-pagina"><h2>Cuentas de AutograFlow</h2><p>{cuentas ? `${cuentas.length} cliente(s) · saldo total ${cuentas.reduce((a, c) => a + c.saldo, 0).toFixed(2)}` : "Cargando…"}</p></div>
       {error && <div className="alerta error-bloque">{error}</div>}
       {!!datos?.suscripcionesAbiertas && (
         <div className="alerta">

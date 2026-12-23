@@ -2,10 +2,6 @@ import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import { Marco } from "./componentes/Marco";
-import { NuevaSolicitud } from "./paginas/NuevaSolicitud";
-import { VerSolicitud } from "./paginas/VerSolicitud";
-import { Aprobar } from "./paginas/Aprobar";
-import { Admin } from "./paginas/Admin";
 import { Acceso, Inicio } from "./plataforma/Portada";
 import { Panel } from "./plataforma/Panel";
 import { ConSesion, SesionProveedor } from "./plataforma/sesion";
@@ -24,6 +20,8 @@ const DocumentoPagina = lazy(() => import("./plataforma/Documento").then((m) => 
 const FlowTools = lazy(() => import("./plataforma/flow/FlowTools").then((m) => ({ default: m.FlowTools })));
 const HerramientasPdf = lazy(() => import("./plataforma/pdf/HerramientasPdf").then((m) => ({ default: m.HerramientasPdf })));
 const PerfilPagina = lazy(() => import("./plataforma/Perfil").then((m) => ({ default: m.PerfilPagina })));
+// «Docs Plantillas frecuentes»: arma el PDF de la plantilla en el navegador (pdf-lib), por eso va aparte.
+const PlantillasFrecuentes = lazy(() => import("./plataforma/PlantillasFrecuentes").then((m) => ({ default: m.PlantillasFrecuentes })));
 const Firmar = lazy(() => import("./plataforma/Firmar").then((m) => ({ default: m.Firmar })));
 // Cachuelo: trabajos cerca (la portada y el inicio de la cuenta).
 const PortadaCachuelo = lazy(() => import("./plataforma/cachuelo/PortadaCachuelo").then((m) => ({ default: m.PortadaCachuelo })));
@@ -35,6 +33,7 @@ const DetalleTrabajo = lazy(() => import("./plataforma/cachuelo/DetalleTrabajo")
 const PerfilPublico = lazy(() => import("./plataforma/cachuelo/PerfilPublico").then((m) => ({ default: m.PerfilPublico })));
 const Mensajes = lazy(() => import("./plataforma/cachuelo/Mensajes").then((m) => ({ default: m.Mensajes })));
 const Resenas = lazy(() => import("./plataforma/cachuelo/Resenas").then((m) => ({ default: m.Resenas })));
+const Admin = lazy(() => import("./paginas/Admin").then((m) => ({ default: m.Admin })));
 const AdminCachuelo = lazy(() => import("./paginas/AdminCachuelo").then((m) => ({ default: m.AdminCachuelo })));
 const cargando = <div className="card"><p id="loading">Cargando…</p></div>;
 import "./estilos.css";
@@ -70,6 +69,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="/olvide" element={<Olvide />} />
             <Route path="/restablecer" element={<Restablecer />} />
             <Route path="/app/documentos" element={<ConSesion><Panel /></ConSesion>} />
+            <Route path="/app/plantillas" element={<ConSesion><PlantillasFrecuentes /></ConSesion>} />
             <Route path="/app/flow-tools/:app?" element={<ConSesion><FlowTools /></ConSesion>} />
             <Route path="/app/pdf/:herramienta?"element={<ConSesion><HerramientasPdf /></ConSesion>} />
             <Route path="/app/d/:id"element={<ConSesion><DocumentoPagina /></ConSesion>} />
@@ -89,10 +89,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="/app/suscripcion" element={<Navigate to="/app/saldo" replace />} />
             <Route path="/app/equipo" element={<Navigate to="/app" replace />} />
             <Route path="/trabajos" element={<Navigate to="/cachuelos" replace />} />
-            {/* Plantilla: Solicitud de reembolso */}
-            <Route path="/reembolso" element={<NuevaSolicitud />} />
-            <Route path="/s/:token" element={<VerSolicitud />} />
-            <Route path="/a/:token" element={<Aprobar />} />
+            {/* Administración (contraseña ADMIN_PASSWORD) y Libro de Reclamaciones */}
             <Route path="/admin" element={<Admin />} />
             <Route path="/libro-de-reclamaciones" element={<LibroReclamaciones />} />
             <Route path="/admin/reclamaciones" element={<AdminReclamaciones />} />

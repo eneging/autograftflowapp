@@ -5,6 +5,7 @@ import type {
   FiltrosFeed, FotoPortafolio, IdModalidad, IdRubro, Mensaje, MisResenas, Notificacion, PaginaResenas, PerfilCachuelo, PerfilPublico, Resena,
   RespuestaFeed, RespuestaProfesionales, ResumenConversacion, Trabajo,
 } from "../../../shared/cachuelo";
+import type { CampoPlantilla } from "../../../shared/plantillasDocs";
 import { prepararPdf } from "./prepararPdf";
 
 export class ErrorApi extends Error {
@@ -86,13 +87,17 @@ export const plataforma = {
   recordar: (id: number, firmante: number) => pedir(`/api/documentos/${id}/recordar/${firmante}`, json("POST", {})),
 
   documentos: () => pedir<FilaDocumento[]>("/api/documentos"),
-  /** alAvance (de 0 a 1): hasta 0,4 se prepara el PDF en el navegador; el resto es la subida. */
-  subir: async (archivo: File, alAvance: (fraccion: number) => void = () => {}) => {
+  /**
+   * alAvance (de 0 a 1): hasta 0,4 se prepara el PDF en el navegador; el resto es la subida. Las plantillas de «Docs
+   * Plantillas frecuentes» traen sus campos ya ubicados (con su firmante y, si lo tiene, su valor inicial): van en lugar
+   * de los detectados.
+   */
+  subir: async (archivo: File, alAvance: (fraccion: number) => void = () => {}, camposPlantilla?: CampoPlantilla[]) => {
     const { preparado, campos, formulario, idioma } = await prepararPdf(archivo, (f) => alAvance(f * 0.4));
     const datos = new FormData();
     datos.append("original", archivo);
     datos.append("preparado", preparado, "preparado.pdf");
-    datos.append("campos", JSON.stringify(campos));
+    datos.append("campos", JSON.stringify(camposPlantilla ?? campos));
     if (formulario) datos.append("formulario", JSON.stringify(formulario));
     datos.append("nombre", archivo.name);
     datos.append("idioma", idioma);
@@ -104,12 +109,6 @@ export const plataforma = {
   documento: (id: number) => pedir<DocumentoDetalle>(`/api/documentos/${id}`),
   guardar: (id: number, d: DatosGuardarDocumento) => pedir(`/api/documentos/${id}`, json("PUT", d)),
   enviar: (id: number) => pedir<DocumentoDetalle>(`/api/documentos/${id}/enviar`, json("POST", {})),
-  /** Crea un documento del editor a partir de la plantilla incluida «Solicitud de reembolso». */
-  desdePlantillaReembolso: async (alAvance?: (fraccion: number) => void) => {
-    const r = await fetch("/api/plantillas/reembolso.pdf", { credentials: "same-origin", headers: { "X-AutograFlow": "1" } });
-    if (!r.ok) throw new ErrorApi("No se pudo abrir la plantilla.", r.status);
-    return plataforma.subir(new File([await r.blob()], "Solicitud de reembolso.pdf", { type: "application/pdf" }), alAvance);
-  },
   plantilla: (id: number, es: boolean) => pedir(`/api/documentos/${id}/plantilla`, json("POST", { es })),
   duplicar: (id: number) => pedir<{ id: number }>(`/api/documentos/${id}/duplicar`, json("POST", {})),
   eliminarPagina: (id: number, pagina: number) => pedir<DocumentoDetalle>(`/api/documentos/${id}/paginas/${pagina}`, { method: "DELETE" }),

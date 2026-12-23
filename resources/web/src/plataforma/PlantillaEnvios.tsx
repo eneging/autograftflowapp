@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { EstadoDocumento, Pagina } from "../../../shared/plataforma";
 import { costoEnvio, formatoPrecio } from "../../../shared/tarifas";
-import { enlaceWhatsApp } from "../api";
+import { enlaceWhatsApp } from "../compartir";
 import { ErrorApi, plataforma, urls, type Contacto, type Destinatario, type EnvioPlantilla, type ResultadoEnvio } from "./api";
 import { InsigniaDoc, fechaHora } from "./Panel";
 import { usarSesion } from "./sesion";
