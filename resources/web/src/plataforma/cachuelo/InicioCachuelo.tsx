@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { CACHUELO, type IdRubro, type Modo, type PerfilCachuelo, type ProfesionalCercano, type RespuestaFeed, type Trabajo } from "../../../../shared/cachuelo";
 import type { Ubicacion } from "../../../../shared/geo";
 import { formatoPrecio, TARIFAS } from "../../../../shared/tarifas";
+import { NotaLegalCachuelo } from "../../componentes/Legal";
 import { ErrorApi, cachuelo } from "../api";
 import { usarSesion } from "../sesion";
 import { perfilProfesionalCompleto, usarCachuelo } from "./contexto";
@@ -90,6 +91,7 @@ function PrimerosPasos({ perfil }: { perfil: PerfilCachuelo }) {
           ayuda="Las distancias se calculan desde el centro de tu distrito: nadie ve tu ubicación exacta." />
       </section>
       {error && <div className="afAlerta" role="alert">{error}</div>}
+      <NotaLegalCachuelo />
       <div className="cchBotonesPaso">
         <span className="small cchTenue">Puedes cambiar todo esto en «Mi perfil».</span>
         <button type="button" className="primary" disabled={guardando} onClick={listo}>{guardando ? "Guardando…" : modo === "profesional" ? "Ver trabajos cerca →" : "Empezar →"}</button>

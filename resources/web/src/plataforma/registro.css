@@ -34,19 +34,10 @@
 .registroResumen strong { display: block; font-size: 13px; overflow-wrap: anywhere; }
 .registroResumen span { display: block; font-size: 12px; color: var(--ink2); overflow-wrap: anywhere; margin-top: 4px; }
 .registroResumen button, .registroPlan button { padding: 4px 0; background: transparent; color: var(--accent); font-size: 11px; border: 0; box-shadow: none; flex-shrink: 0; }
-.registroEspacio { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
-.registroForm .registroEspacio label { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; padding: 14px 12px; border: 1px solid var(--lineFuerte); border-radius: 8px; cursor: pointer; }
-.registroEspacio label.elegida { background: var(--accentSuave); border-color: var(--accent); }
-.registroEspacio input { accent-color: var(--accent); flex-shrink: 0; margin: 2px 0 0; width: 15px; height: 15px; }
-.registroEspacio strong { display: block; font-size: 11px; }
-.registroEspacio small { display: block; font-size: 10px; color: var(--ink2); margin-top: 6px; line-height: 1.6; }
 .registroOpcional { margin: 18px 0; }
 .registroOpcional > button { border: 0; box-shadow: none; padding: 4px 0; min-height: 32px; background: transparent; color: var(--ink2); font-size: 12px; font-weight: 500; text-align: left; justify-content: flex-start; }
 .registroOpcional > :is(label,div) { margin-top: 12px; }
 .registroNota { font-size: 11px; color: var(--ink2); line-height: 1.8; }
-.registroConflicto { background: var(--amarilloBg); padding: 12px; border-radius: 6px; }
-.registroConflicto p { margin: 0 0 8px; font-size: 11px; color: var(--amarilloInk); }
-.registroConflicto button { min-height: 36px; font-size: 11px; }
 .registroPlan { background: var(--azulBg); border-radius: 8px; padding: 14px 16px; margin: 22px 0; }
 .registroPlan strong { font-size: 12px; display: block; }
 .registroPlan > span { display: block; margin: 7px 0; font-size: 11px; color: var(--ink2); line-height: 1.7; }
@@ -57,6 +48,5 @@
 .registroAcciones { display: flex; gap: 10px; margin-top: 26px; }
 .registroAcciones button { min-height: 48px; font-size: 12px; }
 .registroAcciones .primary { flex: 1; }
-.registroSinCuenta { margin: 0 0 18px; }
 .registroPagina :is(input,button,a):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-@media(max-width:480px) { .registroIntro { margin-top: 26px; } .registroIntro h1 { font-size: 33px; } .registroEspacio { gap: 8px; } .registroForm input:not([type=checkbox]):not([type=radio]) { font-size: 16px; } .registroAcciones button { padding-inline: 12px; } }
+@media(max-width:480px) { .registroIntro { margin-top: 26px; } .registroIntro h1 { font-size: 33px; } .registroForm input:not([type=checkbox]):not([type=radio]) { font-size: 16px; } .registroAcciones button { padding-inline: 12px; } }

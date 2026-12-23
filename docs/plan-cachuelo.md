@@ -166,7 +166,7 @@ Primero, porque es independiente y ya cambia el modelo de cobro.
 ### Fase 5: ciclo del trabajo y confianza
 - Iniciar, entregar y confirmar; cancelación con devolución automática; reseñas mutuas con respuesta; notificaciones; reportes y su revisión en administración.
 
-**Estado (22 de diciembre de 2026): hecha** en la rama `fase-5-confianza` (sin commit todavía). Detalles de lo construido:
+**Estado (22 de diciembre de 2026): hecha** en la rama `fase-5-confianza` (commit `749efd2`). Detalles de lo construido:
 - **Ciclo del trabajo**: el acuerdo pasa de *activo* a *iniciado* (el profesional pulsa «Iniciar»), *entregado* («Marcar como terminado») y *completado* (el cliente lo confirma, o se completa solo a los 7 días de entregado). El chat muestra los pasos y el botón que le toca a cada uno; el trabajo pasa a `completado`.
 - **Devoluciones**: la comisión vuelve sola **solo si el cliente cancela antes de «Iniciar»**. Después de iniciar, cancelar pide un motivo y la comisión no se devuelve sola: el profesional la pide con «Reportar → Pido la devolución de la comisión» y la decide la administración.
 - **Reseñas ciegas** (tabla `resenas`): al completarse, cada uno califica al otro (1 a 5 estrellas, hasta 4 etiquetas de su papel y un comentario) en 14 días. Ninguno ve la del otro hasta que califican los dos o termina el plazo. Quien recibe una reseña la responde una vez, en público. La calificación (promedio, cantidad y trabajos completados) se ve en el perfil público, en las tarjetas de profesionales, en el chat y, como cliente, en el detalle del trabajo. Página «Reseñas» (`/app/resenas`) con lo pendiente, lo recibido y lo escrito.
@@ -179,6 +179,34 @@ Primero, porque es independiente y ya cambia el modelo de cobro.
 - Términos y privacidad unidos, con saldo, comisión y devoluciones. **Debe revisarlos un abogado**, sobre todo «saldo no reembolsable» frente al Código de Protección al Consumidor.
 - Script `deploy/actualizar-AAAA-MM-DD.sql` para phpMyAdmin y conversión de las cuentas de pago que existan en producción (sección 10).
 - Se quitan las migraciones, estilos y textos sobrantes. Se actualizan el README y las guías de `deploy/`.
+
+**Estado (23 de diciembre de 2026): hecha** en la rama `fase-6-legal` (sin commit todavía). Detalles de lo construido:
+- **Textos legales** (`resources/web/src/componentes/Legal.tsx`, versión `2026-12-23.1`):
+  - Los Términos suman Cachuelo en las secciones 4 a 12: qué es y qué no es, publicaciones, ubicación, conversaciones y acuerdos, comisión, cancelaciones y devolución, reseñas, y seguridad, reportes y suspensión.
+  - También suman los avisos y el permiso sobre el contenido publicado. El referido y el Libro de Reclamaciones quedan numerados.
+  - Arriba de los Términos va un resumen en lenguaje simple. La comisión, los plazos y los límites salen de `tarifas.json` y `cachuelo.json`.
+  - La Privacidad suma los datos de Cachuelo, quién ve qué y la **revisión de reportes**: la administración lee lo reportado, incluida la conversación. También suma Jitsi Meet como proveedor y los plazos de conservación. La traducción al inglés se actualizó igual.
+  - Se agregó la foto del rostro del firmante, que faltaba.
+  - La primera configuración de Cachuelo muestra la nota «Al continuar aceptas…» con los enlaces. Así la ven también las cuentas creadas antes de Cachuelo.
+- **Para el abogado**, además del saldo no reembolsable:
+  - Compromisos nuevos que hay que confirmar: responder las devoluciones de comisión en 15 días hábiles (sección 10) y devolver el saldo recargado si se cierra una cuenta sin incumplimiento (sección 21).
+  - El papel de intermediario frente al Código de Protección y Defensa del Consumidor (secciones 5 y 25).
+  - La transferencia internacional a Jitsi Meet y Cloudinary.
+  - La inscripción del banco de datos (sigue el texto entre corchetes en `TITULAR`).
+- **Limpieza**:
+  - Migración `2026_12_23_000001_quitar_columnas_de_los_planes`: quita `cuentas.plan`, `plan_vence`, `creditos` y `codigo_equipo` y la tabla `consumos`.
+  - Se conservan `cuentas.invitado` y `suscripciones`, que el código todavía usa.
+  - No se borraron migraciones: producción y las instalaciones nuevas las necesitan.
+  - Se quitaron los estilos de las tarjetas de planes, la insignia de pago, el botón de invitado y la elección de espacio del registro.
+  - En `deploy/` se quitaron los SQL, zips y guías de un solo uso de octubre. Sus copias de código viejo habrían pisado el actual.
+- **SQL para phpMyAdmin**: `deploy/generar-actualizacion.php` genera `deploy/actualizar-2026-12-23.sql` y `deploy/lugares-de-cachuelo.sql.gz`.
+  - Las sentencias salen de las migraciones (pretend), cada una con su comprobación en `information_schema`.
+  - La conversión de los planes a saldo es la de `ConversionPlanes`, en SQL y dentro de una transacción.
+  - Con `--verificar` compara en bases temporales el resultado con el de `php artisan migrate`: desde la base de octubre, importando dos veces y sobre una base que ya tenía las migraciones de diciembre. Comprueba además que la base de la aplicación no cambie.
+  - `deploy/base-de-datos.sql` (instalación nueva) se regeneró: 36 tablas y 26 migraciones.
+  - `diagnosticar-produccion.sql` muestra lo que se va a convertir.
+- **Documentación**: README nuevo (el anterior quedó cortado en octubre), `deploy/HOSTING-COMPARTIDO.md` e `IMPORTAR-BASE-DE-DATOS.md`.
+- **Sigue pendiente de decidir** (sección 10): la marca y el dominio, si se avisa por correo a las cuentas que tenían un plan de pago, el uso gratis diario y las tarifas finales.
 
 ## 10. Pendiente de decidir
 

@@ -1,45 +1,73 @@
+# AutograFlow + Cachuelo (Laravel + React)
 
-# Instalar AutograFlow en otra PC (desarrollo local)
+**Cachuelo** es lo principal: quien necesita un servicio publica lo que busca y los profesionales cercanos le escriben, conversan, cierran un acuerdo y se califican. Las **herramientas de AutograFlow** (firma electrónica, PDF, EX-Trae, pizarra y plantilla de reembolso) vienen incluidas en la misma cuenta.
 
-Esta guía explica cómo clonar el repositorio y dejar AutograFlow funcionando en una PC con **Windows y XAMPP**. Al final hay notas para macOS y Linux.
+No hay planes: cada cuenta **recarga saldo** cuando quiere. Del saldo salen la comisión del profesional al cerrar un acuerdo y las funciones que usan el servidor. Publicar, postular, conversar y las herramientas que funcionan en el dispositivo son gratis.
 
-El proyecto tiene dos partes:
+El proyecto está pensado para un **hosting compartido**:
+- **Laravel 12 (PHP 8.2):** API, sesiones, MySQL o MariaDB, Mercado Pago, correo y PDF final.
+- **React 19 + TypeScript:** la página, compilada con Vite en tu computadora. El hosting solo ejecuta PHP.
+- **Cloudinary (opcional):** las imágenes privadas (firmas, sellos, huellas, fotos del chat y del portafolio).
 
-- **Laravel 12 (PHP):** la API, las sesiones, la base de datos MySQL y el PDF final. Lo ejecuta PHP desde XAMPP.
-- **React + TypeScript:** la página. Node.js la compila con Vite.
+## Qué incluye
 
----
+- **Cachuelo**
+  - Publicar un requerimiento en 3 pasos, con su alcance (distrito, provincia, región, país o remoto) y una estimación de cuántos lo verán.
+  - Feed por cercanía con radio, rubro, remotos y prioridad; radar; profesionales cercanos; trabajos guardados.
+  - Perfil de profesional con portafolio y perfil público para compartir (`/p/:id`); cada trabajo también tiene su enlace (`/t/:id`).
+  - Mensajes con fotos, PDF, llamada y videollamada (Jitsi Meet). Propuestas y contraofertas.
+  - Acuerdo con cobro de la comisión, datos de contacto compartidos y ciclo del trabajo (iniciar, terminado, confirmar).
+  - Reseñas mutuas y ciegas con respuesta, campana de notificaciones, reportes y moderación en `/admin/cachuelo`.
+  - Catálogo de lugares de 36 países (`resources/shared/geo/lugares.json`). Fuera del Perú los lugares vienen de countries-states-cities-database (ODbL) y los del Perú, del INEI.
+- **Saldo** (`/app/saldo`): recargas con Mercado Pago, bono de bienvenida, bonos con vencimiento y el historial de movimientos. Las tarifas y la comisión están en `resources/shared/tarifas.json`, que usan Laravel y la página.
+- **Herramientas**
+  - Firma electrónica: editor de campos, varios firmantes con su enlace, sello, huella, DNI y foto del rostro.
+  - PDF final con certificado de firmas y verificación pública en `/verificar`.
+  - Herramientas para PDF y escáner con la cámara, EX-Trae, la pizarra Pro Marker y la plantilla de reembolso.
+- **Cuenta:** perfil y comprobantes, programa de referidos, Libro de Reclamaciones virtual y guía de introducción.
+- **Textos legales:** Términos, Términos para firmantes y Política de Privacidad en `resources/web/src/componentes/Legal.tsx`. **Debe revisarlos un abogado antes de publicar.**
 
-## 1. Programas necesarios
+## Cómo está armado
 
-Instálalos en este orden. Si ya tienes alguno, comprueba que su versión sea igual o mayor a la indicada.
+```
+app/Servicios/            Saldo (monedero), MercadoPago, Documentos, PdfFinal, Imagenes, Avisos, Geo, Referidos…
+app/Servicios/Cachuelo/   Perfiles, Trabajos, Cercania, Portafolio, Conversaciones, Acuerdos, Resenas, Notificaciones, Reportes
+app/Http/Controllers/     API JSON (routes/web.php, prefijo /api)
+database/migrations/      tablas (la de Cachuelo carga el catálogo de lugares)
+routes/console.php        tareas programadas y comandos (cachuelo:mantenimiento, saldo:cerrar-suscripciones…)
+resources/web/src/        página React (plataforma/cachuelo: las pantallas de Cachuelo)
+resources/shared/         datos y código compartidos: tarifas.json, cachuelo.json, geo, cálculos, tipos
+deploy/                   guía para hosting compartido, SQL para phpMyAdmin y sus generadores
+docs/                     plan de la integración de Cachuelo y notas de cada función
+```
 
-| Programa | Versión | Para qué sirve | Descarga |
-|---|---|---|---|
-| **Git** | 2.40 o superior | Clonar el repositorio y subir cambios | https://git-scm.com/download/win |
-| **XAMPP** | Con **PHP 8.2 o superior** (por ejemplo, XAMPP 8.2.x) | PHP y MySQL/MariaDB (también incluye phpMyAdmin) | https://www.apachefriends.org/es/download.html |
-| **Composer** | 2.x | Instalar las dependencias de PHP (Laravel, FPDI, TCPDF) | https://getcomposer.org/Composer-Setup.exe |
-| **Node.js** | **22 LTS** (mínimo 20.19) | Instalar las dependencias de la página y compilarla con Vite | https://nodejs.org/es |
-| Editor (opcional) | — | Recomendado: Visual Studio Code | https://code.visualstudio.com |
+## Desarrollo en tu PC
 
-> Vite 7 no funciona con Node 18 ni con versiones anteriores a la 20.19. Si `npm run build` falla con un error de sintaxis o de versión, actualiza Node.
+Guía completa para Windows y XAMPP (programas, Git, base de datos y problemas frecuentes): **[docs/INSTALACION-LOCAL.md](docs/INSTALACION-LOCAL.md)**. Resumen:
 
-### 1.1 Git
+```bash
+composer install
+npm install
+cp .env.example .env && php artisan key:generate   # completa DB_*, MP_*, CLOUDINARY_URL, ADMIN_PASSWORD
+php artisan migrate    # carga también los ~48 000 lugares de Cachuelo (unos segundos)
+npm run build          # o «npm run dev» para recarga automática
+php artisan serve      # http://localhost:8000
+```
 
-1. Instálalo con las opciones por defecto. Así podrás usar Git desde PowerShell, CMD y «Git Bash».
-2. La primera vez, configura tu nombre y correo, que aparecerán en cada commit:
+Si `php` no está en el PATH, usa `C:\xampp\php\php.exe`. Para que venzan los acuerdos y lleguen los avisos, ejecuta de vez en cuando `php artisan schedule:run` (o `php artisan cachuelo:mantenimiento`).
 
-   ```bash
-   git config --global user.name "Tu Nombre"
-   git config --global user.email "tu-correo@ejemplo.com"
-   ```
+## Pruebas
 
-3. **Recomendado en Windows:** para que Git no cambie los saltos de línea de los archivos, ejecuta:
+```bash
+php artisan test     # PHP: saldo, Cachuelo, mensajes y acuerdos, reseñas y reportes, firma, PDF, seguridad, Mercado Pago simulado
+npx vitest run       # TypeScript: tarifas, cálculos, geo, herramientas PDF, EX-Trae…
+npx tsc --noEmit -p .   # tipos de la página
+```
 
-   ```bash
-   git config --global core.autocrlf input
-   ```
+## Publicarlo
 
-### 1.2 XAMPP (PHP + MySQL)
+Genera el paquete con `powershell -ExecutionPolicy Bypass -File deploy/empaquetar.ps1` y sigue **[deploy/HOSTING-COMPARTIDO.md](deploy/HOSTING-COMPARTIDO.md)** (cPanel, Mercado Pago, Cloudinary y tareas programadas).
 
-1. Instálalo en `C:\xampp`, la ruta por defecto. En los componentes basta con **Apache, MySQL, PHP y phpMyAdmin**.
+- **Con Terminal:** `php artisan migrate --force`.
+- **Sin Terminal:** importa en phpMyAdmin [deploy/actualizar-2026-12-23.sql](deploy/actualizar-2026-12-23.sql) y después `deploy/lugares-de-cachuelo.sql.gz`. Para una base vacía, usa [deploy/base-de-datos.sql](deploy/base-de-datos.sql) y luego el archivo de lugares.
+- Si cambias una migración, vuelve a generar esos SQL con `php deploy/generar-actualizacion.php --verificar` y `php deploy/exportar-estructura.php --verificar`. Los dos comprueban el resultado en bases temporales y no tocan tu base.

@@ -118,6 +118,8 @@ class SaldoTest extends TestCase
 
     public function test_conversion_de_planes_antiguos_a_saldo(): void
     {
+        // La conversión corrió antes de la limpieza de la Fase 6, que quitó las columnas de los planes: se devuelven aquí.
+        (require database_path('migrations/2026_12_23_000001_quitar_columnas_de_los_planes.php'))->down();
         $this->travelTo(now()->setDate(2026, 12, 22)->setTime(12, 0));
         // Profesional pagado (S/ 19.90) con 15 días restantes y 3 documentos comprados
         $pro = $this->cuenta(['plan' => 'profesional', 'plan_vence' => now()->addDays(15), 'creditos' => 3]);

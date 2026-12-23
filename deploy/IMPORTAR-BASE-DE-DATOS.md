@@ -1,17 +1,25 @@
-# Base de datos de producción — AutograFlow
+# Base de datos de producción: AutograFlow + Cachuelo
 
-Archivo: `autograflow-produccion-2026-10-22.sql`.
+Hay dos casos:
 
-Incluye la estructura actual de 22 tablas y el registro de 16 migraciones, con Libro de Reclamaciones, referidos y guía de introducción. El contador del Libro de Reclamaciones comienza en cero. La primera hoja será `LR-00000001`.
+| Caso | Qué importar en phpMyAdmin |
+|---|---|
+| **Instalación nueva** (base vacía) | `base-de-datos.sql` y después `lugares-de-cachuelo.sql.gz` |
+| **La base ya tiene datos** (instalada desde el 22 de octubre de 2026) | `actualizar-2026-12-23.sql` y después `lugares-de-cachuelo.sql.gz` (ver [HOSTING-COMPARTIDO.md](HOSTING-COMPARTIDO.md), «Actualizar a una versión nueva») |
 
-No contiene usuarios, contraseñas, correos de clientes, documentos, firmas, reclamos, pagos ni sesiones de desarrollo. No crea usuarios de MySQL ni incluye credenciales. Los PDF y otros archivos tampoco forman parte de esta exportación.
+Con Terminal no hace falta ninguno: `php artisan migrate --force` hace lo mismo en los dos casos.
 
 ## Instalación nueva desde phpMyAdmin
 
-1. Usa la base `edwarrej_autograflow`, que debe estar vacía para esta instalación. Asigna un usuario y los permisos necesarios desde el panel del hosting. Usa `utf8mb4_unicode_ci` para la codificación/colación si el panel lo solicita.
-2. Abre phpMyAdmin y selecciona `edwarrej_autograflow` en el panel izquierdo.
-3. En **Importar**, selecciona `autograflow-produccion-2026-10-22.sql`. Usa el formato SQL y la codificación UTF-8. Ejecuta la importación.
-4. Configura el `.env` del servidor con los valores reales del hosting:
+`base-de-datos.sql` tiene la estructura de las 36 tablas al 23 de diciembre de 2026 y el registro de las 26 migraciones, con saldo, Cachuelo, referidos, Libro de Reclamaciones y guía de introducción. El contador del Libro de Reclamaciones empieza en cero: la primera hoja será `LR-00000001`.
+
+No contiene usuarios, contraseñas, correos, documentos, firmas, reclamos, pagos, publicaciones ni sesiones de desarrollo. No crea usuarios de MySQL ni incluye credenciales. Los PDF y las imágenes tampoco forman parte de la exportación.
+
+1. Crea la base desde el panel del hosting (por ejemplo, `edwarrej_autograflow`), asígnale un usuario con todos los permisos y usa `utf8mb4_unicode_ci` si el panel pide la colación. Debe estar **vacía**.
+2. Abre phpMyAdmin y selecciona esa base en el panel izquierdo.
+3. En **Importar**, elige `base-de-datos.sql`, formato SQL y codificación UTF-8, y ejecuta.
+4. Vuelve a **Importar** y elige `lugares-de-cachuelo.sql.gz` (comprimido, tal cual). Carga unos 48 000 lugares; al final muestra `lugares_cargados`, que debe ser igual a `lugares_esperados`. Si el hosting corta la importación por tiempo, phpMyAdmin ofrece continuarla: acepta, y el resultado es el mismo.
+5. Configura el `.env` del servidor con los valores reales del hosting:
 
 ```dotenv
 APP_ENV=production
@@ -21,7 +29,7 @@ APP_URL=https://tu-dominio.com
 DB_CONNECTION=mysql
 DB_HOST=localhost
 DB_PORT=3306
-DB_DATABASE=edwarrej_autograflow
+DB_DATABASE=nombre_de_tu_base
 DB_USERNAME=usuario_de_la_base
 DB_PASSWORD="clave_del_usuario_de_la_base"
 
@@ -30,37 +38,30 @@ CACHE_STORE=database
 QUEUE_CONNECTION=database
 ```
 
-El nombre de la base ya está indicado. El usuario, la contraseña, el host y el puerto son los que te entrega tu hosting; el usuario puede ser distinto del nombre de la base. No copies literalmente el usuario ni la contraseña del ejemplo. Si defines `DB_URL`, verifica que no esté sustituyendo estos valores.
+El usuario, la contraseña, el host y el puerto son los que te da tu hosting; el usuario puede ser distinto del nombre de la base. No copies los valores del ejemplo. Si defines `DB_URL`, verifica que no reemplace estos valores.
 
-5. Para una instalación nueva, configura una `APP_KEY` propia de producción. Si tienes terminal, usa `php artisan key:generate --force`. Si no, genera una clave con `php artisan key:generate --show` en tu PC y copia solo el resultado a `APP_KEY` del servidor. **No reemplaces la clave de una instalación existente.**
-6. Si tienes terminal, ejecuta `php artisan config:clear` y `php artisan migrate:status`. Las 16 migraciones incluidas deben figurar como aplicadas. `php artisan migrate --force` no debe intentar repetirlas.
-7. Publica el código y la compilación actual de AutograFlow. El SQL nuevo corresponde a esa versión del código, no al ZIP de aplicación antiguo que pudiera haber en `deploy/`.
+6. Configura una `APP_KEY` propia de producción. Con Terminal: `php artisan key:generate --force`. Sin Terminal: genera una con `php artisan key:generate --show` en tu PC y copia solo el resultado a `APP_KEY`. **No reemplaces la clave de una instalación que ya funciona.**
+7. Si tienes Terminal, ejecuta `php artisan config:clear` y `php artisan migrate:status`: las 26 migraciones deben figurar como aplicadas y `php artisan migrate --force` no debe intentar repetirlas.
+8. Publica el código y la compilación de esta misma versión (`deploy/empaquetar.ps1`). El SQL corresponde a esta versión del código.
 
-Como alternativa a importar el SQL, en una base vacía puedes ejecutar directamente `php artisan migrate --force` con la configuración de producción. No es necesario realizar ambos procedimientos.
+## Si la base ya tiene datos
 
-## Si producción ya tiene datos
-
-No importes este archivo de instalación completa sobre esa base. Haz una copia de seguridad y actualiza la aplicación mediante:
-
-```bash
-php artisan migrate --force
-php artisan config:clear
-```
-
-Las migraciones aplican solo los cambios pendientes y conservan los registros. No uses `migrate:fresh`, `migrate:refresh` ni `migrate:reset` en producción. Si no dispones de terminal y la base ya existe, hace falta un SQL incremental correspondiente a las migraciones que tenga aplicadas; este archivo no es ese parche.
+**No importes `base-de-datos.sql`** sobre una base con datos. Haz una copia de seguridad y usa `php artisan migrate --force` o, sin Terminal, `actualizar-2026-12-23.sql`. Este último aplica solo lo que falta, comprueba cada cambio antes de hacerlo y convierte en saldo lo que quedaba de los planes de pago. No uses `migrate:fresh`, `migrate:refresh` ni `migrate:reset` en producción: borran los datos.
 
 ## Configuración fuera de la base
 
-Los datos del proveedor del Libro de Reclamaciones y su correo se configuran en `.env` con `PROVEEDOR_RAZON_SOCIAL`, `PROVEEDOR_RUC`, `PROVEEDOR_DOMICILIO` y `RECLAMACIONES_CORREO`. Configura también el correo SMTP y el scheduler de Laravel (`php artisan schedule:run` cada minuto) para los envíos pendientes y la acreditación periódica de referidos. Estos datos no están en el SQL.
+Los datos del proveedor del Libro de Reclamaciones y su correo se configuran en `.env` con `PROVEEDOR_RAZON_SOCIAL`, `PROVEEDOR_RUC`, `PROVEEDOR_DOMICILIO` y `RECLAMACIONES_CORREO`. Configura también el correo SMTP y la tarea programada de Laravel (`php artisan schedule:run` cada minuto): envía los correos pendientes, acredita los referidos y vence los plazos de Cachuelo. Nada de esto está en el SQL.
 
-## Comprobación realizada
+## Cómo se generan y se comprueban
 
-El archivo se importó en una base temporal aislada de MySQL. Se verificó la estructura de las 22 tablas, las 16 migraciones, el contador inicial y que todas las tablas de negocio quedaran vacías. La base temporal se eliminó al terminar. La base de desarrollo no se modificó durante la exportación.
-
-`base-de-datos.sql` es una copia idéntica del archivo fechado. Para regenerar ambos desde una base local con todas las migraciones aplicadas:
+Desde tu PC, con la base local al día (`php artisan migrate`):
 
 ```bash
-php deploy/exportar-estructura.php --verificar
+php deploy/exportar-estructura.php --verificar     # base-de-datos.sql
+php deploy/generar-actualizacion.php --verificar   # actualizar-2026-12-23.sql y lugares-de-cachuelo.sql.gz
 ```
 
-La opción de verificación necesita permiso local para crear y eliminar una base temporal con el prefijo `autograflow_validacion_`. No ejecutes este script en el servidor de producción como parte de la instalación.
+- **`exportar-estructura.php`** importa el SQL en una base temporal aislada y comprueba la estructura de cada tabla, las migraciones, el contador inicial y que las tablas de negocio queden vacías.
+- **`generar-actualizacion.php`** crea cuentas de ejemplo con cada caso de la conversión: plan vigente, prueba gratuita, plan vencido, invitado, documentos comprados y referidos. Compara la base que deja `php artisan migrate` con la que dejan los SQL. La comparación se repite importando dos veces y desde una base que ya tenía las migraciones de diciembre. También comprueba que se detenga en una base que no es de AutograFlow.
+
+Las bases temporales llevan el prefijo `autograflow_validacion_` y se borran al terminar; `generar-actualizacion.php` comprueba además que la base de la aplicación no cambie. Los dos necesitan permiso local para crear y borrar bases. No los ejecutes en el servidor de producción.

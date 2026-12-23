@@ -60,7 +60,7 @@ const ICONOS: Record<string, ReactNode> = {
   plan: <><rect x="3.5" y="5" width="13" height="10" rx="2" {...trazo} /><path d="M3.5 8.5h13" {...trazo} /></>,
   graficos: <><path d="M4 16V9M8.5 16V5M13 16v-5M17 16H3" {...trazo} /></>,
   equipo: <><circle cx="7.5" cy="7.5" r="2.5" {...trazo} /><circle cx="13.5" cy="8.5" r="2" {...trazo} /><path d="M3 16c.6-2.8 2.4-4 4.5-4s3.9 1.2 4.5 4M12.5 12.3c2 .1 3.4 1.3 4 3.7" {...trazo} /></>,
-  planes: <><path d="M10 3 12 7.5l5 .6-3.7 3.4 1 4.9L10 14l-4.3 2.4 1-4.9L3 8.1l5-.6z" {...trazo} /></>,
+  estrella: <><path d="M10 3 12 7.5l5 .6-3.7 3.4 1 4.9L10 14l-4.3 2.4 1-4.9L3 8.1l5-.6z" {...trazo} /></>,
   verificar: <><circle cx="9" cy="9" r="5" {...trazo} /><path d="m13 13 4 4M7 9l1.5 1.5L11.5 7.5" {...trazo} /></>,
   recibo: <><path d="M5 3h10v14l-2-1.3-1.7 1.3-1.6-1.3-1.7 1.3L6.3 15.7 5 17z" {...trazo} /><path d="M7.5 7h5M7.5 10h5" {...trazo} /></>,
   mas: <path d="M10 4v12M4 10h12" {...trazo} />,
@@ -370,7 +370,7 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
         {!usuario.invitado && item("megafono", "Publicar", "/app/publicar", pathname.startsWith("/app/publicar"))}
         {!usuario.invitado && item("chat", "Mensajes", "/app/mensajes", pathname.startsWith("/app/mensajes"), noLeidos)}
         {!usuario.invitado && item("maletin", "Mis trabajos", "/app/mis-trabajos")}
-        {!usuario.invitado && item("planes", "Reseñas", "/app/resenas")}
+        {!usuario.invitado && item("estrella", "Reseñas", "/app/resenas")}
         {!usuario.invitado && item("usuario", "Mi perfil", "/app/perfil")}
       </nav>
 
@@ -431,7 +431,7 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
         {!usuario.invitado && item("plan", "Mi saldo", "/app/saldo")}
         {!usuario.invitado && item("equipo", "Invita y gana", "/app/referidos")}
         {item("graficos", "Estadísticas y directorio", "/app/estadisticas")}
-        {item("planes", "Tarifas", "/tarifas")}
+        {item("estrella", "Tarifas", "/tarifas")}
         {item("verificar", "Cómo funciona", "/como-funciona?desde=panel")}
       </nav>
 

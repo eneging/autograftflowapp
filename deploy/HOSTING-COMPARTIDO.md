@@ -1,4 +1,4 @@
-# Publicar AutograFlow en un hosting compartido (cPanel)
+# Publicar AutograFlow + Cachuelo en un hosting compartido (cPanel)
 
 El hosting solo necesita **PHP 8.2 o superior y MySQL**: no hace falta Node. La página React se compila en tu computadora y se sube ya lista, en `public/build`.
 
@@ -56,7 +56,7 @@ Al terminar, vuelve a ejecutar `composer install` (sin `--no-dev`) en tu PC si q
 | Variable | Valor |
 |---|---|
 | `APP_ENV` / `APP_DEBUG` | `production` / `false` |
-| `APP_URL` | `https://tu-dominio.com` |
+| `APP_URL` | `https://tu-dominio.com`: tu dominio real, con `https://` y sin ngrok. De aquí salen los enlaces de los correos, de los referidos y para compartir trabajos y perfiles. Si lo cambias y usaste `config:cache`, vuelve a ejecutarlo; sin Terminal, borra `bootstrap/cache/config.php` desde el administrador de archivos |
 | `APP_KEY` | se genera en el paso 4 |
 | `DB_DATABASE` / `DB_USERNAME` / `DB_PASSWORD` | los datos que creaste (en cPanel suelen llevar tu usuario como prefijo: `usuario_autograflow`) |
 | `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT=465`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SCHEME=smtps`, `MAIL_FROM_ADDRESS` | el correo del hosting (cPanel → *Cuentas de correo* → *Conectar dispositivos* muestra estos datos) |
@@ -80,7 +80,7 @@ php artisan config:cache && php artisan route:cache && php artisan view:cache
 Si el comando `php` es otra versión, usa la ruta completa que indique tu hosting, por ejemplo `/opt/cpanel/ea-php82/root/usr/bin/php`.
 
 **Sin Terminal:**
-1. Abre phpMyAdmin, selecciona una **base vacía** e **importa** [deploy/base-de-datos.sql](base-de-datos.sql), actualizado al 22 de octubre de 2026. Incluye el Libro de Reclamaciones, referidos y la guía de introducción. Consulta [las instrucciones de importación](IMPORTAR-BASE-DE-DATOS.md). Si tu base ya tiene datos, utiliza migraciones en lugar de este SQL de instalación nueva.
+1. Abre phpMyAdmin, selecciona una **base vacía** e **importa** [deploy/base-de-datos.sql](base-de-datos.sql) (estructura al 23 de diciembre de 2026: saldo, Cachuelo, referidos, Libro de Reclamaciones y guía de introducción). Después importa `deploy/lugares-de-cachuelo.sql.gz`, el catálogo de lugares de Cachuelo (phpMyAdmin acepta el archivo comprimido tal cual). Consulta [las instrucciones de importación](IMPORTAR-BASE-DE-DATOS.md). Si tu base ya tiene datos, no uses este SQL: sigue «Actualizar a una versión nueva».
 2. Genera la clave en tu PC con `php artisan key:generate --show` y pega el resultado en `APP_KEY` del `.env` del servidor.
 
 Comprueba que funciona abriendo `https://tu-dominio.com/api/salud`: debe responder `{"ok":true}`.
@@ -91,7 +91,7 @@ Comprueba que funciona abriendo `https://tu-dominio.com/api/salud`: debe respond
 cd ~/autograflow && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-Con ella se envían los correos pendientes del Libro de Reclamaciones, se acreditan los bonos de referidos y se vencen los acuerdos de Cachuelo que esperaban saldo. Usa la misma ruta de `php` que en los comandos de arriba.
+Con ella se envían los correos pendientes del Libro de Reclamaciones, se acreditan los bonos de referidos y, cada 5 minutos, `cachuelo:mantenimiento` vence los acuerdos de Cachuelo que esperaban saldo, da por completados los trabajos entregados sin respuesta en 7 días y borra las notificaciones de más de 90 días. Usa la misma ruta de `php` que en los comandos de arriba.
 
 ## 5. Mercado Pago
 
@@ -118,10 +118,20 @@ Las imágenes ya quedan guardadas en Cloudinary.
 
 ## Actualizar a una versión nueva
 
-1. Vuelve a hacer el paso 1 en tu PC y sube los archivos, **sin borrar** `.env` ni `storage`.
-2. Ejecuta `php artisan migrate --force && php artisan config:cache`. Sin Terminal, importa en phpMyAdmin el SQL de actualización de esa versión: [deploy/actualizar-2026-10-09.sql](actualizar-2026-10-09.sql) agrega el equipo Empresarial y los bloqueos de firma y sello, y pasa los planes antiguos «Básico» y «Pro» al Profesional.
-3. **Versión del 22 de diciembre de 2026 (saldo en lugar de planes):** respalda la base antes. Esta migración necesita Terminal (o la Tarea Cron de cPanel con el mismo comando), porque convierte en PHP lo que quedaba de cada plan de pago y de los documentos comprados en saldo y da el bono de bienvenida a las cuentas existentes; no hay un SQL equivalente. Después ejecuta `php artisan saldo:cerrar-suscripciones` (o usa «Cerrar suscripciones antiguas» en `/admin`) para cancelar en Mercado Pago las suscripciones del plan Básico. Si un cobro de esas suscripciones llega tarde, se suma al saldo y la suscripción se cancela sola.
-4. **Versión con la base de Cachuelo (Fase 2):** la migración crea las tablas de Cachuelo y carga el catálogo de lugares (unos 48 000 registros, unos segundos). También necesita Terminal o la Tarea Cron, porque la carga se hace en PHP. Si más adelante cambia `resources/shared/geo/lugares.json`, vuelve a cargarlo con `php artisan cachuelo:lugares`; no toca perfiles ni trabajos.
-5. **Versión con la app de Cachuelo (Fase 3):** la migración crea la tabla `portafolio` (fotos de los profesionales; se guardan donde ya se guardan las imágenes: Cloudinary si está configurado o `storage`). «Mis documentos» se mueve de `/app` a `/app/documentos`: los enlaces viejos a `/app` ahora abren el inicio de Cachuelo, desde donde se llega a los documentos con un clic.
-6. **Versión con los mensajes de Cachuelo (Fase 4):** la migración crea las tablas `conversaciones`, `mensajes` y `acuerdos`. Las fotos del chat se guardan donde ya se guardan las imágenes; los PDF del chat, en `storage/app/private/cachuelo/chat` (respáldalos junto con `storage`). Revisa que exista la tarea programada `schedule:run` (paso 4): vence los acuerdos que esperaban saldo. Las llamadas usan Jitsi Meet (`meet.jit.si`); para usar otro servidor, cambia `llamadas.servidor` en `resources/shared/cachuelo.json`.
-7. **Versión con reseñas, campana y reportes (Fase 5):** la migración agrega las fechas del ciclo a `acuerdos` (iniciado, entregado y completado), la suspensión a `users` y crea las tablas `resenas`, `notificaciones` y `reportes`. La tarea programada ahora se llama `cachuelo:mantenimiento` y la llama `schedule:run` (paso 4): no cambies la Tarea Cron. Configura el correo (`MAIL_*`, tabla de variables) para que lleguen los avisos con plazo. Los reportes se revisan en `/admin/cachuelo` con la contraseña de `ADMIN_PASSWORD`.
+1. **Respalda la base** (cPanel → *Copias de seguridad*, o phpMyAdmin → *Exportar*) y la carpeta `storage/app`.
+2. Vuelve a hacer el paso 1 en tu PC y sube los archivos, **sin borrar** `.env` ni `storage`.
+3. Actualiza la base:
+   - **Con Terminal** (o con una Tarea Cron de cPanel que lo ejecute una vez): `php artisan migrate --force && php artisan config:cache`.
+   - **Sin Terminal:** en phpMyAdmin, ejecuta primero [deploy/diagnosticar-produccion.sql](diagnosticar-produccion.sql) en la pestaña *SQL*: solo lee, y muestra las migraciones aplicadas, cuántas cuentas de pago y documentos comprados pasarán a saldo y cuántas suscripciones del plan Básico siguen abiertas. Después **importa** [deploy/actualizar-2026-12-23.sql](actualizar-2026-12-23.sql) y luego `deploy/lugares-de-cachuelo.sql.gz`. El primero sirve para cualquier base instalada desde el 22 de octubre de 2026 (con o sin los SQL anteriores): aplica solo lo que falta y se puede importar dos veces sin duplicar nada. Si la base no es de AutograFlow, se detiene con un mensaje «ALTO» sin cambiar nada. Al final muestra `migraciones_que_faltan`, que debe ser 0, y el de lugares muestra `lugares_cargados`, que debe ser igual a `lugares_esperados`.
+4. Entra a `/admin` y pulsa **«Cerrar suscripciones antiguas»** (o ejecuta `php artisan saldo:cerrar-suscripciones`) para que Mercado Pago no vuelva a cobrar el plan Básico. Si un cobro llega tarde, se suma al saldo y la suscripción se cancela sola.
+5. Revisa que la Tarea Cron de `schedule:run` (paso 4) siga activa y que el correo (`MAIL_*`) esté configurado: los avisos con plazo de Cachuelo llegan por correo.
+
+Qué cambia en la base con la versión del 23 de diciembre de 2026 (todo va en las migraciones y en `actualizar-2026-12-23.sql`):
+- **Saldo en lugar de planes:** `cuentas.saldo`, tablas `bonos` y `movimientos`. Lo que quedaba de cada plan de pago (los días restantes, en proporción al último pago aprobado) y los documentos comprados (S/ 0.50 cada uno) pasan al saldo, que no vence; cada cuenta con correo recibe el bono de bienvenida, y los bonos de referido sin usar pasan a bonos en soles con el mismo vencimiento. Después se quitan las columnas de los planes (`plan`, `plan_vence`, `creditos`, `codigo_equipo`) y la tabla `consumos`. La tabla `suscripciones` se conserva para cerrar las del Básico.
+- **Cachuelo:** `lugares` (catálogo), `perfiles_cachuelo`, `trabajos`, `trabajos_guardados`, `portafolio`, `conversaciones`, `mensajes`, `acuerdos`, `resenas`, `notificaciones` y `reportes`, y la suspensión de Cachuelo en `users`. Si más adelante cambia `resources/shared/geo/lugares.json`, vuelve a cargarlo con `php artisan cachuelo:lugares` o importando otra vez `lugares-de-cachuelo.sql.gz`; no toca perfiles ni trabajos.
+- **Archivos:** las fotos del chat y del portafolio se guardan donde ya se guardan las imágenes (Cloudinary o `storage`); los PDF del chat, en `storage/app/private/cachuelo/chat`. Respáldalos junto con `storage`.
+- **Direcciones:** `/` es la portada de Cachuelo y «Mis documentos» pasa de `/app` a `/app/documentos`. Las direcciones de los planes (`/planes`, `/app/suscripcion`, `/app/equipo`) llevan a las páginas nuevas.
+- **Llamadas:** usan Jitsi Meet (`meet.jit.si`); para usar otro servidor, cambia `llamadas.servidor` en `resources/shared/cachuelo.json`.
+- **Moderación:** los reportes se revisan en `/admin/cachuelo` con la contraseña de `ADMIN_PASSWORD`.
+
+Si cambias una migración, vuelve a generar los SQL en tu PC con `php deploy/generar-actualizacion.php --verificar` (actualización y lugares) y `php deploy/exportar-estructura.php --verificar` (instalación nueva). Los dos comprueban el resultado en bases temporales y no tocan tu base.

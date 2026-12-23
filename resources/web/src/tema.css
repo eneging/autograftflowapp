@@ -319,7 +319,7 @@ button, .boton, .filebtn {
 button.enlace { background: none !important; border: 0 !important; box-shadow: none !important; color: var(--accent) !important; padding: 2px 4px; min-height: 0; font-weight: 500; }
 button.enlace:hover { text-decoration: underline; }
 .waIcono { width: 17px; height: 17px; vertical-align: -3px; margin-right: 4px; }
-@media (prefers-reduced-motion: reduce) { button, .boton, .filebtn, .plan, .afLateral { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { button, .boton, .filebtn, .afLateral { transition: none !important; } }
 
 /* ------------------------------------------------------------------ campos de texto */
 :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), select, textarea) {
@@ -393,34 +393,6 @@ header.authHeader { background: transparent; border: 0; padding: 0; justify-cont
 .accountInfo { font-size: 14px; }
 .plansTitle { text-align: center; margin: 0 0 6px; font-size: 32px; font-weight: 700; letter-spacing: -.025em; }
 .plansSub { text-align: center; margin: 0 auto 28px; font-size: 16px; max-width: 560px; }
-.plans { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 16px 0 10px; }
-@media (max-width: 1000px) { .plans { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .plans { grid-template-columns: 1fr; } }
-.plan {
-  position: relative; padding: 22px 18px 18px; border-radius: 10px; cursor: pointer; color: var(--ink);
-  background: var(--fondo); border: 1px solid var(--lineFuerte); box-shadow: none; backdrop-filter: none; transition: border-color .12s ease, background .12s ease, box-shadow .12s ease;
-}
-.plan:hover { background: var(--suave); transform: none; box-shadow: none; }
-.plan.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: rgba(35,131,226,.04); }
-.plan.planFree, .plan.planOccasional, .plan.business { border-color: var(--lineFuerte); }
-.plan.selected.planFree, .plan.selected.planOccasional, .plan.selected.business { border-color: var(--accent); }
-.plan:focus-visible { outline: 2px solid rgba(35,131,226,.6); outline-offset: 2px; }
-.planBadge { position: absolute; top: 18px; right: 16px; left: auto; transform: none; font-size: 11px; font-weight: 600; letter-spacing: .02em; padding: 2px 7px; border-radius: 4px; box-shadow: none; white-space: nowrap; }
-.planBadge.popular { background: var(--tAzulBg); color: var(--tAzulInk); }
-.planBadge.best { background: var(--tNaranjaBg); color: var(--tNaranjaInk); }
-.planActual { position: absolute; top: -10px; left: 16px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 4px; background: var(--tVerdeBg); color: var(--tVerdeInk); }
-.planIcon { font-size: 24px; margin-bottom: 8px; }
-.planName { font-size: 12px; font-weight: 600; letter-spacing: .05em; color: var(--muted); margin: 0 0 4px; }
-.planPrice { font-size: 30px; font-weight: 700; letter-spacing: -.02em; margin-bottom: 2px; color: var(--ink); }
-.planDays { font-size: 14px; font-weight: 600; min-height: 22px; color: var(--ink); }
-.planNote { font-size: 13px; color: var(--muted); margin-top: 4px; min-height: 36px; }
-.planFeatures { list-style: none; margin: 14px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink2); }
-.planFeatures li { padding: 3px 0; display: flex; gap: 8px; align-items: flex-start; }
-.planFeatures li::before { content: "✓"; color: var(--ink); font-weight: 600; }
-.planFeatures li.afPerk20 { font-weight: 600; color: var(--ink); }
-.planFeatures li.afPerk20::before { content: none; }
-.planAction { margin-top: 18px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
-.planAction button { min-width: 240px; min-height: 40px; font-size: 15px; }
 .guestAltRow { flex-basis: 100%; margin: 6px 0; padding: 9px 12px; border-radius: 6px; background: var(--azulBg); border: 0; color: var(--azulInk); font-size: 13.5px; font-weight: 500; line-height: 1.45; }
 .guestAltRow a { color: inherit; font-weight: 600; text-decoration: underline; }
 .demoNote { margin-top: 16px; padding: 10px 12px; border-radius: 6px; font-size: 13px; line-height: 1.5; background: var(--gris); border: 0; color: var(--ink2); }
@@ -428,7 +400,6 @@ header.authHeader { background: transparent; border: 0; padding: 0; justify-cont
 .flowBackRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 18px; font-size: 13.5px; }
 .flowBackRow a { font-weight: 500; text-decoration: none; color: var(--muted); }
 .flowBackRow a:hover { color: var(--ink); }
-.chosenPlanChip { padding: 2px 8px; border-radius: 4px; background: var(--tAzulBg); color: var(--tAzulInk); font-size: 12.5px; font-weight: 600; border: 0; }
 .authTabs { display: flex; gap: 2px; margin-bottom: 22px; padding: 0; border-radius: 0; background: transparent; border: 0; border-bottom: 1px solid var(--line); }
 .authTabs > * { flex: 1; text-align: center; padding: 9px 10px; border-radius: 0; font-weight: 500; font-size: 14px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .authTabs > *:hover { color: var(--ink); }
@@ -437,7 +408,6 @@ header.authHeader { background: transparent; border: 0; padding: 0; justify-cont
 .authForm h1 { text-align: center; font-size: 26px; margin-bottom: 4px; }
 .authForm > .small { margin-bottom: 14px; }
 .authForm button.ancho { margin-top: 12px; min-height: 40px; font-size: 15px; }
-.orgJoinField { padding: 12px; border: 1px dashed var(--lineFuerte); border-radius: 6px; margin-top: 0; }
 .pasosAf { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 56px 0 16px; }
 .pasoAf { background: var(--fondo); border: 1px solid var(--line); border-radius: 10px; padding: 20px; box-shadow: none; backdrop-filter: none; transition: background .12s ease; }
 .pasoAf:hover { background: var(--suave); }
@@ -458,6 +428,12 @@ header.authHeader { background: transparent; border: 0; padding: 0; justify-cont
 .legalAcceptNote strong { color: inherit; }
 .legalTexto { max-height: 55vh; overflow: auto; padding-right: 6px; font-size: 14px; line-height: 1.65; }
 .legalTexto p { color: var(--ink2); }
+/* Resumen en lenguaje simple arriba de los Términos */
+.legalResumen { margin: 0 0 16px; padding: 12px 14px; border-radius: 8px; background: var(--gris); border: 1px solid var(--line); }
+.legalResumen > strong { display: block; margin-bottom: 6px; color: var(--ink); }
+.legalResumen ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.legalResumen li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px; color: var(--ink2); }
+.legalResumen small { color: var(--muted); }
 
 /* ------------------------------------------------------------------ paneles: KPIs, tablas, pestañas */
 .sidePanelHead h1 { margin: 0 0 4px; }
@@ -602,7 +578,6 @@ header.authHeader { background: transparent; border: 0; padding: 0; justify-cont
 .participantToolActions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .participantToolActions button { font-size: 13px; }
 .participantClearAll { width: 100%; font-size: 13.5px; }
-.afPaidBadge { margin-left: auto; padding: 1px 7px; border-radius: 4px; font-size: 11.5px; font-weight: 500; color: var(--tNaranjaInk); background: var(--tNaranjaBg); border: 0; white-space: nowrap; }
 .fpFingerFields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
 .fpFingerFields select { font-size: 13px; }
 .prepPanel .checkrow { margin: 6px 0; }
@@ -695,7 +670,6 @@ header.authHeader { background: transparent; border: 0; padding: 0; justify-cont
 .campoEditor.marcable.requerido { border-style: solid !important; background: rgba(224,62,62,.14) !important; }
 .campoBloqueado { font: 600 clamp(7px, 1.1cqw, 11px) var(--fuente); color: #334155; white-space: nowrap; overflow: hidden; pointer-events: none; }
 .afTituloOpcion { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.afTituloOpcion .afPaidBadge { margin-left: 0; }
 .afMiFirma { display: grid; justify-items: center; gap: 2px; margin: 4px 0 14px; }
 .afMiFirma .afReceiveSignBtn { margin: 0; }
 .afReceiveSignBtn { width: 100%; min-height: 40px; margin: 4px 0 14px; font-size: 14.5px; }
@@ -836,14 +810,6 @@ header.authHeader { background: transparent; border: 0; padding: 0; justify-cont
 .copiaFirmante .botonesPdf { border-bottom: 0; }
 .copiaVencida { margin-top: 14px; }
 .consentimientoFirmante { margin: 16px 0 10px; }
-.planAction { scroll-margin: 96px; }
-.planAction.resaltar button { animation: afResaltarAccion 1.2s ease-out 1; }
-@keyframes afResaltarAccion {
-  0% { box-shadow: 0 0 0 0 rgba(35, 131, 226, .55); transform: scale(1); }
-  30% { box-shadow: 0 0 0 8px rgba(35, 131, 226, .25); transform: scale(1.04); }
-  100% { box-shadow: 0 0 0 14px rgba(35, 131, 226, 0); transform: scale(1); }
-}
-@media (prefers-reduced-motion: reduce) { .planAction.resaltar button { animation: none; } }
 .legalVersion { margin: -6px 0 10px; }
 .afCertificatePrivacyNote { padding: 9px 11px; border-radius: 6px; background: var(--gris); border: 0; }
 
@@ -863,7 +829,6 @@ header.authHeader { background: transparent; border: 0; padding: 0; justify-cont
   .landingNav { padding: 0 12px; }
   .authWrap { padding: 28px 16px 48px; }
   .authWrap.angosta { padding-top: 36px; }
-  .planAction button { min-width: 0; width: 100%; }
   main.mainAncho { padding: 10px 8px 32px; }
   .preview { padding: 10px; }
   .card { padding: 16px; }
@@ -894,15 +859,6 @@ header.authHeader { background: transparent; border: 0; padding: 0; justify-cont
 .quienFirmaBarra { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .quienFirmaBarra button { flex: 1 1 auto; font-size: 12.5px; padding: 6px 8px; }
 
-/* «Probar sin cuenta»: botón secundario con borde, para que no pase desapercibido junto a «Empezar gratis». */
-.botonInvitado { display: inline-flex; align-items: center; gap: 12px; margin-top: 14px; padding: 10px 14px; border: 1.5px dashed var(--accent); border-radius: 10px; background: var(--accentSuave); color: var(--ink); text-decoration: none; max-width: 100%; transition: background .15s, border-color .15s, transform .15s; }
-.botonInvitado:hover, .botonInvitado:focus-visible { border-style: solid; background: color-mix(in srgb, var(--accent) 18%, transparent); transform: translateY(-1px); }
-.botonInvitado strong { display: block; font-size: 14px; color: var(--accent); }
-.botonInvitado small { display: block; font-size: 12.5px; color: var(--ink2); }
-.botonInvitadoIcono { font-size: 22px; line-height: 1; }
-.botonInvitadoFlecha { margin-left: auto; font-size: 18px; color: var(--accent); transition: transform .15s; }
-.botonInvitado:hover .botonInvitadoFlecha { transform: translateX(3px); }
-@media (prefers-reduced-motion: reduce) { .botonInvitado, .botonInvitadoFlecha { transition: none; } }
 
 /* Bajo «Marcar dónde irá la firma»: se puede marcar más de un lugar. */
 .afFirmaVarias { margin: 6px 0 0; padding: 7px 9px; border-radius: 6px; background: var(--azulBg); color: var(--azulInk); line-height: 1.45; }

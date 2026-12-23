@@ -1,6 +1,8 @@
--- AutograFlow - instalación nueva de producción, 22 de octubre de 2026.
+-- AutograFlow + Cachuelo - instalación nueva de producción, 23 de diciembre de 2026.
 -- Importar SOLO en una base VACÍA de MySQL/MariaDB seleccionada en phpMyAdmin.
--- Incluye referidos, Libro de Reclamaciones y guía de introducción.
+-- Después importa deploy/lugares-de-cachuelo.sql.gz: el catálogo de lugares de Cachuelo no va aquí.
+-- Incluye saldo, Cachuelo (trabajos, portafolio, mensajes, acuerdos, reseñas, notificaciones y reportes), referidos,
+-- Libro de Reclamaciones y guía de introducción.
 -- Sin usuarios, contraseñas, documentos, reclamos, pagos ni sesiones locales.
 -- No usar para actualizar una base con datos: ejecutar php artisan migrate --force.
 
@@ -8,39 +10,98 @@ SET NAMES utf8mb4;
 SET @AF_OLD_FK_CHECKS = @@FOREIGN_KEY_CHECKS;
 SET FOREIGN_KEY_CHECKS = 0;
 
+CREATE TABLE `acuerdos` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `trabajo_id` bigint(20) unsigned NOT NULL,
+  `conversacion_id` bigint(20) unsigned NOT NULL,
+  `mensaje_id` bigint(20) unsigned NOT NULL,
+  `cliente_id` bigint(20) unsigned NOT NULL,
+  `profesional_id` bigint(20) unsigned NOT NULL,
+  `precio` decimal(10,2) NOT NULL,
+  `forma_pago` varchar(12) NOT NULL,
+  `cantidad` smallint(5) unsigned NOT NULL DEFAULT 1,
+  `porcentaje` decimal(5,2) NOT NULL,
+  `comision` decimal(10,2) NOT NULL,
+  `movimiento_id` bigint(20) unsigned DEFAULT NULL,
+  `estado` varchar(16) NOT NULL,
+  `vence_en` timestamp NULL DEFAULT NULL,
+  `cobrado_en` timestamp NULL DEFAULT NULL,
+  `iniciado_en` timestamp NULL DEFAULT NULL,
+  `entregado_en` timestamp NULL DEFAULT NULL,
+  `completado_en` timestamp NULL DEFAULT NULL,
+  `completado_por` varchar(12) DEFAULT NULL,
+  `cancelado_en` timestamp NULL DEFAULT NULL,
+  `cancelado_por` varchar(12) DEFAULT NULL,
+  `motivo` varchar(200) DEFAULT NULL,
+  `devuelto` tinyint(1) NOT NULL DEFAULT 0,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `acuerdos_conversacion_id_foreign` (`conversacion_id`),
+  KEY `acuerdos_mensaje_id_foreign` (`mensaje_id`),
+  KEY `acuerdos_trabajo_id_estado_index` (`trabajo_id`,`estado`),
+  KEY `acuerdos_estado_vence_en_index` (`estado`,`vence_en`),
+  KEY `acuerdos_profesional_id_estado_index` (`profesional_id`,`estado`),
+  KEY `acuerdos_cliente_id_estado_index` (`cliente_id`,`estado`),
+  CONSTRAINT `acuerdos_cliente_id_foreign` FOREIGN KEY (`cliente_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `acuerdos_conversacion_id_foreign` FOREIGN KEY (`conversacion_id`) REFERENCES `conversaciones` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `acuerdos_mensaje_id_foreign` FOREIGN KEY (`mensaje_id`) REFERENCES `mensajes` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `acuerdos_profesional_id_foreign` FOREIGN KEY (`profesional_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `acuerdos_trabajo_id_foreign` FOREIGN KEY (`trabajo_id`) REFERENCES `trabajos` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `bonos` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `cuenta_id` bigint(20) unsigned NOT NULL,
+  `origen` varchar(20) NOT NULL,
+  `monto` decimal(10,2) NOT NULL,
+  `restante` decimal(10,2) NOT NULL,
+  `vence_en` datetime DEFAULT NULL,
+  `referido_id` bigint(20) unsigned DEFAULT NULL,
+  `anulado_en` datetime DEFAULT NULL,
+  `motivo` varchar(200) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `bonos_referido_id_foreign` (`referido_id`),
+  KEY `bonos_cuenta_id_vence_en_index` (`cuenta_id`,`vence_en`),
+  CONSTRAINT `bonos_cuenta_id_foreign` FOREIGN KEY (`cuenta_id`) REFERENCES `cuentas` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `bonos_referido_id_foreign` FOREIGN KEY (`referido_id`) REFERENCES `referidos` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `cache` (
-  `key` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `value` mediumtext COLLATE utf8mb4_unicode_ci NOT NULL,
-  `expiration` int NOT NULL,
+  `key` varchar(255) NOT NULL,
+  `value` mediumtext NOT NULL,
+  `expiration` int(11) NOT NULL,
   PRIMARY KEY (`key`),
   KEY `cache_expiration_index` (`expiration`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `cache_locks` (
-  `key` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `owner` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `expiration` int NOT NULL,
+  `key` varchar(255) NOT NULL,
+  `owner` varchar(255) NOT NULL,
+  `expiration` int(11) NOT NULL,
   PRIMARY KEY (`key`),
   KEY `cache_locks_expiration_index` (`expiration`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `campos` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `documento_id` bigint unsigned NOT NULL,
-  `firmante_id` bigint unsigned DEFAULT NULL,
-  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `pagina` smallint NOT NULL,
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `documento_id` bigint(20) unsigned NOT NULL,
+  `firmante_id` bigint(20) unsigned DEFAULT NULL,
+  `tipo` varchar(20) NOT NULL,
+  `pagina` smallint(6) NOT NULL,
   `x` double NOT NULL,
   `y` double NOT NULL,
   `w` double NOT NULL,
   `h` double NOT NULL,
-  `etiqueta` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
-  `nombre_pdf` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `obligatorio` tinyint(1) NOT NULL DEFAULT '1',
-  `bloqueado` tinyint(1) NOT NULL DEFAULT '0',
-  `libre` tinyint(1) NOT NULL DEFAULT '0',
-  `valor` text COLLATE utf8mb4_unicode_ci,
-  `imagen` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `etiqueta` varchar(120) NOT NULL DEFAULT '',
+  `nombre_pdf` varchar(200) DEFAULT NULL,
+  `obligatorio` tinyint(1) NOT NULL DEFAULT 1,
+  `bloqueado` tinyint(1) NOT NULL DEFAULT 0,
+  `libre` tinyint(1) NOT NULL DEFAULT 0,
+  `valor` text DEFAULT NULL,
+  `imagen` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `campos_documento_id_foreign` (`documento_id`),
   KEY `campos_firmante_id_foreign` (`firmante_id`),
@@ -48,26 +109,13 @@ CREATE TABLE `campos` (
   CONSTRAINT `campos_firmante_id_foreign` FOREIGN KEY (`firmante_id`) REFERENCES `firmantes` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `consumos` (
-  `documento_id` bigint unsigned NOT NULL,
-  `cuenta_id` bigint unsigned NOT NULL,
-  `origen` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `creado_en` datetime NOT NULL,
-  `referido_bono_id` bigint unsigned DEFAULT NULL,
-  PRIMARY KEY (`documento_id`),
-  KEY `consumos_cuenta_id_creado_en_index` (`cuenta_id`,`creado_en`),
-  KEY `consumos_referido_bono_id_foreign` (`referido_bono_id`),
-  CONSTRAINT `consumos_cuenta_id_foreign` FOREIGN KEY (`cuenta_id`) REFERENCES `cuentas` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `consumos_referido_bono_id_foreign` FOREIGN KEY (`referido_bono_id`) REFERENCES `referidos` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE `contactos` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `cuenta_id` bigint unsigned NOT NULL,
-  `nombre` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `telefono` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
-  `email` varchar(160) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
-  `categoria` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `cuenta_id` bigint(20) unsigned NOT NULL,
+  `nombre` varchar(120) NOT NULL,
+  `telefono` varchar(30) NOT NULL DEFAULT '',
+  `email` varchar(160) NOT NULL DEFAULT '',
+  `categoria` varchar(60) NOT NULL DEFAULT '',
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -75,44 +123,62 @@ CREATE TABLE `contactos` (
   CONSTRAINT `contactos_cuenta_id_foreign` FOREIGN KEY (`cuenta_id`) REFERENCES `cuentas` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `cuentas` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `nombre` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `invitado` tinyint(1) NOT NULL DEFAULT '0',
-  `plan` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'gratis',
-  `plan_vence` datetime DEFAULT NULL,
-  `creditos` int NOT NULL DEFAULT '0',
-  `logo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `codigo_equipo` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+CREATE TABLE `conversaciones` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `trabajo_id` bigint(20) unsigned NOT NULL,
+  `cliente_id` bigint(20) unsigned NOT NULL,
+  `profesional_id` bigint(20) unsigned NOT NULL,
+  `iniciada_por` varchar(12) NOT NULL,
+  `ultimo_mensaje_id` bigint(20) unsigned DEFAULT NULL,
+  `ultimo_en` timestamp NULL DEFAULT NULL,
+  `leido_cliente` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `leido_profesional` bigint(20) unsigned NOT NULL DEFAULT 0,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
-  `codigo_referido` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `cuentas_codigo_equipo_unique` (`codigo_equipo`),
+  UNIQUE KEY `conversaciones_trabajo_id_profesional_id_unique` (`trabajo_id`,`profesional_id`),
+  KEY `conversaciones_cliente_id_ultimo_en_index` (`cliente_id`,`ultimo_en`),
+  KEY `conversaciones_profesional_id_ultimo_en_index` (`profesional_id`,`ultimo_en`),
+  CONSTRAINT `conversaciones_cliente_id_foreign` FOREIGN KEY (`cliente_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `conversaciones_profesional_id_foreign` FOREIGN KEY (`profesional_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `conversaciones_trabajo_id_foreign` FOREIGN KEY (`trabajo_id`) REFERENCES `trabajos` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `cuentas` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `nombre` varchar(120) NOT NULL,
+  `saldo` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `invitado` tinyint(1) NOT NULL DEFAULT 0,
+  `logo` varchar(255) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `codigo_referido` varchar(20) DEFAULT NULL,
+  `facturacion` text DEFAULT NULL,
+  PRIMARY KEY (`id`),
   UNIQUE KEY `cuentas_codigo_referido_unique` (`codigo_referido`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `documentos` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `cuenta_id` bigint unsigned NOT NULL,
-  `user_id` bigint unsigned NOT NULL,
-  `nombre` varchar(160) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `estado` enum('borrador','en_firma','completado','rechazado','anulado') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'borrador',
-  `es_plantilla` tinyint(1) NOT NULL DEFAULT '0',
-  `plantilla_id` bigint unsigned DEFAULT NULL,
-  `bloquear_dibujo` tinyint(1) NOT NULL DEFAULT '0',
-  `bloquear_sello` tinyint(1) NOT NULL DEFAULT '0',
-  `flujo` tinyint(1) NOT NULL DEFAULT '0',
-  `certificado_evidencias` tinyint(1) NOT NULL DEFAULT '0',
-  `idioma` varchar(2) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'es',
-  `orden` enum('secuencial','paralelo') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'secuencial',
-  `mensaje` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
-  `archivo` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `sha256_original` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `paginas` text COLLATE utf8mb4_unicode_ci NOT NULL,
-  `formulario` longtext COLLATE utf8mb4_unicode_ci,
-  `archivo_final` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `sha256_final` char(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `cuenta_id` bigint(20) unsigned NOT NULL,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `nombre` varchar(160) NOT NULL,
+  `estado` enum('borrador','en_firma','completado','rechazado','anulado') NOT NULL DEFAULT 'borrador',
+  `es_plantilla` tinyint(1) NOT NULL DEFAULT 0,
+  `plantilla_id` bigint(20) unsigned DEFAULT NULL,
+  `bloquear_dibujo` tinyint(1) NOT NULL DEFAULT 0,
+  `bloquear_sello` tinyint(1) NOT NULL DEFAULT 0,
+  `flujo` tinyint(1) NOT NULL DEFAULT 0,
+  `certificado_evidencias` tinyint(1) NOT NULL DEFAULT 0,
+  `idioma` varchar(2) NOT NULL DEFAULT 'es',
+  `orden` enum('secuencial','paralelo') NOT NULL DEFAULT 'secuencial',
+  `mensaje` varchar(500) NOT NULL DEFAULT '',
+  `archivo` varchar(255) NOT NULL,
+  `sha256_original` char(64) NOT NULL,
+  `paginas` text NOT NULL,
+  `formulario` longtext DEFAULT NULL,
+  `archivo_final` varchar(255) DEFAULT NULL,
+  `sha256_final` char(64) DEFAULT NULL,
   `enviado_en` datetime DEFAULT NULL,
   `completado_en` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
@@ -129,13 +195,13 @@ CREATE TABLE `documentos` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `eventos` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `documento_id` bigint unsigned NOT NULL,
-  `firmante_id` bigint unsigned DEFAULT NULL,
-  `tipo` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `detalle` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
-  `ip` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `agente` varchar(300) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `documento_id` bigint(20) unsigned NOT NULL,
+  `firmante_id` bigint(20) unsigned DEFAULT NULL,
+  `tipo` varchar(40) NOT NULL,
+  `detalle` varchar(500) NOT NULL DEFAULT '',
+  `ip` varchar(64) DEFAULT NULL,
+  `agente` varchar(300) DEFAULT NULL,
   `creado_en` datetime NOT NULL,
   PRIMARY KEY (`id`),
   KEY `eventos_documento_id_foreign` (`documento_id`),
@@ -144,38 +210,52 @@ CREATE TABLE `eventos` (
   CONSTRAINT `eventos_firmante_id_foreign` FOREIGN KEY (`firmante_id`) REFERENCES `firmantes` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `ex_trae_textos` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `texto` mediumtext NOT NULL,
+  `datos` text DEFAULT NULL,
+  `origen` varchar(60) NOT NULL DEFAULT '',
+  `created_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `ex_trae_textos_user_id_id_index` (`user_id`,`id`),
+  CONSTRAINT `ex_trae_textos_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `failed_jobs` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `uuid` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `connection` text COLLATE utf8mb4_unicode_ci NOT NULL,
-  `queue` text COLLATE utf8mb4_unicode_ci NOT NULL,
-  `payload` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
-  `exception` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
-  `failed_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `uuid` varchar(255) NOT NULL,
+  `connection` text NOT NULL,
+  `queue` text NOT NULL,
+  `payload` longtext NOT NULL,
+  `exception` longtext NOT NULL,
+  `failed_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `failed_jobs_uuid_unique` (`uuid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `firmantes` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `documento_id` bigint unsigned NOT NULL,
-  `orden` smallint NOT NULL,
-  `nombre` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `telefono` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
-  `email` varchar(160) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
-  `color` char(7) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `pedir_dni` tinyint(1) NOT NULL DEFAULT '0',
-  `modo_texto` varchar(12) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'asignados',
-  `token` char(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `estado` enum('pendiente','firmado','rechazado') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pendiente',
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `documento_id` bigint(20) unsigned NOT NULL,
+  `orden` smallint(6) NOT NULL,
+  `nombre` varchar(120) NOT NULL,
+  `telefono` varchar(30) NOT NULL DEFAULT '',
+  `email` varchar(160) NOT NULL DEFAULT '',
+  `color` char(7) NOT NULL,
+  `pedir_dni` tinyint(1) NOT NULL DEFAULT 0,
+  `pedir_rostro` tinyint(1) NOT NULL DEFAULT 0,
+  `modo_texto` varchar(12) NOT NULL DEFAULT 'asignados',
+  `token` char(32) DEFAULT NULL,
+  `estado` enum('pendiente','firmado','rechazado') NOT NULL DEFAULT 'pendiente',
   `abierto_en` datetime DEFAULT NULL,
   `firmado_en` datetime DEFAULT NULL,
-  `ip` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `agente` varchar(300) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `motivo_rechazo` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `dni_frente` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `dni_reverso` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `evidencias` text COLLATE utf8mb4_unicode_ci,
+  `ip` varchar(64) DEFAULT NULL,
+  `agente` varchar(300) DEFAULT NULL,
+  `motivo_rechazo` varchar(500) DEFAULT NULL,
+  `dni_frente` varchar(255) DEFAULT NULL,
+  `dni_reverso` varchar(255) DEFAULT NULL,
+  `foto_rostro` varchar(255) DEFAULT NULL,
+  `evidencias` text DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `firmantes_token_unique` (`token`),
   KEY `firmantes_documento_id_orden_index` (`documento_id`,`orden`),
@@ -183,74 +263,204 @@ CREATE TABLE `firmantes` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `job_batches` (
-  `id` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `total_jobs` int NOT NULL,
-  `pending_jobs` int NOT NULL,
-  `failed_jobs` int NOT NULL,
-  `failed_job_ids` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
-  `options` mediumtext COLLATE utf8mb4_unicode_ci,
-  `cancelled_at` int DEFAULT NULL,
-  `created_at` int NOT NULL,
-  `finished_at` int DEFAULT NULL,
+  `id` varchar(255) NOT NULL,
+  `name` varchar(255) NOT NULL,
+  `total_jobs` int(11) NOT NULL,
+  `pending_jobs` int(11) NOT NULL,
+  `failed_jobs` int(11) NOT NULL,
+  `failed_job_ids` longtext NOT NULL,
+  `options` mediumtext DEFAULT NULL,
+  `cancelled_at` int(11) DEFAULT NULL,
+  `created_at` int(11) NOT NULL,
+  `finished_at` int(11) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `jobs` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `queue` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `payload` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
-  `attempts` tinyint unsigned NOT NULL,
-  `reserved_at` int unsigned DEFAULT NULL,
-  `available_at` int unsigned NOT NULL,
-  `created_at` int unsigned NOT NULL,
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `queue` varchar(255) NOT NULL,
+  `payload` longtext NOT NULL,
+  `attempts` tinyint(3) unsigned NOT NULL,
+  `reserved_at` int(10) unsigned DEFAULT NULL,
+  `available_at` int(10) unsigned NOT NULL,
+  `created_at` int(10) unsigned NOT NULL,
   PRIMARY KEY (`id`),
   KEY `jobs_queue_index` (`queue`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `migrations` (
-  `id` int unsigned NOT NULL AUTO_INCREMENT,
-  `migration` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `batch` int NOT NULL,
-  PRIMARY KEY (`id`)
+CREATE TABLE `lugares` (
+  `id` varchar(100) NOT NULL,
+  `padre_id` varchar(100) DEFAULT NULL,
+  `nivel` varchar(10) NOT NULL,
+  `nombre` varchar(150) NOT NULL,
+  `ciudad` varchar(100) DEFAULT NULL,
+  `pais` char(2) NOT NULL,
+  `lat` decimal(7,3) NOT NULL,
+  `lng` decimal(7,3) NOT NULL,
+  `datos` text DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `lugares_padre_id_index` (`padre_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `pagos` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `cuenta_id` bigint unsigned NOT NULL,
-  `user_id` bigint unsigned NOT NULL,
-  `producto` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `titulo` varchar(160) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `monto` decimal(10,2) NOT NULL,
-  `moneda` char(3) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `estado` enum('pendiente','aprobado','rechazado','cancelado') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pendiente',
-  `medio` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'mercadopago',
-  `mp_preferencia` varchar(80) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `mp_pago_id` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `aplicado_en` datetime DEFAULT NULL,
+CREATE TABLE `mensajes` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `conversacion_id` bigint(20) unsigned NOT NULL,
+  `user_id` bigint(20) unsigned DEFAULT NULL,
+  `tipo` varchar(10) NOT NULL,
+  `texto` text DEFAULT NULL,
+  `precio` decimal(10,2) DEFAULT NULL,
+  `forma_pago` varchar(12) DEFAULT NULL,
+  `cantidad` smallint(5) unsigned DEFAULT NULL,
+  `total` decimal(10,2) DEFAULT NULL,
+  `estado` varchar(14) DEFAULT NULL,
+  `archivo` varchar(300) DEFAULT NULL,
+  `archivo_nombre` varchar(120) DEFAULT NULL,
+  `archivo_tipo` varchar(40) DEFAULT NULL,
+  `archivo_bytes` int(10) unsigned DEFAULT NULL,
+  `url` varchar(300) DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
+  KEY `mensajes_user_id_foreign` (`user_id`),
+  KEY `mensajes_conversacion_id_id_index` (`conversacion_id`,`id`),
+  KEY `mensajes_conversacion_id_tipo_estado_index` (`conversacion_id`,`tipo`,`estado`),
+  CONSTRAINT `mensajes_conversacion_id_foreign` FOREIGN KEY (`conversacion_id`) REFERENCES `conversaciones` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `mensajes_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `migrations` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `migration` varchar(255) NOT NULL,
+  `batch` int(11) NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `movimientos` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `cuenta_id` bigint(20) unsigned NOT NULL,
+  `user_id` bigint(20) unsigned DEFAULT NULL,
+  `tipo` varchar(20) NOT NULL,
+  `concepto` varchar(200) NOT NULL,
+  `monto` decimal(10,2) NOT NULL,
+  `de_saldo` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `de_bonos` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `saldo_despues` decimal(10,2) NOT NULL,
+  `bonos_despues` decimal(10,2) NOT NULL,
+  `referencia` varchar(60) DEFAULT NULL,
+  `clave` varchar(80) DEFAULT NULL,
+  `detalle` text DEFAULT NULL,
+  `creado_en` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `movimientos_clave_unique` (`clave`),
+  KEY `movimientos_user_id_foreign` (`user_id`),
+  KEY `movimientos_cuenta_id_id_index` (`cuenta_id`,`id`),
+  KEY `movimientos_referencia_index` (`referencia`),
+  CONSTRAINT `movimientos_cuenta_id_foreign` FOREIGN KEY (`cuenta_id`) REFERENCES `cuentas` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `movimientos_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `notificaciones` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `tipo` varchar(24) NOT NULL,
+  `titulo` varchar(160) NOT NULL,
+  `texto` varchar(300) DEFAULT NULL,
+  `url` varchar(200) DEFAULT NULL,
+  `leida_en` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `notificaciones_user_id_id_index` (`user_id`,`id`),
+  KEY `notificaciones_user_id_leida_en_index` (`user_id`,`leida_en`),
+  KEY `notificaciones_created_at_index` (`created_at`),
+  CONSTRAINT `notificaciones_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `pagos` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `cuenta_id` bigint(20) unsigned NOT NULL,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `producto` varchar(40) NOT NULL,
+  `titulo` varchar(160) NOT NULL,
+  `monto` decimal(10,2) NOT NULL,
+  `moneda` char(3) NOT NULL,
+  `estado` enum('pendiente','aprobado','rechazado','cancelado') NOT NULL DEFAULT 'pendiente',
+  `medio` varchar(20) NOT NULL DEFAULT 'mercadopago',
+  `mp_preferencia` varchar(80) DEFAULT NULL,
+  `mp_pago_id` varchar(40) DEFAULT NULL,
+  `aplicado_en` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `comprobante` text DEFAULT NULL,
+  `comprobante_en` datetime DEFAULT NULL,
+  `suscripcion_id` bigint(20) unsigned DEFAULT NULL,
+  PRIMARY KEY (`id`),
   KEY `pagos_cuenta_id_foreign` (`cuenta_id`),
   KEY `pagos_user_id_foreign` (`user_id`),
+  KEY `pagos_suscripcion_id_foreign` (`suscripcion_id`),
   CONSTRAINT `pagos_cuenta_id_foreign` FOREIGN KEY (`cuenta_id`) REFERENCES `cuentas` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `pagos_suscripcion_id_foreign` FOREIGN KEY (`suscripcion_id`) REFERENCES `suscripciones` (`id`) ON DELETE SET NULL,
   CONSTRAINT `pagos_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `password_reset_tokens` (
-  `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `token` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `email` varchar(255) NOT NULL,
+  `token` varchar(255) NOT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `perfiles_cachuelo` (
+  `user_id` bigint(20) unsigned NOT NULL,
+  `modo` varchar(12) NOT NULL DEFAULT 'cliente',
+  `oficio` varchar(80) DEFAULT NULL,
+  `rubro` varchar(20) DEFAULT NULL,
+  `tarifa_desde` decimal(10,2) DEFAULT NULL,
+  `sobre_mi` text DEFAULT NULL,
+  `habilidades` text DEFAULT NULL,
+  `telefono` varchar(20) DEFAULT NULL,
+  `place_id` varchar(100) DEFAULT NULL,
+  `nivel` varchar(10) DEFAULT NULL,
+  `pais` char(2) DEFAULT NULL,
+  `lat` decimal(7,3) DEFAULT NULL,
+  `lng` decimal(7,3) DEFAULT NULL,
+  `lugar_texto` varchar(200) DEFAULT NULL,
+  `provincia_id` varchar(100) DEFAULT NULL,
+  `region_id` varchar(100) DEFAULT NULL,
+  `clave_distrito` varchar(250) DEFAULT NULL,
+  `ubicacion` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`ubicacion`)),
+  `direccion` varchar(140) DEFAULT NULL,
+  `direccion_visible` varchar(10) NOT NULL DEFAULT 'acuerdo',
+  `radio_km` smallint(5) unsigned NOT NULL DEFAULT 15,
+  `acepta_remoto` tinyint(1) NOT NULL DEFAULT 1,
+  `alertas` tinyint(1) NOT NULL DEFAULT 1,
+  `verificado` tinyint(1) NOT NULL DEFAULT 0,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`user_id`),
+  KEY `perfiles_cachuelo_modo_pais_lat_lng_index` (`modo`,`pais`,`lat`,`lng`),
+  CONSTRAINT `perfiles_cachuelo_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `portafolio` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `imagen` varchar(300) NOT NULL,
+  `titulo` varchar(80) DEFAULT NULL,
+  `orden` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `portafolio_user_id_orden_index` (`user_id`,`orden`),
+  CONSTRAINT `portafolio_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `reclamacion_correos` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `reclamacion_id` bigint unsigned NOT NULL,
-  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `destinatario` varchar(254) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `estado` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pendiente',
-  `intentos` int unsigned NOT NULL DEFAULT '0',
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `reclamacion_id` bigint(20) unsigned NOT NULL,
+  `tipo` varchar(20) NOT NULL,
+  `destinatario` varchar(254) NOT NULL,
+  `estado` varchar(20) NOT NULL DEFAULT 'pendiente',
+  `intentos` int(10) unsigned NOT NULL DEFAULT 0,
   `enviado_en` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -261,26 +471,26 @@ CREATE TABLE `reclamacion_correos` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `reclamacion_secuencia` (
-  `id` int unsigned NOT NULL,
-  `valor` bigint unsigned NOT NULL DEFAULT '0',
+  `id` int(10) unsigned NOT NULL,
+  `valor` bigint(20) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `reclamaciones` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `numero` bigint unsigned NOT NULL,
-  `solicitud_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `token_hash` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `entrada_hash` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `datos` json NOT NULL,
-  `proveedor` json NOT NULL,
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `numero` bigint(20) unsigned NOT NULL,
+  `solicitud_id` char(36) NOT NULL,
+  `token_hash` varchar(64) NOT NULL,
+  `entrada_hash` varchar(64) NOT NULL,
+  `datos` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`datos`)),
+  `proveedor` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`proveedor`)),
   `registrado_en` datetime NOT NULL,
   `vence_el` date NOT NULL,
-  `respuesta` text COLLATE utf8mb4_unicode_ci,
+  `respuesta` text DEFAULT NULL,
   `respuesta_redactada_en` datetime DEFAULT NULL,
   `respondido_en` datetime DEFAULT NULL,
-  `responsable` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `constancia_postal` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `responsable` varchar(150) DEFAULT NULL,
+  `constancia_postal` varchar(500) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `reclamaciones_numero_unique` (`numero`),
   UNIQUE KEY `reclamaciones_solicitud_id_unique` (`solicitud_id`),
@@ -289,21 +499,25 @@ CREATE TABLE `reclamaciones` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `referidos` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `referidor_id` bigint unsigned NOT NULL,
-  `referido_id` bigint unsigned NOT NULL,
-  `reglas` json NOT NULL,
-  `codigo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `pago_id` bigint unsigned DEFAULT NULL,
-  `estado` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'registrado',
-  `documentos` int unsigned NOT NULL DEFAULT '0',
-  `restantes` int unsigned NOT NULL DEFAULT '0',
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `referidor_id` bigint(20) unsigned NOT NULL,
+  `referido_id` bigint(20) unsigned NOT NULL,
+  `reglas` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`reglas`)),
+  `codigo` varchar(20) NOT NULL,
+  `pago_id` bigint(20) unsigned DEFAULT NULL,
+  `estado` varchar(20) NOT NULL DEFAULT 'registrado',
+  `documentos` int(10) unsigned NOT NULL DEFAULT 0,
+  `restantes` int(10) unsigned NOT NULL DEFAULT 0,
   `liberar_en` datetime DEFAULT NULL,
   `acreditado_en` datetime DEFAULT NULL,
   `vence_en` datetime DEFAULT NULL,
-  `motivo` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `motivo` varchar(200) DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `monto_referidor` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `monto_referido` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `bono_id` bigint(20) unsigned DEFAULT NULL,
+  `bono_referido_id` bigint(20) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `referidos_referido_id_unique` (`referido_id`),
   UNIQUE KEY `referidos_pago_id_unique` (`pago_id`),
@@ -314,36 +528,96 @@ CREATE TABLE `referidos` (
   CONSTRAINT `referidos_referidor_id_foreign` FOREIGN KEY (`referidor_id`) REFERENCES `cuentas` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `reportes` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `motivo` varchar(20) NOT NULL,
+  `detalle` text DEFAULT NULL,
+  `trabajo_id` bigint(20) unsigned DEFAULT NULL,
+  `conversacion_id` bigint(20) unsigned DEFAULT NULL,
+  `acuerdo_id` bigint(20) unsigned DEFAULT NULL,
+  `resena_id` bigint(20) unsigned DEFAULT NULL,
+  `reportado_id` bigint(20) unsigned DEFAULT NULL,
+  `estado` varchar(12) NOT NULL DEFAULT 'recibido',
+  `respuesta` varchar(500) DEFAULT NULL,
+  `nota` varchar(1000) DEFAULT NULL,
+  `acciones` varchar(200) DEFAULT NULL,
+  `resuelto_en` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `reportes_trabajo_id_foreign` (`trabajo_id`),
+  KEY `reportes_conversacion_id_foreign` (`conversacion_id`),
+  KEY `reportes_acuerdo_id_foreign` (`acuerdo_id`),
+  KEY `reportes_resena_id_foreign` (`resena_id`),
+  KEY `reportes_estado_id_index` (`estado`,`id`),
+  KEY `reportes_user_id_created_at_index` (`user_id`,`created_at`),
+  KEY `reportes_reportado_id_index` (`reportado_id`),
+  CONSTRAINT `reportes_acuerdo_id_foreign` FOREIGN KEY (`acuerdo_id`) REFERENCES `acuerdos` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `reportes_conversacion_id_foreign` FOREIGN KEY (`conversacion_id`) REFERENCES `conversaciones` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `reportes_reportado_id_foreign` FOREIGN KEY (`reportado_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `reportes_resena_id_foreign` FOREIGN KEY (`resena_id`) REFERENCES `resenas` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `reportes_trabajo_id_foreign` FOREIGN KEY (`trabajo_id`) REFERENCES `trabajos` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `reportes_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `resenas` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `acuerdo_id` bigint(20) unsigned NOT NULL,
+  `trabajo_id` bigint(20) unsigned NOT NULL,
+  `autor_id` bigint(20) unsigned NOT NULL,
+  `sujeto_id` bigint(20) unsigned NOT NULL,
+  `rol_sujeto` varchar(12) NOT NULL,
+  `estrellas` tinyint(3) unsigned NOT NULL,
+  `texto` text DEFAULT NULL,
+  `etiquetas` varchar(250) DEFAULT NULL,
+  `respuesta` text DEFAULT NULL,
+  `respondida_en` timestamp NULL DEFAULT NULL,
+  `visible_desde` timestamp NOT NULL DEFAULT current_timestamp(),
+  `oculta` tinyint(1) NOT NULL DEFAULT 0,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `resenas_acuerdo_id_autor_id_unique` (`acuerdo_id`,`autor_id`),
+  KEY `resenas_trabajo_id_foreign` (`trabajo_id`),
+  KEY `resenas_sujeto_id_visible_desde_index` (`sujeto_id`,`visible_desde`),
+  KEY `resenas_autor_id_id_index` (`autor_id`,`id`),
+  CONSTRAINT `resenas_acuerdo_id_foreign` FOREIGN KEY (`acuerdo_id`) REFERENCES `acuerdos` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `resenas_autor_id_foreign` FOREIGN KEY (`autor_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `resenas_sujeto_id_foreign` FOREIGN KEY (`sujeto_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `resenas_trabajo_id_foreign` FOREIGN KEY (`trabajo_id`) REFERENCES `trabajos` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `sessions` (
-  `id` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `user_id` bigint unsigned DEFAULT NULL,
-  `ip_address` varchar(45) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `user_agent` text COLLATE utf8mb4_unicode_ci,
-  `payload` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
-  `last_activity` int NOT NULL,
+  `id` varchar(255) NOT NULL,
+  `user_id` bigint(20) unsigned DEFAULT NULL,
+  `ip_address` varchar(45) DEFAULT NULL,
+  `user_agent` text DEFAULT NULL,
+  `payload` longtext NOT NULL,
+  `last_activity` int(11) NOT NULL,
   PRIMARY KEY (`id`),
   KEY `sessions_user_id_index` (`user_id`),
   KEY `sessions_last_activity_index` (`last_activity`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `solicitudes` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `numero_factura` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `token_solicitante` char(32) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `token_aprobador` char(32) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `estado` enum('pendiente','aprobada','rechazada') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pendiente',
-  `nombre` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `estaca` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `barrio` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `telefono` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `total_centavos` bigint NOT NULL,
-  `datos` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
-  `firma_solicitante` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `numero_factura` varchar(20) NOT NULL,
+  `token_solicitante` char(32) NOT NULL,
+  `token_aprobador` char(32) NOT NULL,
+  `estado` enum('pendiente','aprobada','rechazada') NOT NULL DEFAULT 'pendiente',
+  `nombre` varchar(120) NOT NULL,
+  `estaca` varchar(120) NOT NULL,
+  `barrio` varchar(120) NOT NULL,
+  `telefono` varchar(30) NOT NULL,
+  `total_centavos` bigint(20) NOT NULL,
+  `datos` longtext NOT NULL,
+  `firma_solicitante` varchar(255) NOT NULL,
   `firmado_en` datetime NOT NULL,
-  `aprobador_nombre` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `firma_aprobador` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `aprobador_nombre` varchar(120) DEFAULT NULL,
+  `firma_aprobador` varchar(255) DEFAULT NULL,
   `decidido_en` datetime DEFAULT NULL,
-  `motivo_rechazo` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `motivo_rechazo` varchar(500) DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -353,20 +627,100 @@ CREATE TABLE `solicitudes` (
   KEY `solicitudes_estado_created_at_index` (`estado`,`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `users` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `cuenta_id` bigint unsigned DEFAULT NULL,
-  `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `email_verified_at` timestamp NULL DEFAULT NULL,
-  `password` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `terminos_aceptados_en` datetime DEFAULT NULL,
-  `remember_token` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+CREATE TABLE `suscripciones` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `cuenta_id` bigint(20) unsigned NOT NULL,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `producto` varchar(40) NOT NULL,
+  `monto` decimal(10,2) NOT NULL,
+  `moneda` char(3) NOT NULL,
+  `estado` varchar(20) NOT NULL DEFAULT 'pendiente',
+  `motivo` varchar(40) DEFAULT NULL,
+  `con_prueba` tinyint(1) NOT NULL DEFAULT 0,
+  `prueba_hasta` datetime DEFAULT NULL,
+  `identidad` varchar(190) NOT NULL,
+  `mp_preapproval_id` varchar(80) DEFAULT NULL,
+  `mp_payer_id` varchar(40) DEFAULT NULL,
+  `proximo_cobro` datetime DEFAULT NULL,
+  `cancelada_en` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
-  `guia_estado` varchar(12) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pendiente',
-  `guia_paso` tinyint unsigned NOT NULL DEFAULT '1',
-  `guia_documento_id` bigint unsigned DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `suscripciones_mp_preapproval_id_unique` (`mp_preapproval_id`),
+  KEY `suscripciones_user_id_foreign` (`user_id`),
+  KEY `suscripciones_cuenta_id_estado_index` (`cuenta_id`,`estado`),
+  KEY `suscripciones_identidad_index` (`identidad`),
+  KEY `suscripciones_mp_payer_id_index` (`mp_payer_id`),
+  CONSTRAINT `suscripciones_cuenta_id_foreign` FOREIGN KEY (`cuenta_id`) REFERENCES `cuentas` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `suscripciones_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `trabajos` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `titulo` varchar(100) NOT NULL,
+  `descripcion` text NOT NULL,
+  `rubro` varchar(20) NOT NULL,
+  `tipo` varchar(12) NOT NULL,
+  `modalidad` varchar(12) NOT NULL,
+  `presupuesto` decimal(10,2) DEFAULT NULL,
+  `forma_pago` varchar(12) NOT NULL,
+  `urgencia` varchar(10) NOT NULL,
+  `fecha` date DEFAULT NULL,
+  `place_id` varchar(100) NOT NULL,
+  `nivel` varchar(10) NOT NULL,
+  `pais` char(2) NOT NULL,
+  `lat` decimal(7,3) NOT NULL,
+  `lng` decimal(7,3) NOT NULL,
+  `lugar_texto` varchar(200) NOT NULL,
+  `provincia_id` varchar(100) NOT NULL,
+  `region_id` varchar(100) NOT NULL,
+  `clave_distrito` varchar(250) DEFAULT NULL,
+  `ubicacion` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`ubicacion`)),
+  `alcance` varchar(10) NOT NULL,
+  `area_id` varchar(100) NOT NULL,
+  `alcance_texto` varchar(200) NOT NULL,
+  `direccion` varchar(140) DEFAULT NULL,
+  `direccion_visible` varchar(10) NOT NULL DEFAULT 'acuerdo',
+  `estado` varchar(12) NOT NULL DEFAULT 'publicado',
+  `cerrado_en` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `trabajos_estado_lat_lng_index` (`estado`,`lat`,`lng`),
+  KEY `trabajos_estado_area_id_index` (`estado`,`area_id`),
+  KEY `trabajos_estado_modalidad_index` (`estado`,`modalidad`),
+  KEY `trabajos_user_id_estado_index` (`user_id`,`estado`),
+  CONSTRAINT `trabajos_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `trabajos_guardados` (
+  `user_id` bigint(20) unsigned NOT NULL,
+  `trabajo_id` bigint(20) unsigned NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`user_id`,`trabajo_id`),
+  KEY `trabajos_guardados_trabajo_id_foreign` (`trabajo_id`),
+  CONSTRAINT `trabajos_guardados_trabajo_id_foreign` FOREIGN KEY (`trabajo_id`) REFERENCES `trabajos` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `trabajos_guardados_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `users` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `cuenta_id` bigint(20) unsigned DEFAULT NULL,
+  `name` varchar(255) NOT NULL,
+  `email` varchar(255) NOT NULL,
+  `email_verified_at` timestamp NULL DEFAULT NULL,
+  `password` varchar(255) NOT NULL,
+  `terminos_aceptados_en` datetime DEFAULT NULL,
+  `remember_token` varchar(100) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `guia_estado` varchar(12) NOT NULL DEFAULT 'pendiente',
+  `guia_paso` tinyint(3) unsigned NOT NULL DEFAULT 1,
+  `guia_documento_id` bigint(20) unsigned DEFAULT NULL,
+  `avatar` varchar(40) DEFAULT NULL,
+  `cachuelo_suspendido_en` timestamp NULL DEFAULT NULL,
+  `cachuelo_suspension` varchar(200) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `users_email_unique` (`email`),
   KEY `users_cuenta_id_foreign` (`cuenta_id`),
@@ -390,6 +744,16 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_10_22_000001_envio
 INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_10_22_000002_libro_de_reclamaciones', 1);
 INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_10_22_000003_programa_de_referidos', 1);
 INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_10_22_000004_guia_de_introduccion', 1);
+INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_10_26_000001_textos_de_ex_trae', 1);
+INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_10_28_000001_perfil_y_comprobantes', 1);
+INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_11_13_000001_suscripcion_basico', 1);
+INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_11_13_000002_foto_de_rostro', 1);
+INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_12_22_000001_saldo_en_lugar_de_planes', 1);
+INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_12_22_000002_base_de_cachuelo', 1);
+INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_12_22_000003_portafolio_de_cachuelo', 1);
+INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_12_22_000004_mensajes_y_acuerdos_de_cachuelo', 1);
+INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_12_22_000005_ciclo_resenas_notificaciones_y_reportes', 1);
+INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_12_23_000001_quitar_columnas_de_los_planes', 1);
 
 -- Contador inicial obligatorio para la numeración del Libro de Reclamaciones.
 INSERT INTO `reclamacion_secuencia` (`id`, `valor`) VALUES (1, 0);

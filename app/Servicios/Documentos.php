@@ -576,7 +576,7 @@ class Documentos
         }
         if ($d->estado !== 'en_firma') {
             // Completado, rechazado o anulado: se borra del todo (PDF, firmas, fotos del DNI e historial) para no
-            // acumular espacio. El documento consumido del plan sigue contando (la tabla consumos no se toca).
+            // acumular espacio. Lo cobrado al enviarlo no se devuelve: su movimiento queda en el saldo.
             $imagenes = DB::table('campos')->where('documento_id', $id)->whereNotNull('imagen')->pluck('imagen')
                 ->merge(DB::table('firmantes')->where('documento_id', $id)->get(['dni_frente', 'dni_reverso', 'foto_rostro'])->flatMap(fn ($f) => [$f->dni_frente, $f->dni_reverso, $f->foto_rostro]))
                 ->filter()->unique();

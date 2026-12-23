@@ -40,7 +40,7 @@ class GuiaTest extends TestCase
         $this->actingAs($u->fresh())->getJson('/api/auth/yo', self::H)->assertJsonPath('guia.paso', 3)->assertJsonPath('guia.documentoId', $id);
         $this->putJson('/api/cuenta/guia', ['estado' => 'completa', 'paso' => 6, 'documentoId' => $id], self::H)->assertOk();
         $this->assertDatabaseHas('documentos', ['id' => $id, 'estado' => 'borrador']);
-        $this->assertDatabaseCount('consumos', 0);
+        $this->assertDatabaseMissing('movimientos', ['tipo' => 'cobro']);
         $this->putJson('/api/cuenta/guia', ['estado' => 'activa', 'paso' => 1, 'documentoId' => null], self::H)->assertOk();
     }
 

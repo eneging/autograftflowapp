@@ -20,9 +20,11 @@ sort($archivos);
 if ($archivos !== $aplicadas) { throw new RuntimeException('Las migraciones locales no coinciden con las aplicadas. Ejecuta migrate antes de exportar.'); }
 $tablas = array_map(fn ($t) => array_values((array) $t)[0], $conexion->select('SHOW FULL TABLES WHERE Table_type = ?', ['BASE TABLE']));
 sort($tablas);
-$sql = "-- AutograFlow - instalación nueva de producción, 22 de octubre de 2026.\n";
+$sql = "-- AutograFlow + Cachuelo - instalación nueva de producción, 23 de diciembre de 2026.\n";
 $sql .= "-- Importar SOLO en una base VACÍA de MySQL/MariaDB seleccionada en phpMyAdmin.\n";
-$sql .= "-- Incluye referidos, Libro de Reclamaciones y guía de introducción.\n";
+$sql .= "-- Después importa deploy/lugares-de-cachuelo.sql.gz: el catálogo de lugares de Cachuelo no va aquí.\n";
+$sql .= "-- Incluye saldo, Cachuelo (trabajos, portafolio, mensajes, acuerdos, reseñas, notificaciones y reportes), referidos,\n";
+$sql .= "-- Libro de Reclamaciones y guía de introducción.\n";
 $sql .= "-- Sin usuarios, contraseñas, documentos, reclamos, pagos ni sesiones locales.\n";
 $sql .= "-- No usar para actualizar una base con datos: ejecutar php artisan migrate --force.\n\n";
 $sql .= "SET NAMES utf8mb4;\nSET @AF_OLD_FK_CHECKS = @@FOREIGN_KEY_CHECKS;\nSET FOREIGN_KEY_CHECKS = 0;\n\n";
@@ -47,7 +49,7 @@ if (in_array('--verificar', $argv, true)) {
     $temporal = 'autograflow_validacion_'.bin2hex(random_bytes(6));
     $conexion->unprepared('CREATE DATABASE `'.$temporal.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
     try {
-        $config = $conexion->getConfig(); $config['database'] = $temporal; $config['url'] = null;
+        $config = $conexion->getConfig(); $config['database'] = $temporal; $config['url'] = null; $config['name'] = 'verificacion_sql';
         config(['database.connections.verificacion_sql' => $config]);
         $prueba = DB::connection('verificacion_sql');
         $prueba->unprepared($sql);
@@ -73,7 +75,5 @@ if (in_array('--verificar', $argv, true)) {
     }
 }
 
-foreach (['base-de-datos.sql', 'autograflow-produccion-2026-10-22.sql'] as $archivo) {
-    if (file_put_contents(__DIR__.'/'.$archivo, $sql) === false) { throw new RuntimeException('No se pudo guardar '.$archivo); }
-}
+if (file_put_contents(__DIR__.'/base-de-datos.sql', $sql) === false) { throw new RuntimeException('No se pudo guardar base-de-datos.sql'); }
 echo 'SQL generado: '.count($tablas).' tablas. Solo estructura y semillas técnicas.'.PHP_EOL;
