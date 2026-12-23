@@ -1,16 +1,15 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { PLANES, type IdPlan } from "../../../shared/planes";
+import { formatoPrecio, TARIFAS } from "../../../shared/tarifas";
 import { BotonTema, Logo, LogoMarca } from "../componentes/Marco";
-import { VentanaLegal, type TipoLegal } from "../componentes/Legal";
-import { ErrorApi, plataforma, type Catalogo } from "./api";
-import { ElegirPlan } from "./Planes";
-import { marcarEntradaInvitado, usarSesion } from "./sesion";
+import { ErrorApi, plataforma } from "./api";
+import { Recargar, TablaTarifas, usarTarifas } from "./Saldo";
+import { usarSesion } from "./sesion";
 import { Bienvenida } from "./Bienvenida";
 import { RegistroDinamico } from "./Registro";
 
 /**
- * Portada, planes y acceso (estilo Notion): barra superior con el logo y los accesos, un titular opcional y el
+ * Portada, tarifas y acceso (estilo Notion): barra superior con el logo y los accesos, un titular opcional y el
  * contenido sobre el lienzo blanco. «angosta» centra una columna estrecha (iniciar sesión, crear cuenta…).
  */
 export function PortadaMarco({ children, despues, titular, angosta = false, inicio = false }: { children: ReactNode; despues?: ReactNode; titular?: ReactNode; angosta?: boolean; inicio?: boolean }) {
@@ -22,7 +21,7 @@ export function PortadaMarco({ children, despues, titular, angosta = false, inic
         <Logo animar={30_000} />
         <div className="landingNavDer">
           {inicio && <Link className="navLink soloEscritorio" to="/como-funciona">Cómo funciona</Link>}
-          <Link className="navLink soloEscritorio" to="/planes">Planes</Link>
+          <Link className="navLink soloEscritorio" to="/tarifas">Tarifas</Link>
           <Link className="navLink soloEscritorio" to="/verificar">Verificar PDF</Link>
           <BotonTema />
           {usuario
@@ -51,32 +50,26 @@ const TITULAR = (
   </>
 );
 
-/** Portada: primero los planes; después crear la cuenta o iniciar sesión. Con sesión, «/» lleva a «Mis documentos». */
-export function Inicio({ soloPlanes = false }: { soloPlanes?: boolean }) {
+/** Portada; con «soloTarifas», lo que cuesta cada herramienta. Con sesión, «/» lleva a «Mis documentos». */
+export function Inicio({ soloTarifas = false }: { soloTarifas?: boolean }) {
   const { usuario } = usarSesion();
-  const [c, setC] = useState<Catalogo | null>(null);
-  const [errorPlanes, setErrorPlanes] = useState(false);
-  const [intento, setIntento] = useState(0);
-  useEffect(() => {
-    if (!soloPlanes) return;
-    let activo = true;
-    setErrorPlanes(false);
-    plataforma.planes().then((catalogo) => { if (activo) setC(catalogo); }).catch(() => { if (activo) setErrorPlanes(true); });
-    return () => { activo = false; };
-  }, [soloPlanes, intento]);
-  if (usuario && !soloPlanes) return <Navigate to="/app" replace />;
-  if (!soloPlanes) return <PortadaMarco inicio despues={<Presentacion compacto />}><Bienvenida /></PortadaMarco>;
+  const { moneda, pagosActivos } = usarTarifas();
+  if (usuario && !soloTarifas) return <Navigate to="/app" replace />;
+  if (!soloTarifas) return <PortadaMarco inicio despues={<Presentacion compacto />}><Bienvenida /></PortadaMarco>;
   return (
     <PortadaMarco titular={usuario ? undefined : TITULAR} despues={<Presentacion />}>
-      {usuario && (
+      {usuario && !usuario.invitado && (
         <div className="accountBar">
-          <div className="accountInfo"><strong>{usuario.nombre}</strong> · Plan {PLANES[usuario.plan]?.nombre ?? "Gratis"}</div>
-          {usuario.invitado && <Link className="boton botonChico" to="/registro">Crear mi cuenta</Link>}
+          <div className="accountInfo"><strong>{usuario.nombre}</strong> · Saldo {formatoPrecio(usuario.saldo, usuario.moneda)}</div>
+          <Link className="boton botonChico" to="/app/saldo">Mi saldo</Link>
         </div>
       )}
-      <h2 className="plansTitle">Elige tu plan</h2>
-      <p className="plansSub">Empieza gratis. Paga solo si necesitas más documentos, más firmantes, sellos o huellas.</p>
-      {c ? <ElegirPlan c={c} actual={usuario?.plan} /> : errorPlanes ? <div className="afAlerta" role="alert">No pudimos cargar los planes. <button type="button" onClick={() => setIntento((n) => n + 1)}>Volver a intentar</button></div> : <p id="loading" role="status">Cargando planes…</p>}
+      <h2 className="plansTitle">Sin planes ni mensualidades</h2>
+      <p className="plansSub">Recarga saldo cuando lo necesites (desde {formatoPrecio(TARIFAS.recargas.minimo, moneda)}) y se descuenta solo lo que usas. Tu saldo recargado no vence.</p>
+      <TablaTarifas moneda={moneda} />
+      {usuario && !usuario.invitado
+        ? <Recargar moneda={moneda} pagosActivos={pagosActivos} />
+        : <div className="row centro"><Link className="boton primary" to="/registro">Crear mi cuenta y recibir {formatoPrecio(TARIFAS.bienvenida.monto, moneda)} →</Link></div>}
     </PortadaMarco>
   );
 }
@@ -102,7 +95,7 @@ function Presentacion({ compacto = false }: { compacto?: boolean }) {
   );
 }
 
-/** Iniciar sesión o crear una cuenta (con el plan elegido en la portada, si lo hay). */
+/** Iniciar sesión o crear una cuenta. */
 export function Acceso({ modo }: { modo: "ingresar" | "registro" }) {
   return modo === "registro" ? <RegistroDinamico /> : <Ingreso />;
 }
@@ -114,8 +107,6 @@ function Ingreso() {
   const [params] = useSearchParams();
   const destino = params.get("volver") ?? "";
   const volver = destino.startsWith("/") && !destino.startsWith("//") ? destino : "/app";
-  const idPlan = params.get("plan") ?? "";
-  const planElegido = Object.hasOwn(PLANES, idPlan) ? idPlan as IdPlan : null;
   const [email, setEmail] = useState("");
   const [clave, setClave] = useState("");
   const [errores, setErrores] = useState<Record<string, string>>({});
@@ -127,10 +118,6 @@ function Ingreso() {
     setErrores({}); setAviso(""); setEnviando(true);
     try {
       await plataforma.ingresar({ email: email.trim(), clave });
-      if (planElegido && PLANES[planElegido].precio > 0) {
-        try { location.href = (await plataforma.comprar(planElegido)).url; return; }
-        catch (err) { await recargar(); navegar("/app/cuenta", { replace: true }); alert(err instanceof ErrorApi ? err.message : "No se pudo iniciar el pago."); return; }
-      }
       await recargar(); navegar(volver, { replace: true });
     } catch (err) {
       if (err instanceof ErrorApi) { setErrores(err.campos ?? {}); setAviso(err.message); }
@@ -139,7 +126,7 @@ function Ingreso() {
     }
   }
   return <PortadaMarco angosta>
-    <div className="flowBackRow"><Link to="/">← Volver al inicio</Link>{planElegido && <span className="chosenPlanChip">Plan elegido: {PLANES[planElegido].nombre}</span>}</div>
+    <div className="flowBackRow"><Link to="/">← Volver al inicio</Link></div>
     <div className="authTabs"><span className="active">Iniciar sesión</span><Link to={"/registro" + search} replace>Crear cuenta</Link></div>
     <form className="authForm" onSubmit={enviar}>
       <h1>Bienvenido</h1><span className="small centro bloque">Ingresa para continuar con tus documentos.</span>
@@ -150,59 +137,4 @@ function Ingreso() {
       <p className="small centro"><Link to="/olvide">¿Olvidaste tu contraseña?</Link></p>
     </form>
   </PortadaMarco>;
-}
-
-/**
- * «Entrar sin cuenta» (plan Gratis): 2 documentos diarios y 1 firmante por documento.
- * La casilla de Términos y Privacidad empieza siempre desmarcada: hay que aceptarlos en cada entrada.
- */
-export function SinCuenta() {
-  const { usuario, recargar } = usarSesion();
-  const navegar = useNavigate();
-  const [acepto, setAcepto] = useState(false);
-  const [legal, setLegal] = useState<TipoLegal | null>(null);
-  const [aviso, setAviso] = useState("");
-  const [enviando, setEnviando] = useState(false);
-
-  if (usuario && !enviando) return <Navigate to="/app" replace />;
-
-  async function entrar(e: FormEvent) {
-    e.preventDefault();
-    setAviso("");
-    if (!acepto) return setAviso("Debes confirmar que has leído y aceptas los Términos y Condiciones y la Política de Privacidad para continuar.");
-    setEnviando(true);
-    try {
-      await plataforma.invitado(true);
-      marcarEntradaInvitado();
-      await recargar();
-      navegar("/app", { replace: true });
-    } catch (err) {
-      setAviso(err instanceof ErrorApi ? err.message : "No se pudo continuar. Inténtalo de nuevo.");
-      setEnviando(false);
-    }
-  }
-
-  return (
-    <PortadaMarco angosta>
-      <div className="flowBackRow"><Link to="/">← Volver al inicio</Link></div>
-      <form className="authForm" onSubmit={entrar} noValidate>
-        <h1>Entrar sin cuenta</h1>
-        <span className="small centro bloque">
-          Prueba Gratis: {PLANES.gratis.documentos} documentos diarios y {PLANES.gratis.firmantesSinCuenta ?? 1} firmante por documento. Para continuar debes aceptar las condiciones cada vez que entras.
-        </span>
-        <label className="checkrow termsCheck">
-          <input type="checkbox" checked={acepto} onChange={(e) => setAcepto(e.target.checked)} />
-          <div>
-            <strong>He leído y acepto los Términos y Condiciones y estoy de acuerdo con la Política de Privacidad</strong>
-            <p className="termsDeclare">Al marcar esta casilla declaras que <b>has leído completamente, entiendes y aceptas</b> los Términos y Condiciones y la Política de Privacidad. Debes confirmarlo cada vez que entras sin cuenta.</p>
-            <div className="small">Léelos aquí: <a href="#" onClick={(e) => { e.preventDefault(); setLegal("terminos"); }}>Términos y Condiciones</a> · <a href="#" onClick={(e) => { e.preventDefault(); setLegal("privacidad"); }}>Política de Privacidad</a></div>
-          </div>
-        </label>
-        {aviso && <div className="afAlerta" role="alert">{aviso}</div>}
-        <button className="success ancho" disabled={enviando}>{enviando ? "Un momento…" : "🚀 Entrar sin cuenta"}</button>
-        <p className="small centro">¿Prefieres guardar tus documentos a tu nombre? <Link to="/registro?plan=gratis">Crea tu cuenta gratis</Link></p>
-      </form>
-      {legal && <VentanaLegal tipo={legal} alCerrar={() => setLegal(null)} />}
-    </PortadaMarco>
-  );
 }

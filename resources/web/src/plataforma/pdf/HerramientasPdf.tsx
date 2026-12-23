@@ -117,7 +117,7 @@ function usarEntrega() {
     catch (e) { setError(e instanceof Error && e.message ? e.message : "No se pudo completar. Inténtalo de nuevo."); return undefined; }
     finally { setProceso(null); }
   }
-  /** Lo lleva al editor como un PDF subido (con las mismas reglas: tamaño, páginas y cupo de tu plan). */
+  /** Lo lleva al editor como un PDF subido (con las mismas reglas de tamaño y páginas; el envío se cobra del saldo). */
   async function firmar(bytes: Uint8Array, nombre: string) {
     const r = await hacer("Preparando el documento para firmar…", (av) => plataforma.subir(new File([bytes as BlobPart], nombre, { type: "application/pdf" }), av));
     if (r) navegar(`/app/d/${r.id}`, { state: { detectados: r.camposDetectados, preguntarQuien: true } });

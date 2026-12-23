@@ -17,7 +17,7 @@ class PdfFinal
 
     /**
      * @param  string  $original  PDF preparado (sin «object streams», ver la subida en la página)
-     * @param  array  $d  id, nombre, remitente, sha256Original, enviadoEn, completadoEn, marcaAgua, logo (bytes|null),
+     * @param  array  $d  id, nombre, remitente, sha256Original, enviadoEn, completadoEn, logo (bytes|null),
      *                    urlVerificacion, evidencias (cronología por firmante), campos[], firmantes[], eventos[]
      */
     public static function generar(string $original, array $d): string
@@ -36,15 +36,6 @@ class PdfFinal
             }
         }
         self::certificado($pdf, $d);
-        if (! empty($d['marcaAgua'])) {
-            for ($i = 1; $i <= $pdf->getNumPages(); $i++) {
-                $pdf->setPage($i);
-                $pdf->SetFont('helvetica', '', 7);
-                $pdf->SetTextColor(...self::GRIS);
-                $pdf->SetXY(0, $pdf->getPageHeight() - 16);
-                $pdf->Cell($pdf->getPageWidth(), 10, 'Firmado con AutograFlow · plan gratuito', 0, 0, 'C');
-            }
-        }
         $pdf->SetTitle($d['nombre']);
         $pdf->SetCreator('AutograFlow');
         return $pdf->Output('', 'S');

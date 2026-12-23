@@ -1,10 +1,13 @@
 import type { DatosGuardarDocumento, DocumentoDetalle, EstadoDocumento, EstadoFirmante, Evidencias, VistaFirmante } from "../../../shared/plataforma";
-import type { EstadoCuenta, IdPlan, PagoFila, Plan, Suscripcion } from "../../../shared/planes";
+import type { EstadoSaldo, Movimiento, PagoFila, Tarifas } from "../../../shared/tarifas";
 import { prepararPdf } from "./prepararPdf";
 
 export class ErrorApi extends Error {
-  constructor(message: string, public status: number, public campos: Record<string, string> = {}) { super(message); }
+  constructor(message: string, public status: number, public campos: Record<string, string> = {}, public datos: RespuestaError = {}) { super(message); }
+  /** 402: el saldo no alcanza (costo, disponible y lo que falta). */
+  get saldo() { return this.status === 402 ? this.datos.saldo ?? null : null; }
 }
+export interface RespuestaError { error?: string; campos?: Record<string, string>; saldo?: { costo: number; disponible: number; falta: number } }
 
 async function pedir<T>(url: string, opciones: RequestInit = {}): Promise<T> {
   let r: Response;
@@ -19,7 +22,7 @@ async function pedir<T>(url: string, opciones: RequestInit = {}): Promise<T> {
     throw new ErrorApi("No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.", 0);
   }
   const cuerpo = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ErrorApi(cuerpo.error || `Error ${r.status}`, r.status, cuerpo.campos);
+  if (!r.ok) throw new ErrorApi(cuerpo.error || `Error ${r.status}`, r.status, cuerpo.campos, cuerpo);
   return cuerpo as T;
 }
 /** Como pedir, pero con XMLHttpRequest: fetch no informa cuánto se lleva subido. alAvance recibe de 0 a 1. */
@@ -31,19 +34,22 @@ function subirConAvance<T>(url: string, datos: FormData, alAvance: (fraccion: nu
     x.upload.onprogress = (e) => { if (e.lengthComputable) alAvance(e.loaded / e.total); };
     x.onerror = () => rechazar(new ErrorApi("No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.", 0));
     x.onload = () => {
-      let cuerpo: { error?: string; campos?: Record<string, string> } = {};
+      let cuerpo: RespuestaError = {};
       try { cuerpo = JSON.parse(x.responseText); } catch { /* respuesta sin JSON */ }
       if (x.status >= 200 && x.status < 300) resolver(cuerpo as T);
-      else rechazar(new ErrorApi(cuerpo.error || `Error ${x.status}`, x.status, cuerpo.campos));
+      else rechazar(new ErrorApi(cuerpo.error || `Error ${x.status}`, x.status, cuerpo.campos, cuerpo));
     };
     x.send(datos);
   });
 }
 const json = (metodo: string, datos?: unknown): RequestInit => ({ method: metodo, body: datos === undefined ? undefined : JSON.stringify(datos) });
 
-/** invitado: entró «sin cuenta» (Gratis, 1 firmante); su email llega vacío. */
 export interface EstadoGuia { estado: "pendiente" | "activa" | "omitida" | "completa"; paso: number; documentoId: number | null }
-export interface Usuario { id: number; cuentaId: number; nombre: string; email: string; cuenta: string; plan: IdPlan; titular: boolean; invitado: boolean; avatar?: string | null; guia?: EstadoGuia }
+/**
+ * saldo: total disponible (recargado + bonos). invitado: sesión del antiguo acceso «sin cuenta» (ya retirado); no puede usar saldo
+ * hasta crear su cuenta, y su email llega vacío.
+ */
+export interface Usuario { id: number; cuentaId: number; nombre: string; email: string; cuenta: string; saldo: number; moneda: string; invitado: boolean; avatar?: string | null; guia?: EstadoGuia }
 /** Datos para la boleta (DNI, CE o pasaporte) o la factura (RUC, razón social y dirección fiscal). */
 export interface Facturacion { tipo: "boleta" | "factura"; documentoTipo: "DNI" | "CE" | "PASAPORTE" | "RUC"; documento: string; nombre: string; direccion: string; correo: string }
 export interface Perfil {
@@ -53,17 +59,13 @@ export interface Perfil {
 }
 /** Destinatario de «Enviar a varios» y su resultado (token: su enlace; error: por qué no se envió). */
 export interface Destinatario { nombre: string; telefono: string; email: string }
-export interface ResultadoEnvio extends Destinatario { documentoId: number | null; token: string | null; esperaTurno: boolean; error: string | null }
+export interface ResultadoEnvio extends Destinatario { documentoId: number | null; token: string | null; esperaTurno: boolean; error: string | null; sinSaldo: boolean }
 /** Un documento creado desde una plantilla (historial de la plantilla). */
 export interface EnvioPlantilla {
   id: number; nombre: string; estado: EstadoDocumento; creadoEn: string; enviadoEn: string | null; completadoEn: string | null; pdfListo: boolean;
   firmantes: { nombre: string; estado: EstadoFirmante; firmadoEn: string | null }[];
 }
 export interface Contacto { id: number | null; nombre: string; telefono: string; email: string; categoria: string; documentos: number; firmados: number; ultimo: string | null }
-export interface Equipo {
-  nombre: string; plazas: number; activo: boolean; soyTitular: boolean; codigo: string | null;
-  miembros: { id: number; nombre: string; email: string; titular: boolean; yo: boolean; documentos: number }[];
-}
 export interface FilaDocumento {
   id: number; nombre: string; estado: EstadoDocumento; creadoEn: string; enviadoEn: string | null; completadoEn: string | null; firmantes: number; firmados: number; esPlantilla: boolean;
 }
@@ -71,9 +73,8 @@ export interface FilaDocumento {
 export const plataforma = {
   guardarGuia: (guia: EstadoGuia) => pedir<EstadoGuia>("/api/cuenta/guia", json("PUT", guia)),
   yo: () => pedir<Usuario>("/api/auth/yo"),
-  registrar: (d: { nombre: string; empresa: string; email: string; clave: string; acepto: boolean; codigoEquipo: string; codigoReferido?: string }) => pedir("/api/auth/registro", json("POST", d)),
+  registrar: (d: { nombre: string; empresa: string; email: string; clave: string; acepto: boolean; codigoReferido?: string }) => pedir("/api/auth/registro", json("POST", d)),
   ingresar: (d: { email: string; clave: string }) => pedir("/api/auth/ingresar", json("POST", d)),
-  invitado: (acepto: boolean) => pedir("/api/auth/invitado", json("POST", { acepto })),
   salir: () => pedir("/api/auth/salir", json("POST", {})),
   olvide: (email: string) => pedir("/api/auth/olvide", json("POST", { email })),
   restablecer: (d: { email: string; token: string; clave: string }) => pedir("/api/auth/restablecer", json("POST", d)),
@@ -113,10 +114,7 @@ export const plataforma = {
   verificar: (sha: string) => pedir<Verificacion>(`/api/verificar/${sha}`),
   eliminar: (id: number) => pedir<{ resultado: "eliminado" | "anulado" }>(`/api/documentos/${id}`, { method: "DELETE" }),
 
-  planes: () => pedir<Catalogo>("/api/planes"),
-  equipo: () => pedir<Equipo>("/api/cuenta/equipo"),
-  nuevoCodigoEquipo: () => pedir<{ codigo: string }>("/api/cuenta/equipo/codigo", json("POST", {})),
-  quitarMiembro: (id: number) => pedir(`/api/cuenta/equipo/${id}`, { method: "DELETE" }),
+  tarifas: () => pedir<TarifasServidor>("/api/tarifas"),
   contactos: () => pedir<Contacto[]>("/api/contactos"),
   guardarContacto: (c: { id: number | null; nombre: string; telefono: string; email: string; categoria: string }) =>
     pedir<{ id: number }>(c.id ? `/api/contactos/${c.id}` : "/api/contactos", json(c.id ? "PUT" : "POST", { nombre: c.nombre, telefono: c.telefono, email: c.email, categoria: c.categoria })),
@@ -124,11 +122,10 @@ export const plataforma = {
     pedir<ResultadoEnvio[]>(`/api/documentos/${plantilla}/enviar-a-varios`, json("POST", { firmante, destinatarios })),
   envios: (plantilla: number) => pedir<EnvioPlantilla[]>(`/api/documentos/${plantilla}/envios`),
   eliminarContacto: (id: number) => pedir<void>(`/api/contactos/${id}`, { method: "DELETE" }),
-  cuenta: () => pedir<{ estado: EstadoCuenta; pagos: PagoFila[] }>("/api/cuenta"),
-  /** Planes de pago único devuelven pagoId; Básico (suscripción mensual) devuelve suscripcionId. */
-  comprar: (producto: string) => pedir<{ pagoId?: number; suscripcionId?: number; url: string }>("/api/pagos", json("POST", { producto })),
-  verificarSuscripcion: (id: number) => pedir<Suscripcion>(`/api/suscripciones/${id}/verificar`, json("POST", {})),
-  cancelarSuscripcion: () => pedir<Suscripcion>("/api/suscripciones/cancelar", json("POST", {})),
+  /** «Mi saldo»: saldo y bonos, últimos movimientos y recargas. */
+  cuenta: () => pedir<{ saldo: EstadoSaldo; movimientos: Movimiento[]; pagos: PagoFila[] }>("/api/cuenta"),
+  /** Crea la recarga y devuelve la página segura de Mercado Pago donde se paga. */
+  recargar: (monto: number) => pedir<{ pagoId: number; url: string }>("/api/recargas", json("POST", { monto })),
   verificarPago: (id: number) => pedir<PagoFila>(`/api/pagos/${id}/verificar`, json("POST", {})),
 
   // «Mi perfil»: avatar, nombre, datos de facturación y comprobantes de pago.
@@ -162,7 +159,8 @@ export interface TextoExTrae { id: number; texto: string; datos: Record<string, 
 /** Texto libre que agrega el firmante (en puntos PDF, como los campos). */
 export interface TextoLibre { pagina: number; x: number; y: number; w: number; h: number; texto: string }
 
-export interface Catalogo { planes: Plan[]; notaIlimitado: string; moneda: string; pagosActivos: boolean }
+/** Tarifas de tarifas.json con la moneda del servidor y si los pagos en línea están activos. */
+export interface TarifasServidor extends Tarifas { moneda: string; pagosActivos: boolean }
 
 export type Verificacion =
   | { encontrado: false }

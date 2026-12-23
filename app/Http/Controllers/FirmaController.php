@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Servicios\Documentos;
 use App\Servicios\ErrorUso;
 use App\Servicios\Imagenes;
-use App\Servicios\Planes;
 use Illuminate\Http\Request;
 
 /** API de los firmantes: se entra solo con el enlace personal, sin cuenta. */
@@ -87,7 +86,7 @@ class FirmaController extends Controlador
     public function logo(string $token)
     {
         $f = Documentos::firmantePorToken($token);
-        if (! $f->cuenta_logo || Planes::esGratis($f->cuenta_id)) {
+        if (! $f->cuenta_logo) {
             throw new ErrorUso('Sin logo', 404);
         }
         return $this->responderImagen(Imagenes::leer($f->cuenta_logo));

@@ -20,6 +20,19 @@ Artisan::command('autograflow:referidos-acreditar', function () {
 Schedule::command('autograflow:referidos-acreditar')->hourly()->withoutOverlapping();
 
 /*
+ * php artisan saldo:cerrar-suscripciones
+ * Al pasar de planes a saldo: cancela en Mercado Pago las suscripciones del antiguo plan Básico para que no se vuelva a cobrar.
+ * También se puede hacer desde /admin. Se puede repetir sin riesgo: las que fallen quedan abiertas para el próximo intento.
+ */
+Artisan::command('saldo:cerrar-suscripciones', function () {
+    $cerradas = \App\Servicios\SuscripcionesAntiguas::cerrarTodas();
+    $quedan = \App\Servicios\SuscripcionesAntiguas::abiertas();
+    $this->info("Suscripciones cerradas: {$cerradas}.");
+    $quedan ? $this->warn("Quedan {$quedan} sin cerrar (Mercado Pago no respondió): vuelve a ejecutar el comando.") : $this->info('No queda ninguna abierta.');
+    return $quedan ? 1 : 0;
+})->purpose('Cancela en Mercado Pago las suscripciones del antiguo plan Básico');
+
+/*
  * php artisan autograflow:probar
  * Comprueba las credenciales del .env contra los servicios reales, sin cobrar ni dejar datos:
  *  - Cloudinary: sube una imagen privada, la descarga, comprueba que no sea pública y la borra.
@@ -51,7 +64,7 @@ Artisan::command('autograflow:probar', function () {
 
     $this->info('Mercado Pago');
     if (! MercadoPago::activo()) {
-        $this->warn('  MP_ACCESS_TOKEN vacío: los pagos en línea están desactivados (se pueden activar planes a mano en /admin).');
+        $this->warn('  MP_ACCESS_TOKEN vacío: los pagos en línea están desactivados (se pueden registrar recargas a mano en /admin).');
     } else {
         $c = config('autograflow.mercadopago');
         try {
@@ -62,7 +75,7 @@ Artisan::command('autograflow:probar', function () {
             try {
                 $cuenta = DB::table('cuentas')->insertGetId(['nombre' => 'Prueba', 'created_at' => now(), 'updated_at' => now()]);
                 $u = User::create(['cuenta_id' => $cuenta, 'name' => 'Prueba', 'email' => 'prueba-'.uniqid().'@ejemplo.com', 'password' => uniqid()]);
-                $r = MercadoPago::crearPago($u, 'profesional');
+                $r = MercadoPago::crearRecarga($u, 10);
                 $pref = Http::withToken($c['token'])->get("{$c['api']}/checkout/preferences/".DB::table('pagos')->where('id', $r['pagoId'])->value('mp_preferencia'))->json();
                 $this->line("  ✓ enlace de pago creado: {$pref['items'][0]['unit_price']} {$pref['items'][0]['currency_id']} · {$r['url']}");
                 $this->line('  '.($pref['notification_url'] ?? null ? '✓ avisos (webhook) a '.$pref['notification_url'] : '⚠ sin webhook: APP_URL debe empezar con https:// (en tu PC es normal)'));

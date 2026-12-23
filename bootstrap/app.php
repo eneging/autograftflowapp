@@ -22,11 +22,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // Los errores de uso (enlace vencido, límite del plan…) son respuestas normales: no van al registro de errores.
+        // Los errores de uso (enlace vencido, saldo insuficiente…) son respuestas normales: no van al registro de errores.
         $exceptions->dontReport([ErrorUso::class, ImagenInvalida::class]);
-        // La API siempre responde JSON con el formato que espera la página: {"error": "...", "campos": {...}}.
+        // La API siempre responde JSON con el formato que espera la página: {"error": "...", "campos": {...}} (+ datos extra, como «saldo»).
         $exceptions->render(function (ErrorUso $e) {
-            return response()->json(['error' => $e->getMessage(), 'campos' => $e->campos ?: null], $e->estado);
+            return response()->json(['error' => $e->getMessage(), 'campos' => $e->campos ?: null, ...$e->extra], $e->estado);
         });
         $exceptions->render(function (ImagenInvalida $e) {
             return response()->json(['error' => $e->getMessage()], 400);

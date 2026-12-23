@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as PeticionHttp;
 use Illuminate\Http\UploadedFile;
-use App\Servicios\MercadoPago;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -14,7 +13,7 @@ use setasign\Fpdi\PdfParser\StreamReader;
 use setasign\Fpdi\Tcpdf\Fpdi;
 use Tests\TestCase;
 
-/** Flujo completo de la plataforma: cuentas, documento, firma en orden, PDF final, verificación, planes y Mercado Pago. */
+/** Flujo completo de la plataforma: cuentas, documento, firma en orden, PDF final, verificación, saldo y Mercado Pago. */
 class PlataformaTest extends TestCase
 {
     use RefreshDatabase;
@@ -102,12 +101,12 @@ class PlataformaTest extends TestCase
         });
     }
 
-    private function registrar(string $email = 'ana@ejemplo.com', string $codigoEquipo = ''): \Illuminate\Testing\TestResponse
+    private function registrar(string $email = 'ana@ejemplo.com'): \Illuminate\Testing\TestResponse
     {
         $this->postJson('/api/auth/salir', [], self::H);
         Auth::forgetGuards();
         return $this->postJson('/api/auth/registro', ['nombre' => 'Ana Torres', 'empresa' => 'Notaría Lima', 'email' => $email, 'clave' => 'clave-segura-1',
-            'acepto' => true, 'codigoEquipo' => $codigoEquipo], self::H);
+            'acepto' => true], self::H);
     }
 
     private function subir(): int
@@ -127,7 +126,7 @@ class PlataformaTest extends TestCase
         $f = array_map(fn ($i) => ['clave' => "f{$i}", 'nombre' => 'Persona '.($i + 1), 'telefono' => '+51 900 000 00'.$i, 'email' => "p{$i}@ejemplo.com"], range(0, $firmantes - 1));
         $campos = [['firmante' => 'f0', 'tipo' => 'texto', 'pagina' => 1, 'x' => 190, 'y' => 349, 'w' => 250, 'h' => 18, 'etiqueta' => 'Nombre', 'obligatorio' => true, 'nombrePdf' => 'Nombre']];
         foreach ($f as $i => $x) {
-            $campos[] = ['firmante' => $x['clave'], 'tipo' => 'firma', 'pagina' => 2, 'x' => 60 + 280 * $i, 'y' => 540, 'w' => 180, 'h' => 50, 'etiqueta' => '', 'obligatorio' => true];
+            $campos[] = ['firmante' => $x['clave'], 'tipo' => 'firma', 'pagina' => 2, 'x' => 60 + 280 * ($i % 2), 'y' => 540 - 60 * intdiv($i, 2), 'w' => 180, 'h' => 50, 'etiqueta' => '', 'obligatorio' => true];
         }
         if ($tipoExtra) {
             $campos[] = ['firmante' => 'f0', 'tipo' => $tipoExtra, 'pagina' => 2, 'x' => 300, 'y' => 600, 'w' => 120, 'h' => 60, 'etiqueta' => '', 'obligatorio' => true];
@@ -155,7 +154,7 @@ class PlataformaTest extends TestCase
     public function test_flujo_completo_de_firma_en_orden(): void
     {
         $this->registrar();
-        $this->getJson('/api/auth/yo')->assertOk()->assertJson(['nombre' => 'Ana Torres', 'cuenta' => 'Notaría Lima', 'plan' => 'gratis']);
+        $this->getJson('/api/auth/yo')->assertOk()->assertJson(['nombre' => 'Ana Torres', 'cuenta' => 'Notaría Lima', 'saldo' => 5]);
         $id = $this->subir();
         // Medidas en puntos PDF (carta = 612 × 792) y el campo detectado sin recortar.
         $this->getJson("/api/documentos/{$id}")->assertJson(['paginas' => [['ancho' => 612, 'alto' => 792], ['ancho' => 612, 'alto' => 792]], 'campos' => [['x' => 190, 'y' => 349, 'w' => 250]]]);
@@ -214,40 +213,43 @@ class PlataformaTest extends TestCase
         $this->getJson('/api/firmar/'.str_repeat('a', 32))->assertStatus(404);
     }
 
-    public function test_cupo_del_plan_gratis_y_compra_con_mercado_pago(): void
+    public function test_saldo_cobro_por_envio_y_recarga_con_mercado_pago(): void
     {
         $this->registrar()->assertCreated();
-        // Gratis: máximo 2 firmantes y sin sello ni huella
+        // Cuenta nueva: bono de bienvenida y ningún límite de plan (firmantes, sello o huella)
+        $this->getJson('/api/auth/yo')->assertJson(['saldo' => 5]);
+        $this->getJson('/api/cuenta')->assertJson(['saldo' => ['saldo' => 0, 'bonos' => 5, 'total' => 5, 'bonosDetalle' => [['origen' => 'bienvenida', 'restante' => 5]]],
+            'movimientos' => [['tipo' => 'bono', 'monto' => 5]]]);
+        // 7 firmantes con sello: S/ 0.50 + 2 firmantes adicionales × S/ 0.10
         $id = $this->subir();
-        $this->preparar($id, 3);
-        $this->postJson("/api/documentos/{$id}/enviar", [], self::H)->assertStatus(402);
-        $this->preparar($id, 1, 'secuencial', 'sello');
-        $this->postJson("/api/documentos/{$id}/enviar", [], self::H)->assertStatus(402)->assertJsonPath('error', fn ($e) => str_contains($e, 'sello'));
-        // Gratis: 2 documentos por día
-        foreach (range(1, 2) as $_) {
-            $d = $this->subir();
-            $this->preparar($d, 1);
-            $this->postJson("/api/documentos/{$d}/enviar", [], self::H)->assertOk();
-        }
-        $bloqueado = $this->subir();
-        $this->preparar($bloqueado, 1);
-        $this->postJson("/api/documentos/{$bloqueado}/enviar", [], self::H)->assertStatus(402)->assertJsonPath('error', fn ($e) => str_contains($e, '2 documentos de hoy'));
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'gratis', 'usados' => 2, 'limite' => 2, 'periodo' => 'dia', 'disponibles' => 0]]);
-        // Al día siguiente vuelve a tener cupo
-        $this->travel(1)->days();
-        $this->postJson("/api/documentos/{$bloqueado}/enviar", [], self::H)->assertOk();
+        $this->preparar($id, 7, 'paralelo', 'sello');
+        $this->postJson("/api/documentos/{$id}/enviar", [], self::H)->assertOk();
+        $this->getJson('/api/cuenta')->assertJson(['saldo' => ['total' => 4.3], 'movimientos' => [['tipo' => 'cobro', 'monto' => -0.7]]]);
 
-        // Compra del plan Profesional: Mercado Pago aprueba y al volver se verifica el pago
-        $compra = $this->postJson('/api/pagos', ['producto' => 'profesional'], self::H)->assertCreated()->json();
+        // Saldo insuficiente: 402 con lo que falta, y el documento no se envía
+        DB::table('bonos')->update(['restante' => 0.2]);
+        $sin = $this->subir();
+        $this->preparar($sin, 1);
+        $this->postJson("/api/documentos/{$sin}/enviar", [], self::H)->assertStatus(402)
+            ->assertJsonPath('saldo.costo', 0.5)->assertJsonPath('saldo.falta', 0.3);
+        $this->getJson("/api/documentos/{$sin}")->assertJson(['estado' => 'borrador']);
+
+        // Recarga: monto dentro del rango y con 2 decimales como máximo
+        $this->postJson('/api/recargas', ['monto' => 2], self::H)->assertStatus(400);
+        $this->postJson('/api/recargas', ['monto' => 501], self::H)->assertStatus(400);
+        $this->postJson('/api/recargas', ['monto' => '10.555'], self::H)->assertStatus(400);
+        $compra = $this->postJson('/api/recargas', ['monto' => 10], self::H)->assertCreated()->json();
         $this->assertStringStartsWith('https://mp.test/pagar/', $compra['url']);
+        $this->getJson('/api/cuenta')->assertJson(['pagos' => [['producto' => 'recarga', 'estado' => 'pendiente', 'monto' => 10]]]);
         $this->postJson("/api/pagos/{$compra['pagoId']}/verificar", [], self::H)->assertJson(['estado' => 'aprobado']);
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'profesional', 'limite' => 180, 'periodo' => 'mes', 'selloHuella' => true]]);
-        $this->postJson("/api/documentos/{$id}/enviar", [], self::H)->assertOk(); // el del sello
+        $this->getJson('/api/cuenta')->assertJson(['saldo' => ['saldo' => 10, 'bonos' => 0.2, 'total' => 10.2]]);
+        // Primero se gasta el bono (S/ 0.20) y después el saldo recargado (S/ 0.30)
+        $this->postJson("/api/documentos/{$sin}/enviar", [], self::H)->assertOk();
+        $this->getJson('/api/cuenta')->assertJson(['saldo' => ['saldo' => 9.7, 'bonos' => 0, 'total' => 9.7]]);
 
-        // Renovación por webhook firmado: suma 30 días; repetir el aviso no los suma dos veces; firma falsa → 401
-        $venceAntes = \Illuminate\Support\Carbon::parse(DB::table('cuentas')->value('plan_vence'));
-        $renovacion = $this->postJson('/api/pagos', ['producto' => 'profesional'], self::H)->json();
-        $mpId = (string) collect($this->pagosMp)->firstWhere('external_reference', "af-{$renovacion['pagoId']}")['id'];
+        // Aviso del webhook firmado: repetirlo no acredita dos veces; firma falsa → 401
+        $otra = $this->postJson('/api/recargas', ['monto' => 20], self::H)->json();
+        $mpId = (string) collect($this->pagosMp)->firstWhere('external_reference', "af-{$otra['pagoId']}")['id'];
         $aviso = function (string $secreto) use ($mpId) {
             $ts = (string) time();
             $v1 = hash_hmac('sha256', "id:{$mpId};request-id:req-1;ts:{$ts};", $secreto);
@@ -256,186 +258,105 @@ class PlataformaTest extends TestCase
         $aviso('falso')->assertStatus(401);
         $aviso('secreto-webhook')->assertOk();
         $aviso('secreto-webhook')->assertOk();
-        $this->assertEquals($venceAntes->addDays(30)->timestamp, \Illuminate\Support\Carbon::parse(DB::table('cuentas')->value('plan_vence'))->timestamp);
-        // Ocasional ya no se vende ni se puede activar a mano
-        $this->postJson('/api/pagos', ['producto' => 'ocasional'], self::H)->assertStatus(400);
+        $this->assertEquals(29.7, (float) DB::table('cuentas')->value('saldo'));
+        $this->assertSame(1, DB::table('movimientos')->where('clave', "pago:{$otra['pagoId']}")->count());
 
-        // Pago por un monto menor al precio: no se activa
-        $trampa = $this->postJson('/api/pagos', ['producto' => 'empresarial'], self::H)->json();
+        // Pago por un monto menor al de la recarga: no se acredita
+        $trampa = $this->postJson('/api/recargas', ['monto' => 50], self::H)->json();
         $clave = collect($this->pagosMp)->search(fn ($p) => $p['external_reference'] === "af-{$trampa['pagoId']}");
         $this->pagosMp[$clave]['transaction_amount'] = 1;
         $this->postJson("/api/pagos/{$trampa['pagoId']}/verificar", [], self::H)->assertJson(['estado' => 'pendiente']);
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'profesional']]);
+        $this->assertEquals(29.7, (float) DB::table('cuentas')->value('saldo'));
 
-        // Al vencer el Profesional, con créditos de un Ocasional antiguo sigue con las reglas de Ocasional
-        DB::table('cuentas')->update(['creditos' => 10]);
-        $this->travel(61)->days();
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'ocasional', 'creditos' => 10, 'firmantesPorDocumento' => 20]]);
+        // Reembolso de una recarga: se descuenta del saldo, una sola vez
+        $this->pagosMp[(int) $mpId]['status'] = 'refunded';
+        $aviso('secreto-webhook')->assertOk();
+        $aviso('secreto-webhook')->assertOk();
+        $this->assertEquals(9.7, (float) DB::table('cuentas')->value('saldo'));
+        $this->getJson('/api/cuenta')->assertJson(['movimientos' => [['tipo' => 'retiro', 'monto' => -20]], 'pagos' => [[], ['estado' => 'cancelado']]]);
     }
 
-    public function test_suscripcion_basico_con_prueba_cobros_y_cancelacion(): void
+    public function test_suscripciones_antiguas_se_cierran_y_un_cobro_tardio_va_al_saldo(): void
     {
         $this->registrar()->assertCreated();
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['pruebaDisponible' => true, 'suscripcion' => null]]);
+        $u = DB::table('users')->first();
+        $nueva = fn (string $mpId, string $estado) => DB::table('suscripciones')->insertGetId(['cuenta_id' => $u->cuenta_id, 'user_id' => $u->id,
+            'producto' => 'basico', 'monto' => 4.9, 'moneda' => 'PEN', 'estado' => $estado, 'identidad' => 'ana@ejemplo.com',
+            'mp_preapproval_id' => $mpId, 'created_at' => now(), 'updated_at' => now()]);
+        $this->suscMp['pre-1'] = ['id' => 'pre-1', 'status' => 'authorized', 'payer_id' => 777];
+        $this->suscMp['pre-2'] = ['id' => 'pre-2', 'status' => 'pending', 'payer_id' => 777];
+        $activa = $nueva('pre-1', 'activa');
+        $pendiente = $nueva('pre-2', 'pendiente');
+        // Ya no se venden planes ni suscripciones
+        $this->postJson('/api/pagos', ['producto' => 'basico'], self::H)->assertNotFound();
+        $this->getJson('/api/planes')->assertNotFound();
 
-        // Primera vez: el primer cobro se agenda a 7 días y, al ingresar la tarjeta, ya tiene el plan Básico
-        $r = $this->postJson('/api/pagos', ['producto' => 'basico'], self::H)->assertCreated()->assertJson(['conPrueba' => true])->json();
-        $this->assertStringStartsWith('https://mp.test/suscribir/', $r['url']);
-        $mp = 'pre-1';
-        $this->assertEqualsWithDelta(now()->addDays(7)->timestamp, \Illuminate\Support\Carbon::parse($this->suscMp[$mp]['auto_recurring']['start_date'])->timestamp, 5);
-        $this->postJson("/api/suscripciones/{$r['suscripcionId']}/verificar", [], self::H)->assertJson(['estado' => 'pendiente']);
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'gratis']]);
-        $this->suscMp[$mp]['status'] = 'authorized';
-        $this->avisoMp('subscription_preapproval', $mp)->assertOk();
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'basico', 'pruebaDisponible' => false,
-            'suscripcion' => ['estado' => 'activa', 'enPrueba' => true, 'conPrueba' => true]]]);
-        // No se puede abrir otra suscripción ni pagar Básico por Checkout Pro
-        $this->postJson('/api/pagos', ['producto' => 'basico'], self::H)->assertStatus(409);
-
-        // Termina la prueba: sin cobro aprobado el plan vence después de la gracia; con el cobro se extiende un mes
-        $this->travel(10)->days();
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'gratis', 'planContratado' => 'basico']]);
-        $this->avisoMp('subscription_authorized_payment', $this->cobrar($mp, 1.0))->assertOk(); // monto falso: se ignora
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'gratis']]);
-        $cobro = $this->cobrar($mp);
+        // Un cobro mensual que llega después del cambio se acredita como saldo (una sola vez) y la suscripción se cancela
+        $cobro = $this->cobrar('pre-1');
         $this->avisoMp('subscription_authorized_payment', $cobro)->assertOk();
-        $this->avisoMp('subscription_authorized_payment', $cobro)->assertOk(); // repetido: un solo pago
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'basico'], 'pagos' => [['producto' => 'basico', 'estado' => 'aprobado', 'monto' => 4.9]]]);
-        $this->assertSame(1, DB::table('pagos')->where('medio', 'suscripcion')->count());
-        $this->travel(25)->days();
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'basico']]);
-
-        // Cancelar desde Mi Plan: se cancela en Mercado Pago y se corta al instante
-        $this->postJson('/api/suscripciones/cancelar', [], self::H)->assertOk()->assertJson(['estado' => 'cancelada', 'motivo' => 'cancelada_por_cliente']);
-        $this->assertSame('cancelled', $this->suscMp[$mp]['status']);
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'gratis', 'suscripcion' => null, 'pruebaDisponible' => false]]);
-        // Un cobro que llegue tarde queda registrado, pero no reactiva el plan
-        $this->avisoMp('subscription_authorized_payment', $this->cobrar($mp))->assertOk();
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'gratis']]);
-
-        // Segunda vez: sin prueba, el plan empieza con el primer cobro
-        $r2 = $this->postJson('/api/pagos', ['producto' => 'basico'], self::H)->assertCreated()->assertJson(['conPrueba' => false])->json();
-        $this->assertArrayNotHasKey('start_date', $this->suscMp['pre-2']['auto_recurring']);
-        $this->suscMp['pre-2']['status'] = 'authorized';
-        $this->postJson("/api/suscripciones/{$r2['suscripcionId']}/verificar", [], self::H)->assertJson(['estado' => 'activa']);
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'gratis']]);
-        $this->cobrar('pre-2');
-        $this->postJson("/api/suscripciones/{$r2['suscripcionId']}/verificar", [], self::H)->assertOk();
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'basico']]);
-
-        // Cancelada desde Mercado Pago: también se corta
-        $this->suscMp['pre-2']['status'] = 'cancelled';
-        $this->avisoMp('subscription_preapproval', 'pre-2')->assertOk();
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'gratis', 'suscripcion' => null]]);
-    }
-
-    public function test_prueba_basico_no_se_repite_con_otra_cuenta_y_profesional_reemplaza_suscripcion(): void
-    {
-        // Otra cuenta con una variante del mismo Gmail ya no tiene prueba
-        $this->registrar('ana.torres@gmail.com')->assertCreated();
-        $this->postJson('/api/pagos', ['producto' => 'basico'], self::H)->assertCreated();
-        $this->suscMp['pre-1']['status'] = 'authorized';
-        $this->avisoMp('subscription_preapproval', 'pre-1')->assertOk();
-        $this->registrar('anatorres+otra@gmail.com')->assertCreated();
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['pruebaDisponible' => false]]);
-
-        // Correo distinto, pero la misma cuenta de Mercado Pago (payer_id): se rechaza y se cancela sin cobrar
-        $this->registrar('luis@ejemplo.com')->assertCreated();
-        $r = $this->postJson('/api/pagos', ['producto' => 'basico'], self::H)->assertJson(['conPrueba' => true])->json();
-        $this->suscMp['pre-2']['status'] = 'authorized';
-        $this->postJson("/api/suscripciones/{$r['suscripcionId']}/verificar", [], self::H)->assertJson(['estado' => 'rechazada', 'motivo' => 'prueba_usada']);
-        $this->assertSame('cancelled', $this->suscMp['pre-2']['status']);
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'gratis']]);
-
-        // Con Básico activo, comprar Profesional cancela la suscripción para no seguir cobrándola
-        $this->postJson('/api/auth/ingresar', ['email' => 'ana.torres@gmail.com', 'clave' => 'clave-segura-1'], self::H)->assertOk();
-        $compra = $this->postJson('/api/pagos', ['producto' => 'profesional'], self::H)->assertCreated()->json();
-        $this->postJson("/api/pagos/{$compra['pagoId']}/verificar", [], self::H)->assertJson(['estado' => 'aprobado']);
+        $this->avisoMp('subscription_authorized_payment', $cobro)->assertOk();
+        $this->assertEquals(4.9, (float) DB::table('cuentas')->value('saldo'));
+        $this->assertSame(1, DB::table('pagos')->where('medio', 'suscripcion')->where('estado', 'aprobado')->count());
         $this->assertSame('cancelled', $this->suscMp['pre-1']['status']);
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'profesional', 'suscripcion' => null]]);
+        $this->assertSame('cancelada', DB::table('suscripciones')->where('id', $activa)->value('estado'));
+
+        // La administración cierra en Mercado Pago las que siguen abiertas
+        $admin = [...self::H, 'x-admin-password' => 'clave-admin'];
+        config(['autograflow.admin_password' => 'clave-admin']);
+        $this->getJson('/api/admin/cuentas', $admin)->assertJson(['suscripcionesAbiertas' => 1]);
+        $this->postJson('/api/admin/suscripciones/cerrar', [], $admin)->assertJson(['cerradas' => 1, 'quedan' => 0]);
+        $this->assertSame('cancelled', $this->suscMp['pre-2']['status']);
+        $this->assertSame('cancelada', DB::table('suscripciones')->where('id', $pendiente)->value('estado'));
+
+        // Si alguien autoriza una suscripción vieja (por ejemplo, desde un enlace guardado), se cancela al instante
+        DB::table('suscripciones')->where('id', $pendiente)->update(['estado' => 'pendiente']);
+        $this->suscMp['pre-2']['status'] = 'authorized';
+        $this->avisoMp('subscription_preapproval', 'pre-2')->assertOk();
+        $this->assertSame('cancelled', $this->suscMp['pre-2']['status']);
+        $this->assertSame('cancelada', DB::table('suscripciones')->where('id', $pendiente)->value('estado'));
     }
 
-    public function test_basico_manual_cupo_diario_y_mensual_y_equipo_empresarial(): void
+    public function test_administracion_recarga_manual_ajuste_y_equipos_retirados(): void
     {
         $this->registrar()->assertCreated();
-        $cuenta = DB::table('users')->where('email', 'ana@ejemplo.com')->value('cuenta_id');
-        // Básico: 2 por día y, acabados esos, 10 por mes
-        MercadoPago::activarManual($cuenta, 'basico');
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'basico', 'limite' => 2, 'limiteMes' => 10, 'usadosMes' => 0, 'disponibles' => 12, 'firmantesPorDocumento' => 20]]);
-        foreach (range(1, 3) as $_) {
-            $d = $this->subir();
-            $this->preparar($d, 1);
-            $this->postJson("/api/documentos/{$d}/enviar", [], self::H)->assertOk();
-        }
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['usados' => 2, 'usadosMes' => 1, 'disponibles' => 9]]);
-        foreach (range(1, 9) as $_) {
-            $d = $this->subir();
-            $this->preparar($d, 1);
-            $this->postJson("/api/documentos/{$d}/enviar", [], self::H)->assertOk();
-        }
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['usadosMes' => 10, 'disponibles' => 0]]);
-        $bloqueado = $this->subir();
-        $this->preparar($bloqueado, 1);
-        $this->postJson("/api/documentos/{$bloqueado}/enviar", [], self::H)->assertStatus(402)->assertJsonPath('error', fn ($e) => str_contains($e, 'los 10 del mes'));
-        $this->getJson('/api/cuenta/equipo')->assertJson(['activo' => false, 'codigo' => null]);
+        $cuenta = DB::table('users')->value('cuenta_id');
+        config(['autograflow.admin_password' => 'clave-admin']);
+        $admin = [...self::H, 'x-admin-password' => 'clave-admin'];
+        $this->postJson("/api/admin/cuentas/{$cuenta}/recarga", ['monto' => 15], self::H)->assertUnauthorized();
+        $this->postJson("/api/admin/cuentas/{$cuenta}/recarga", ['monto' => 15], $admin)->assertOk();
+        $this->postJson("/api/admin/cuentas/{$cuenta}/ajuste", ['monto' => 2.5, 'motivo' => 'Compensación por una falla'], $admin)->assertOk();
+        $this->postJson("/api/admin/cuentas/{$cuenta}/ajuste", ['monto' => -1, 'motivo' => 'Corrección'], $admin)->assertOk();
+        $this->postJson("/api/admin/cuentas/{$cuenta}/ajuste", ['monto' => 0, 'motivo' => 'Nada'], $admin)->assertStatus(400);
+        $this->getJson('/api/admin/cuentas', $admin)->assertJson(['cuentas' => [['id' => $cuenta, 'saldo' => 16.5, 'bonos' => 5, 'pagado' => 15]]]);
+        // La recarga manual queda como pago aprobado (con comprobante) y cada cambio en el libro de movimientos
+        $this->getJson('/api/cuenta')->assertJson(['pagos' => [['producto' => 'recarga', 'estado' => 'aprobado', 'monto' => 15]],
+            'movimientos' => [['tipo' => 'ajuste', 'monto' => -1], ['tipo' => 'ajuste', 'monto' => 2.5], ['tipo' => 'recarga', 'monto' => 15], ['tipo' => 'bono', 'monto' => 5]]]);
 
-        // Empresarial: código de organización y hasta 5 usuarios
-        MercadoPago::activarManual($cuenta, 'empresarial');
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'empresarial', 'limite' => null, 'disponibles' => null, 'usuarios' => 5]]);
-        $codigo = $this->getJson('/api/cuenta/equipo')->assertJson(['activo' => true, 'soyTitular' => true])->json('codigo');
-        $this->assertMatchesRegularExpression('/^AF-ORG-[A-Z0-9]{5}$/', $codigo);
-        $doc = $this->subir();
-
-        $this->registrar('falso@ejemplo.com', 'AF-ORG-NOEXI')->assertStatus(400)->assertJsonPath('campos.codigoEquipo', 'Código no válido');
-        foreach (range(2, 5) as $i) {
-            $this->registrar("miembro{$i}@ejemplo.com", strtolower($codigo))->assertCreated();
-        }
-        // El miembro ve los documentos de la organización y no puede cambiar el código
-        $this->getJson('/api/documentos')->assertJsonPath('0.id', $doc);
-        $this->postJson('/api/cuenta/equipo/codigo', [], self::H)->assertStatus(403);
-        $this->getJson('/api/auth/yo')->assertJson(['plan' => 'empresarial', 'titular' => false]);
-        $this->registrar('sexto@ejemplo.com', $codigo)->assertStatus(400)->assertJsonPath('campos.codigoEquipo', 'Sin plazas');
-
-        // El titular quita a un miembro: queda con su propia cuenta Gratis
-        $this->postJson('/api/auth/ingresar', ['email' => 'ana@ejemplo.com', 'clave' => 'clave-segura-1'], self::H)->assertOk();
-        $miembro = DB::table('users')->where('email', 'miembro2@ejemplo.com')->value('id');
-        $this->deleteJson("/api/cuenta/equipo/{$miembro}", [], self::H)->assertOk();
-        $this->assertNotSame($cuenta, DB::table('users')->where('id', $miembro)->value('cuenta_id'));
-        $this->assertCount(4, $this->getJson('/api/cuenta/equipo')->json('miembros'));
-        // Registrarse sin aceptar los términos no se permite
-        $this->postJson('/api/auth/registro', ['nombre' => 'Sin Términos', 'email' => 'sin@ejemplo.com', 'clave' => 'clave-segura-1'], self::H)->assertStatus(400);
-    }
-
-    public function test_entrar_sin_cuenta(): void
-    {
-        // Hay que aceptar los Términos en cada entrada
-        $this->postJson('/api/auth/invitado', [], self::H)->assertStatus(400);
-        $this->postJson('/api/auth/invitado', ['acepto' => true], self::H)->assertOk()->assertCookie('af_invitado');
-        $yo = $this->getJson('/api/auth/yo')->assertJson(['invitado' => true, 'email' => '', 'plan' => 'gratis'])->json();
-        $this->assertNotNull(DB::table('users')->where('id', $yo['id'])->value('terminos_aceptados_en'));
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['plan' => 'gratis', 'invitado' => true, 'firmantesPorDocumento' => 1, 'limite' => 2]]);
-
-        // Sin cuenta: 1 firmante por documento y no se pueden comprar planes
-        $id = $this->subir();
-        $this->preparar($id, 2);
-        $this->postJson("/api/documentos/{$id}/enviar", [], self::H)->assertStatus(402)->assertJsonPath('error', fn ($e) => str_contains($e, 'Sin cuenta'));
-        $this->preparar($id, 1);
-        $this->postJson("/api/documentos/{$id}/enviar", [], self::H)->assertOk();
-        $this->postJson('/api/pagos', ['producto' => 'profesional'], self::H)->assertStatus(403);
-
-        // Volver a entrar desde el mismo navegador reutiliza al invitado (su cupo del día no se reinicia)
+        // Los equipos del plan Empresarial ya no existen: sus rutas no están y el código de organización se ignora al registrarse
+        $this->getJson('/api/cuenta/equipo')->assertNotFound();
         $this->postJson('/api/auth/salir', [], self::H);
         Auth::forgetGuards();
-        $this->withCredentials()->withCookie('af_invitado', (string) $yo['id'])->postJson('/api/auth/invitado', ['acepto' => true], self::H)->assertOk();
-        $this->getJson('/api/auth/yo')->assertJson(['id' => $yo['id'], 'invitado' => true]);
+        $this->postJson('/api/auth/registro', ['nombre' => 'Luis Gómez', 'empresa' => '', 'email' => 'luis@ejemplo.com', 'clave' => 'clave-segura-1',
+            'acepto' => true, 'codigoEquipo' => 'AF-ORG-ABCDE'], self::H)->assertCreated();
+        $this->assertNotEquals($cuenta, DB::table('users')->where('email', 'luis@ejemplo.com')->value('cuenta_id'));
+    }
 
-        // Al crear la cuenta conserva sus documentos y deja de ser invitado
-        $this->postJson('/api/auth/registro', ['nombre' => 'Ana Torres', 'email' => 'ana@ejemplo.com', 'clave' => 'clave-segura-1', 'acepto' => true], self::H)->assertCreated();
-        $this->getJson('/api/auth/yo')->assertJson(['id' => $yo['id'], 'invitado' => false, 'email' => 'ana@ejemplo.com', 'nombre' => 'Ana Torres']);
-        $this->getJson('/api/documentos')->assertJsonPath('0.id', $id);
-        $this->getJson('/api/cuenta')->assertJson(['estado' => ['invitado' => false, 'firmantesPorDocumento' => 2]]);
-        // Con cuenta ya no se puede entrar como invitado sin salir antes
-        $this->postJson('/api/auth/invitado', ['acepto' => true], self::H)->assertStatus(409);
+    public function test_entrar_sin_cuenta_ya_no_existe_y_un_invitado_antiguo_crea_su_cuenta(): void
+    {
+        $this->postJson('/api/auth/invitado', ['acepto' => true], self::H)->assertNotFound();
+        // Sesión de invitado de antes del cambio: no puede usar saldo ni recargar, pero conserva sus documentos al crear la cuenta
+        $cuenta = DB::table('cuentas')->insertGetId(['nombre' => 'Invitado', 'invitado' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $invitado = \App\Models\User::create(['cuenta_id' => $cuenta, 'name' => 'Invitado (sin cuenta)', 'email' => 'invitado-1@sin-cuenta.autograflow', 'password' => 'clave-'.uniqid()]);
+        $this->actingAs($invitado);
+        $this->getJson('/api/auth/yo')->assertJson(['invitado' => true, 'email' => '', 'saldo' => 0]);
+        $id = $this->subir();
+        $this->preparar($id, 1);
+        $this->postJson("/api/documentos/{$id}/enviar", [], self::H)->assertForbidden();
+        $this->postJson('/api/recargas', ['monto' => 10], self::H)->assertForbidden();
+        $this->postJson('/api/auth/registro', ['nombre' => 'Ana Torres', 'empresa' => '', 'email' => 'ana@ejemplo.com', 'clave' => 'clave-segura-1', 'acepto' => true], self::H)
+            ->assertCreated()->assertCookieExpired('af_invitado');
+        $this->getJson('/api/auth/yo')->assertJson(['id' => $invitado->id, 'invitado' => false, 'email' => 'ana@ejemplo.com', 'saldo' => 5]);
+        $this->postJson("/api/documentos/{$id}/enviar", [], self::H)->assertOk();
     }
 
     public function test_copia_del_firmante_con_plazo(): void
@@ -527,7 +448,8 @@ class PlataformaTest extends TestCase
         $this->postJson("/api/documentos/{$id}/enviar-a-varios", ['firmante' => 1, 'destinatarios' => [['nombre' => 'Eva']]], self::H)
             ->assertStatus(400)->assertJsonStructure(['campos' => ['destinatarios.0.telefono']]);
 
-        // Plan Gratis: 2 documentos al día → el tercero no se envía y se avisa
+        // El saldo alcanza para 2 envíos a varios (S/ 0.30 cada uno) → el tercero no se envía y se avisa
+        DB::table('bonos')->update(['restante' => 0.6]);
         $r = $this->postJson("/api/documentos/{$id}/enviar-a-varios", ['firmante' => 1, 'destinatarios' => [
             ['nombre' => 'Eva Díaz', 'telefono' => '', 'email' => 'eva@ejemplo.com'],
             ['nombre' => 'Raúl Soto', 'telefono' => '+51 911 222 333', 'email' => ''],
@@ -536,7 +458,9 @@ class PlataformaTest extends TestCase
         $this->assertNotNull($r[0]['token']);
         $this->assertNotNull($r[1]['token']);
         $this->assertNull($r[2]['token']);
-        $this->assertNotNull($r[2]['error']);
+        $this->assertStringContainsString('Saldo insuficiente', $r[2]['error']);
+        $this->assertTrue($r[2]['sinSaldo']); // la página ofrece recargar
+        $this->assertFalse($r[0]['sinSaldo']);
         $this->assertSame(2, DB::table('documentos')->where('plantilla_id', $id)->count()); // el que falló no deja borrador
 
         // Cada documento lleva al destinatario en el lugar del Firmante 1; el Firmante 2 conserva los datos de la plantilla
@@ -582,8 +506,9 @@ class PlataformaTest extends TestCase
         $this->getJson("/api/documentos/{$id}")->assertNotFound();
         $this->getJson("/api/firmar/{$t}")->assertNotFound();
         $this->assertFalse(Storage::disk('local')->exists("documentos/{$id}/original.pdf"));
-        // El documento enviado sigue contando en el cupo del plan
-        $this->assertSame(1, DB::table('consumos')->where('documento_id', $id)->count());
+        // El envío ya cobrado no se devuelve al eliminar el documento
+        $this->assertSame(1, DB::table('movimientos')->where('clave', "envio:{$id}")->count());
+        $this->assertEquals(4.5, (float) DB::table('bonos')->value('restante'));
     }
 
     public function test_texto_del_firmante_y_campos_bloqueados(): void
@@ -603,10 +528,8 @@ class PlataformaTest extends TestCase
         $bloqueado = collect($det['campos'])->firstWhere('nombrePdf', 'Nombre');
         $this->assertEquals(['bloqueado' => true, 'firmante' => 'preparador', 'valor' => null], array_intersect_key($bloqueado, array_flip(['bloqueado', 'firmante', 'valor'])));
 
-        // Gratis: texto libre (o cuadros nuevos) requiere un plan de pago
-        $this->postJson("/api/documentos/{$id}/enviar", [], self::H)->assertStatus(402)->assertJsonPath('error', fn ($e) => str_contains($e, 'texto libre'));
-        MercadoPago::activarManual(DB::table('users')->where('email', 'ana@ejemplo.com')->value('cuenta_id'), 'profesional');
-        $t0 = collect($this->postJson("/api/documentos/{$id}/enviar", [], self::H)->assertOk()->json('firmantes'))->firstWhere('orden', 1)['token'];
+        // Sin planes, el texto libre y los cuadros nuevos están disponibles para todos (solo se cobra el envío)
+        $t0 =collect($this->postJson("/api/documentos/{$id}/enviar", [], self::H)->assertOk()->json('firmantes'))->firstWhere('orden', 1)['token'];
 
         // El firmante con texto libre agrega su texto al firmar; queda como campo suyo, ya lleno
         $v = $this->getJson("/api/firmar/{$t0}")->assertJsonPath('yo.modoTexto', 'libre')->json();
@@ -621,9 +544,6 @@ class PlataformaTest extends TestCase
     {
         $this->registrar();
         foreach (['asignados', 'libre'] as $modo) {
-            if ($modo === 'libre') {
-                MercadoPago::activarManual(DB::table('users')->where('email', 'ana@ejemplo.com')->value('cuenta_id'), 'profesional');
-            }
             $id = $this->subir();
             $base = ['pagina' => 1, 'x' => 50, 'y' => 60, 'w' => 120, 'h' => 18, 'obligatorio' => true];
             $campos = [];
@@ -656,11 +576,11 @@ class PlataformaTest extends TestCase
         }
     }
 
-    public function test_logo_plantillas_y_marca_del_plan_gratis(): void
+    public function test_logo_plantillas_y_pdf_sin_marca_de_agua(): void
     {
         $this->registrar();
         $logo = file_get_contents(base_path('tests/fixtures/logo.png'));
-        $this->call('PUT', '/api/cuenta/logo', [], [], [], ['HTTP_X_AUTOGRAFLOW' => '1', 'CONTENT_TYPE' => 'image/png', 'HTTP_ACCEPT' => 'application/json'], $logo)->assertStatus(402);
+        $this->call('PUT', '/api/cuenta/logo', [], [], [], ['HTTP_X_AUTOGRAFLOW' => '1', 'CONTENT_TYPE' => 'image/png', 'HTTP_ACCEPT' => 'application/json'], $logo)->assertOk();
 
         // Plantilla: no se envía; «usar» crea una copia sin contactos
         $id = $this->subir();
@@ -673,13 +593,13 @@ class PlataformaTest extends TestCase
         $this->assertCount(3, $c['campos']);
         $this->assertSame(['', ''], array_column($c['firmantes'], 'email'));
 
-        // Plan gratis: marca «Firmado con AutograFlow» en el PDF final
+        // Sin planes ya no hay marca «plan gratuito» en el PDF final
         $d = $this->subir();
         $this->preparar($d, 1);
         $t = $this->postJson("/api/documentos/{$d}/enviar", [], self::H)->json('firmantes.0.token');
         $this->firmarComo($t)->assertJson(['completo' => true]);
         $final = $this->get("/api/documentos/{$d}/final")->getContent();
-        $this->assertStringContainsString('plan gratuito', $this->texto($final));
+        $this->assertStringNotContainsString('plan gratuito', $this->texto($final));
     }
 
     public function test_ex_trae_envia_texto_a_los_otros_dispositivos_de_la_cuenta(): void
@@ -689,6 +609,8 @@ class PlataformaTest extends TestCase
         $this->postJson('/api/flow/ex-trae/textos', ['texto' => ''], self::H)->assertStatus(400);
         $id = $this->postJson('/api/flow/ex-trae/textos', ['texto' => "Línea 1\nLínea 2", 'datos' => ['ruc' => '20123456789'], 'origen' => 'Celular'], self::H)
             ->assertCreated()->json('id');
+        // Leer el texto es gratis; enviarlo a otro dispositivo cobra S/ 0.05
+        $this->getJson('/api/cuenta')->assertJson(['saldo' => ['total' => 4.95], 'movimientos' => [['tipo' => 'cobro', 'monto' => -0.05]]]);
         $this->getJson('/api/flow/ex-trae/textos', self::H)->assertOk()
             ->assertJsonPath('0.texto', "Línea 1\nLínea 2")->assertJsonPath('0.datos.ruc', '20123456789')->assertJsonPath('0.origen', 'Celular');
         // Solo los más nuevos que el último que ya tiene el dispositivo
@@ -699,6 +621,10 @@ class PlataformaTest extends TestCase
         }
         $this->postJson('/api/flow/ex-trae/textos', ['texto' => 'último'], self::H)->assertCreated();
         $this->assertSame(50, DB::table('ex_trae_textos')->count());
+        // Sin saldo no se envía (y no queda guardado)
+        DB::table('bonos')->update(['restante' => 0]);
+        $this->postJson('/api/flow/ex-trae/textos', ['texto' => 'sin saldo'], self::H)->assertStatus(402);
+        $this->assertSame(0, DB::table('ex_trae_textos')->where('texto', 'sin saldo')->count());
 
         // Otra cuenta no ve, ni borra, los textos de la primera
         $otroId = DB::table('ex_trae_textos')->max('id');
@@ -729,7 +655,6 @@ class PlataformaTest extends TestCase
     public function test_quitar_pagina_firma_con_dni_y_certificado_de_evidencias(): void
     {
         $this->registrar();
-        MercadoPago::activarManual(DB::table('users')->where('email', 'ana@ejemplo.com')->value('cuenta_id'), 'profesional');
 
         // Quitar una página del borrador: se borran sus campos y los de la página siguiente suben una
         $id = $this->subir();

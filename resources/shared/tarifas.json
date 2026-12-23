@@ -1,0 +1,21 @@
+{
+  "_nota": "Tarifas del saldo (las usan Laravel y la página). Montos en la moneda de MONEDA del .env. No hay planes: cada cuenta recarga saldo cuando quiere y se descuenta solo lo que usa el servidor. Cambiar un monto aquí no exige tocar código.",
+  "bienvenida": { "monto": 5, "dias": 90, "nombre": "Bono de bienvenida" },
+  "recargas": { "montos": [5, 10, 20, 50], "minimo": 5, "maximo": 500 },
+  "cobros": {
+    "envio": { "nombre": "Enviar un documento a firmar", "monto": 0.5, "detalle": "Incluye hasta 5 firmantes, sello, huella, DNI, foto del rostro y tu logo" },
+    "firmanteExtra": { "nombre": "Firmante adicional (del 6.º al 20.º)", "monto": 0.1, "detalle": "Por cada firmante después del 5.º" },
+    "envioVarios": { "nombre": "Envío a varios destinatarios", "monto": 0.3, "detalle": "Por cada destinatario de una plantilla" },
+    "exTrae": { "nombre": "EX-Trae: texto enviado a otro dispositivo", "monto": 0.05, "detalle": "Leer el texto de la foto es gratis; se cobra al enviarlo" }
+  },
+  "firmantesIncluidos": 5,
+  "comision": { "porcentaje": 5, "minimo": 1, "maximo": 40, "detalle": "Solo para profesionales, al cerrar un acuerdo de trabajo en Cachuelo" },
+  "gratis": [
+    "Unir, dividir, ordenar, extraer y quitar páginas de PDF",
+    "Escanear documentos a PDF con la cámara",
+    "Pizarra Pro Marker (también compartirla)",
+    "Leer el texto de una foto con EX-Trae",
+    "Recordatorios, descargas y verificación de documentos",
+    "Firmar los documentos que te envían"
+  ]
+}

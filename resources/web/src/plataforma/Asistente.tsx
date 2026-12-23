@@ -48,7 +48,7 @@ function AjustesAsistencia() {
       <span><strong>Modo asistido activo (guía paso a paso)</strong>
         <small>{usuario
           ? "Una tarjeta te explica cada paso con una animación, lleva la vista al botón o campo real y lo hace parpadear."
-          : "Entra a tu cuenta o prueba sin cuenta para activar la guía paso a paso."}</small></span>
+          : "Entra a tu cuenta o crea una gratis para activar la guía paso a paso."}</small></span>
     </label>
     <label className="asistidoInterruptor">
       <input type="checkbox" role="switch" checked={pasivo} onChange={(e) => cambiarPasivo(e.target.checked)} />
@@ -106,7 +106,7 @@ export function Asistente() {
         {paso === 1 && <div className="asistenteControles"><label htmlFor="ejemploFirmante">Nombre del firmante de ejemplo<input id="ejemploFirmante" value={nombre} onChange={e => setNombre(e.target.value)} maxLength={60} autoComplete="off" /></label><label htmlFor="ejemploOrden">Orden de firma<select id="ejemploOrden" value={orden} onChange={e => setOrden(e.target.value)}><option value="paralelo">Todos a la vez</option><option value="secuencial">En orden</option></select></label></div>}
         {paso === 2 && <div className="asistenteCampos" aria-label="Campos del documento de ejemplo"><button type="button" aria-pressed={firma} onClick={() => { setFirma(!firma); setAviso(firma ? "Campo de firma retirado del ejemplo." : "Campo de firma añadido y asignado al firmante de ejemplo."); }}>{firma ? "✓ Firma añadida" : "+ Añadir firma"}</button><button type="button" aria-pressed={fecha} onClick={() => { setFecha(!fecha); setAviso(fecha ? "Campo de fecha retirado del ejemplo." : "Campo de fecha añadido al ejemplo."); }}>{fecha ? "✓ Fecha añadida" : "+ Añadir fecha"}</button></div>}
         {paso === 3 && <button type="button" className="primary" onClick={() => { setEnviado(true); setAviso("Envío simulado. En la app compartes el enlace personal con el firmante."); }}>{enviado ? "Envío simulado ✓" : "Simular el envío del enlace"}</button>}
-        {paso === 4 && <div className="asistenteFinal"><strong>Ya conoces el recorrido.</strong><p>Ahora puedes empezar con tu propio documento.</p><Link className="boton primary" to={usuario ? "/app" : "/registro?plan=gratis"}>{usuario ? "Preparar mi documento →" : "Crear mi cuenta gratis →"}</Link>{!usuario && <Link to="/sin-cuenta">También puedes probar sin cuenta →</Link>}</div>}
+        {paso === 4 && <div className="asistenteFinal"><strong>Ya conoces el recorrido.</strong><p>Ahora puedes empezar con tu propio documento.</p><Link className="boton primary" to={usuario ? "/app" : "/registro"}>{usuario ? "Preparar mi documento →" : "Crear mi cuenta gratis →"}</Link></div>}
         <p className="asistenteAviso" role="status" aria-live="polite">{aviso}</p>
       </section>
       <section className="asistenteDemo" aria-label={`Ejemplo del paso ${paso + 1}: ${p.nombre}`}>

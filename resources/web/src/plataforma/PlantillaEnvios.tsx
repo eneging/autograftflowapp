@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { EstadoDocumento, Pagina } from "../../../shared/plataforma";
+import { costoEnvio, formatoPrecio } from "../../../shared/tarifas";
 import { enlaceWhatsApp } from "../api";
 import { ErrorApi, plataforma, urls, type Contacto, type Destinatario, type EnvioPlantilla, type ResultadoEnvio } from "./api";
 import { InsigniaDoc, fechaHora } from "./Panel";
@@ -29,7 +30,10 @@ export function EnviarAVarios({ plantilla, nombrePlantilla, firmantes, guardar, 
   /** Guarda la plantilla antes de enviar (el editor guarda los cambios solo cada tanto). */
   guardar: () => Promise<unknown>; alCerrar: (huboEnvios: boolean) => void;
 }) {
-  const { usuario } = usarSesion();
+  const { usuario, recargar } = usarSesion();
+  const moneda = usuario?.moneda ?? "PEN";
+  // Cada destinatario es un envío con la tarifa de «varios» (más los firmantes adicionales de la plantilla).
+  const costoUno = costoEnvio(firmantes.length, true);
   const [orden, setOrden] = useState(1);
   const [contactos, setContactos] = useState<Contacto[] | null>(null);
   const [buscar, setBuscar] = useState("");
@@ -80,12 +84,14 @@ export function EnviarAVarios({ plantilla, nombrePlantilla, firmantes, guardar, 
 
   async function enviar() {
     if (!elegidos.length) return;
-    if (!confirm(`Se crearán ${elegidos.length} documento(s), uno por persona, y cada uno usará un envío de tu plan. ¿Enviar ahora?`)) return;
+    const total = Math.round(costoUno * elegidos.length * 100) / 100;
+    if (!confirm(`Se crearán ${elegidos.length} documento(s), uno por persona. Cada envío descuenta ${formatoPrecio(costoUno, moneda)} de tu saldo (${formatoPrecio(total, moneda)} en total). ¿Enviar ahora?`)) return;
     setEnviando(true);
     setError("");
     try {
       await guardar();
       setResultados(await plataforma.enviarAVarios(plantilla, orden, elegidos));
+      recargar(); // el saldo de la barra superior
     } catch (e) {
       setError(e instanceof ErrorApi ? (Object.values(e.campos)[0] ? `${e.message}: ${Object.values(e.campos)[0]}` : e.message) : "No se pudo enviar.");
     } finally {
@@ -105,6 +111,7 @@ export function EnviarAVarios({ plantilla, nombrePlantilla, firmantes, guardar, 
       <div className="modalAf" onClick={(e) => e.target === e.currentTarget && cerrar()}>
         <div className="modalCard envioVarios" role="dialog" aria-modal="true" aria-label="Resultado del envío">
           <h2>📨 {ok.length === resultados.length ? `Enviado a ${ok.length} persona(s)` : `Enviado a ${ok.length} de ${resultados.length}`}</h2>
+          {resultados.some((r) => r.sinSaldo) && <div className="notice">Se detuvo porque no alcanzó tu saldo. <Link className="boton primary botonChico" to="/app/saldo#recargar">Recargar saldo</Link> y vuelve a enviar a los que faltan.</div>}
           <p className="small">Quienes tienen correo lo reciben automáticamente. A los demás, mándales su enlace por WhatsApp con el botón de cada uno. Cada documento aparece en el historial de esta plantilla y en «Mis documentos».</p>
           <ul className="listaResultados">
             {resultados.map((r, i) => (
@@ -209,7 +216,7 @@ export function EnviarAVarios({ plantilla, nombrePlantilla, firmantes, guardar, 
         <div className="row pie">
           <button type="button" onClick={cerrar} disabled={enviando}>Cancelar</button>
           <button type="button" className="primary" disabled={!elegidos.length || enviando} onClick={enviar}>
-            {enviando ? "Enviando…" : `📨 Enviar a ${elegidos.length || ""} persona${elegidos.length === 1 ? "" : "s"}`}
+            {enviando ? "Enviando…" : `📨 Enviar a ${elegidos.length || ""} persona${elegidos.length === 1 ? "" : "s"}${elegidos.length ? ` · ${formatoPrecio(Math.round(costoUno * elegidos.length * 100) / 100, moneda)}` : ""}`}
           </button>
         </div>
       </div>

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ETIQUETA_ESTADO, LIMITES_PLATAFORMA, type EstadoDocumento } from "../../../shared/plataforma";
-import type { EstadoCuenta } from "../../../shared/planes";
+import type { EstadoSaldo } from "../../../shared/tarifas";
 import { plataforma, type FilaDocumento } from "./api";
 import { usarSesion } from "./sesion";
-import { AvisoInvitado, CupoPanel } from "./Planes";
+import { SaldoPanel } from "./Saldo";
 import { GuiaProceso, usarGuia } from "./GuiaProceso";
 import { CargaLogoPantalla } from "../componentes/CargaLogo";
 
@@ -22,12 +22,12 @@ export function Panel() {
   const [subiendo, setSubiendo] = useState(false);
   const [avance, setAvance] = useState(0);
   const [arrastrando, setArrastrando] = useState(false);
-  const [estado, setEstado] = useState<EstadoCuenta | null>(null);
+  const [estado, setEstado] = useState<EstadoSaldo | null>(null);
   const entrada = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     plataforma.documentos().then(setFilas).catch((e) => setError(e.message));
-    plataforma.cuenta().then((d) => setEstado(d.estado)).catch(() => {});
+    plataforma.cuenta().then((d) => setEstado(d.saldo)).catch(() => {});
   }, []);
 
   /**
@@ -74,8 +74,8 @@ export function Panel() {
       <div className="card">
         <h1>Preparar documento</h1>
         <p>Hola{usuario && !usuario.invitado ? `, ${usuario.nombre}` : ""}. Sube un PDF, marca dónde firma cada persona y envíalo por WhatsApp.</p>
-        <CupoPanel estado={estado} />
-        {usuario?.invitado && <AvisoInvitado />}
+        <SaldoPanel estado={estado} />
+        {usuario?.invitado && <div className="guestAltRow">Entrar sin cuenta ya no está disponible. <Link to="/registro">Crea tu cuenta gratis</Link> para enviar este documento: conservas lo que preparaste y recibes un bono de bienvenida.</div>}
         {filas && filas.length === 0 && <section className="primerDocumento" aria-labelledby="primerDocumentoTitulo">
           <h2 id="primerDocumentoTitulo">Tu primer documento, paso a paso</h2>
           <ol><li><strong>Sube tu PDF</strong> desde el botón de abajo.</li><li>Añade firmantes y coloca sus campos.</li><li>Revisa y comparte el enlace por WhatsApp.</li></ol>

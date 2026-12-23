@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Servicios\Saldo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -23,11 +24,17 @@ class ExTraeController extends Controlador
             'datos.*' => 'nullable|string|max:300',
             'origen' => 'nullable|string|max:60',
         ], ['texto.required' => 'No hay texto para enviar.', 'texto.max' => 'El texto es demasiado largo (máximo 20 000 caracteres).']);
-        $uid = $r->user()->id;
-        $id = DB::table('ex_trae_textos')->insertGetId([
-            'user_id' => $uid, 'texto' => $d['texto'], 'datos' => isset($d['datos']) ? json_encode($d['datos'], JSON_UNESCAPED_UNICODE) : null,
-            'origen' => $d['origen'] ?? '', 'created_at' => now(),
-        ]);
+        $u = $r->user();
+        $uid = $u->id;
+        // Leer el texto de la foto es gratis (ocurre en el dispositivo); enviarlo a los otros dispositivos cobra la tarifa «exTrae».
+        $id = DB::transaction(function () use ($u, $d) {
+            $id = DB::table('ex_trae_textos')->insertGetId([
+                'user_id' => $u->id, 'texto' => $d['texto'], 'datos' => isset($d['datos']) ? json_encode($d['datos'], JSON_UNESCAPED_UNICODE) : null,
+                'origen' => $d['origen'] ?? '', 'created_at' => now(),
+            ]);
+            Saldo::cobrar($u->cuenta_id, $u->id, Saldo::tarifa('exTrae'), 'EX-Trae: texto enviado a otro dispositivo', "extrae:{$id}", "extrae:{$id}");
+            return $id;
+        });
         $limite = DB::table('ex_trae_textos')->where('user_id', $uid)->orderByDesc('id')->skip(self::MAXIMO)->value('id');
         if ($limite) {
             DB::table('ex_trae_textos')->where('user_id', $uid)->where('id', '<=', $limite)->delete();

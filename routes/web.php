@@ -28,7 +28,6 @@ Route::prefix('api')->middleware(CabeceraAutograFlow::class)->group(function () 
     // Cuentas
     Route::post('auth/registro', [AuthController::class, 'registro']);
     Route::post('auth/ingresar', [AuthController::class, 'ingresar']);
-    Route::post('auth/invitado', [AuthController::class, 'invitado']);
     Route::post('auth/salir', [AuthController::class, 'salir']);
     Route::get('auth/yo', [AuthController::class, 'yo']);
     Route::post('auth/olvide', [AuthController::class, 'olvide']);
@@ -75,17 +74,14 @@ Route::prefix('api')->middleware(CabeceraAutograFlow::class)->group(function () 
         Route::get('logo', [FirmaController::class, 'logo']);
     });
 
-    // Planes, pagos (Mercado Pago), logo y verificación
-    Route::get('planes', [CuentaController::class, 'planes']);
+    // Saldo, recargas (Mercado Pago), logo y verificación
+    Route::get('tarifas', [CuentaController::class, 'tarifas']);
     Route::get('verificar/{sha}', [CuentaController::class, 'verificar']);
     Route::post('pagos/webhook', [CuentaController::class, 'webhook']);
     Route::middleware(ConSesion::class)->group(function () {
         Route::get('cuenta', [CuentaController::class, 'cuenta']);
         Route::put('cuenta/guia', [CuentaController::class, 'guia']);
         Route::get('cuenta/referidos', [ReferidosController::class, 'estado']);
-        Route::get('cuenta/equipo', [CuentaController::class, 'equipo']);
-        Route::post('cuenta/equipo/codigo', [CuentaController::class, 'nuevoCodigoEquipo']);
-        Route::delete('cuenta/equipo/{usuario}', [CuentaController::class, 'quitarMiembro'])->whereNumber('usuario');
         Route::get('contactos', [DocumentosController::class, 'contactos']);
         Route::post('contactos', [DocumentosController::class, 'guardarContacto']);
         Route::put('contactos/{id}', [DocumentosController::class, 'guardarContacto'])->whereNumber('id');
@@ -94,10 +90,8 @@ Route::prefix('api')->middleware(CabeceraAutograFlow::class)->group(function () 
         Route::get('cuenta/logo', [CuentaController::class, 'logo']);
         Route::put('cuenta/logo', [CuentaController::class, 'subirLogo']);
         Route::delete('cuenta/logo', [CuentaController::class, 'quitarLogo']);
-        Route::post('pagos', [CuentaController::class, 'comprar']);
+        Route::post('recargas', [CuentaController::class, 'recargar'])->middleware('throttle:20,1');
         Route::post('pagos/{id}/verificar', [CuentaController::class, 'verificarPago'])->whereNumber('id');
-        Route::post('suscripciones/{id}/verificar', [CuentaController::class, 'verificarSuscripcion'])->whereNumber('id');
-        Route::post('suscripciones/cancelar', [CuentaController::class, 'cancelarSuscripcion'])->middleware('throttle:10,1');
         Route::get('pagos/{id}/comprobante', [PerfilController::class, 'comprobante'])->whereNumber('id')->middleware('throttle:30,1');
         Route::get('perfil', [PerfilController::class, 'ver']);
         Route::put('perfil', [PerfilController::class, 'guardar'])->middleware('throttle:30,1');
@@ -118,7 +112,9 @@ Route::prefix('api')->middleware(CabeceraAutograFlow::class)->group(function () 
         Route::get('reclamaciones/{id}/pdf', [ReclamacionesController::class, 'pdfAdmin'])->whereNumber('id');
         Route::get('solicitudes', [ReembolsoController::class, 'admin']);
         Route::get('cuentas', [CuentaController::class, 'adminCuentas']);
-        Route::post('cuentas/{id}/activar', [CuentaController::class, 'adminActivar'])->whereNumber('id');
+        Route::post('cuentas/{id}/recarga', [CuentaController::class, 'adminRecarga'])->whereNumber('id');
+        Route::post('cuentas/{id}/ajuste', [CuentaController::class, 'adminAjuste'])->whereNumber('id');
+        Route::post('suscripciones/cerrar', [CuentaController::class, 'adminCerrarSuscripciones']);
     });
 
     Route::any('{resto}', fn () => response()->json(['error' => 'No encontrado'], 404))->where('resto', '.*');

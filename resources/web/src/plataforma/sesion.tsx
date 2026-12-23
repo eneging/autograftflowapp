@@ -6,13 +6,10 @@ interface Sesion { usuario: Usuario | null | undefined; recargar: () => Promise<
 const Contexto = createContext<Sesion>({ usuario: undefined, recargar: async () => {}, salir: async () => {} });
 
 /**
- * Marca de que el invitado aceptó los Términos en esta pestaña. Sin cuenta hay que aceptarlos en cada entrada:
- * al abrir la app en otra pestaña o después de cerrar el navegador, la sesión de invitado se cierra.
+ * Ya no se entra sin cuenta. Una sesión de invitado antigua sigue solo en la pestaña donde se aceptaron los Términos
+ * (para que pueda crear su cuenta y conservar sus documentos); en otra pestaña o al volver a abrir, se cierra.
  */
 const ACEPTO_INVITADO = "af_invitado_acepto";
-export function marcarEntradaInvitado() {
-  try { sessionStorage.setItem(ACEPTO_INVITADO, "1"); } catch { /* sin almacenamiento: vale para esta carga */ }
-}
 function aceptoEnEstaPestana() {
   try { return sessionStorage.getItem(ACEPTO_INVITADO) === "1"; } catch { return false; }
 }

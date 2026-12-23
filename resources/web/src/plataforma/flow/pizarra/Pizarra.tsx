@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as PE } from "react";
-import { Link } from "react-router-dom";
 import { cajaDe, proponer, type Caja, type ModoAsistencia, type Punto } from "../../../../../shared/pizarraTrazos";
-import { PLANES } from "../../../../../shared/planes";
 import { CargaLogo } from "../../../componentes/CargaLogo";
 import { usarSesion } from "../../sesion";
 import * as almacen from "./almacen";
@@ -13,7 +11,7 @@ import "./pizarra.css";
  * Pizarra (Flow Tools): notas, escritura a mano, formas, texto e imágenes en una pizarra grande, guardada solo en este
  * navegador. «Trazo asistido»: al dejar de escribir un momento, lo escrito se vuelve más legible (formas perfectas,
  * números y símbolos con letra clara, o el trazo suavizado). Ctrl+Z vuelve al trazo original.
- * Compartir con colaboradores (archivo de la pizarra o de la selección) es parte de los planes de pago.
+ * Compartir con colaboradores (archivo de la pizarra o de la selección) es gratis: no usa el servidor.
  */
 type Herramienta = "seleccion" | "mano" | "lapiz" | "resaltador" | "borrador" | "nota" | "texto";
 const HERRAMIENTAS: { id: Herramienta; icono: string; nombre: string; tecla: string }[] = [
@@ -61,7 +59,7 @@ export default function PizarraApp() {
   if (error) return <div className="card"><div className="afAlerta">{error}</div></div>;
   if (!lista || !actual) return <div className="ftCargando"><CargaLogo tam={48} texto="Abriendo tus pizarras…" /></div>;
   return (
-    <Lienzo key={actual.id} inicial={actual} lista={lista} usuarioId={usuarioId} pago={!!usuario && !usuario.invitado && !PLANES[usuario.plan]?.marcaAgua}
+    <Lienzo key={actual.id} inicial={actual} lista={lista} usuarioId={usuarioId}
       alAbrir={async (pid) => { const p = await almacen.leer(pid); if (p) { guardarPref(`af.pizarra.${usuarioId}`, pid); setActual(p); } }}
       alCambiarLista={recargarLista} />
   );
@@ -77,8 +75,8 @@ function bienvenida(): Elemento[] {
   ];
 }
 
-function Lienzo({ inicial, lista, usuarioId, pago, alAbrir, alCambiarLista }: {
-  inicial: Pizarra; lista: ResumenPizarra[]; usuarioId: number; pago: boolean;
+function Lienzo({ inicial, lista, usuarioId, alAbrir, alCambiarLista }: {
+  inicial: Pizarra; lista: ResumenPizarra[]; usuarioId: number;
   alAbrir: (id: string) => void; alCambiarLista: () => Promise<void>;
 }) {
   const contenedor = useRef<HTMLDivElement>(null);
@@ -579,19 +577,13 @@ function Lienzo({ inicial, lista, usuarioId, pago, alAbrir, alCambiarLista }: {
       )}
       {panel === "compartir" && (
         <div className="pzPanel" role="dialog" aria-label="Compartir">
-          {pago ? <>
-            <strong>Compartir con un colaborador</strong>
-            <p className="small">Se crea un archivo con lo que elijas (incluye sus imágenes). Tu colaborador lo abre en Flow Tools → Pizarra → Mis pizarras → Abrir archivo, y tendrá su propia copia.</p>
-            <div className="row">
-              <button type="button" className="botonChico primary" onClick={() => compartir(false)}>Toda la pizarra</button>
-              <button type="button" className="botonChico" disabled={!seleccion.size} onClick={() => compartir(true)}>Solo la selección{seleccion.size ? ` (${seleccion.size})` : ""}</button>
-            </div>
-            {!seleccion.size && <p className="small">Para compartir una parte, selecciónala primero con ↖ (arrastra un recuadro).</p>}
-          </> : <>
-            <strong>👥 Compartir es parte de los planes de pago</strong>
-            <p className="small">Con el plan <strong>Básico</strong> ({PLANES.basico.pruebaDias} días gratis la primera vez) puedes compartir tu pizarra completa o solo una parte con tus colaboradores. Mientras tanto, puedes exportarla como imagen PNG y abrir pizarras que te compartan.</p>
-            <div className="row"><Link className="boton botonChico primary" to="/app/cuenta">Ver planes</Link><button type="button" className="botonChico" onClick={() => setPanel(null)}>Ahora no</button></div>
-          </>}
+          <strong>Compartir con un colaborador</strong>
+          <p className="small">Se crea un archivo con lo que elijas (incluye sus imágenes). Tu colaborador lo abre en Flow Tools → Pizarra → Mis pizarras → Abrir archivo, y tendrá su propia copia.</p>
+          <div className="row">
+            <button type="button" className="botonChico primary" onClick={() => compartir(false)}>Toda la pizarra</button>
+            <button type="button" className="botonChico" disabled={!seleccion.size} onClick={() => compartir(true)}>Solo la selección{seleccion.size ? ` (${seleccion.size})` : ""}</button>
+          </div>
+          {!seleccion.size && <p className="small">Para compartir una parte, selecciónala primero con ↖ (arrastra un recuadro).</p>}
         </div>
       )}
 

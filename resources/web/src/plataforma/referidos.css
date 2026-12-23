@@ -19,7 +19,7 @@
 .referidosMetricas > div { display: flex; flex-direction: column; gap: 8px; padding: 20px; border: 1px solid var(--lineFuerte); border-radius: 8px; }
 .referidosMetricas strong { font-size: 30px; letter-spacing: -.04em; }
 .referidosMetricas span { color: var(--ink2); font-size: 12px; line-height: 1.6; }
-.referidosPremios { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; margin: 22px 0 36px; }
+.referidosPremios { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: 22px 0 36px; }
 .referidosPremios > div { padding: 24px; border: 1px solid var(--lineFuerte); background: var(--lateral); border-radius: 8px; display: flex; flex-direction: column; gap: 8px; }
 .referidosPremios strong { color: var(--accent); font-size: 42px; line-height: 1.2; letter-spacing: -.045em; }
 .referidosPremios span { color: var(--ink2); font-size: 13px; }

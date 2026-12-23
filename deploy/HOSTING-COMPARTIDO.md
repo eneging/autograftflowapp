@@ -61,7 +61,7 @@ Al terminar, vuelve a ejecutar `composer install` (sin `--no-dev`) en tu PC si q
 | `DB_DATABASE` / `DB_USERNAME` / `DB_PASSWORD` | los datos que creaste (en cPanel suelen llevar tu usuario como prefijo: `usuario_autograflow`) |
 | `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT=465`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SCHEME=smtps`, `MAIL_FROM_ADDRESS` | el correo del hosting (cPanel → *Cuentas de correo* → *Conectar dispositivos* muestra estos datos) |
 | `ADMIN_PASSWORD` | una clave larga para el panel `/admin` |
-| `MONEDA` | `PEN`, `ARS`, `MXN`, `CLP`, `COP`… (los precios están en `resources/shared/planes.json`) |
+| `MONEDA` | `PEN`, `ARS`, `MXN`, `CLP`, `COP`… (las tarifas y recargas están en `resources/shared/tarifas.json`) |
 | `MP_ACCESS_TOKEN` / `MP_WEBHOOK_SECRET` | ver el paso 5 |
 | `CLOUDINARY_URL` | ver el paso 6 |
 | `ZONA_HORARIA` | por ejemplo `America/Lima` |
@@ -112,3 +112,4 @@ Las imágenes ya quedan guardadas en Cloudinary.
 
 1. Vuelve a hacer el paso 1 en tu PC y sube los archivos, **sin borrar** `.env` ni `storage`.
 2. Ejecuta `php artisan migrate --force && php artisan config:cache`. Sin Terminal, importa en phpMyAdmin el SQL de actualización de esa versión: [deploy/actualizar-2026-10-09.sql](actualizar-2026-10-09.sql) agrega el equipo Empresarial y los bloqueos de firma y sello, y pasa los planes antiguos «Básico» y «Pro» al Profesional.
+3. **Versión del 22 de diciembre de 2026 (saldo en lugar de planes):** respalda la base antes. Esta migración necesita Terminal (o la Tarea Cron de cPanel con el mismo comando), porque convierte en PHP lo que quedaba de cada plan de pago y de los documentos comprados en saldo y da el bono de bienvenida a las cuentas existentes; no hay un SQL equivalente. Después ejecuta `php artisan saldo:cerrar-suscripciones` (o usa «Cerrar suscripciones antiguas» en `/admin`) para cancelar en Mercado Pago las suscripciones del plan Básico. Si un cobro de esas suscripciones llega tarde, se suma al saldo y la suscripción se cancela sola.

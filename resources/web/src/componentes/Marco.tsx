@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usarT } from "./idioma";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { PLANES } from "../../../shared/planes";
+import { alcanzaPara, costoEnvio, formatoPrecio } from "../../../shared/tarifas";
 import { plataforma, type FilaDocumento } from "../plataforma/api";
 import { usarSesion } from "../plataforma/sesion";
 import { Footer } from "./Footer";
@@ -96,8 +96,8 @@ export function BotonTema({ conTexto = false }: { conTexto?: boolean }) {
 const enAplicacion = () =>
   /WhatsApp|FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Telegram|; wv\)/i.test(navigator.userAgent || "");
 const esIos = () => /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
-/** Portada, planes y acceso: página de presentación con su propia barra (ver PortadaMarco). */
-const RUTAS_PORTADA = /^\/(planes|ingresar|registro|sin-cuenta|olvide|restablecer|libro-de-reclamaciones|referidos|como-funciona)?$/;
+/** Portada, tarifas y acceso: página de presentación con su propia barra (ver PortadaMarco). */
+const RUTAS_PORTADA = /^\/(tarifas|ingresar|registro|olvide|restablecer|libro-de-reclamaciones|referidos|como-funciona)?$/;
 /** Páginas que abren los firmantes con su enlace: sin menú de cuenta. */
 const RUTAS_FIRMANTE = /^\/(f|s|a)\/|^\/reembolso$/;
 const CLAVE_LATERAL = "autograflow_lateral_plegada";
@@ -151,13 +151,11 @@ export function Marco({ children }: { children: ReactNode }) {
 function tituloRuta(pathname: string) {
   if (pathname === "/app") return "Mis documentos";
   if (pathname.startsWith("/app/d/")) return "Documento";
-  if (pathname === "/app/cuenta") return "Mi Plan";
+  if (pathname === "/app/saldo") return "Mi saldo";
   if (pathname === "/app/perfil") return "Mi perfil";
   if (pathname === "/app/referidos") return "Invita y gana";
   if (pathname === "/app/estadisticas") return "Estadísticas y directorio";
-  if (pathname === "/app/equipo") return "Mi Equipo";
-  if (pathname === "/app/pago") return "Pago";
-  if (pathname === "/app/suscripcion") return "Suscripción";
+  if (pathname === "/app/pago") return "Recarga";
   if (pathname === "/verificar") return "Verificar un PDF";
   if (pathname === "/admin") return "Administración";
   return "";
@@ -204,12 +202,22 @@ function ConLateral({ ancho, children }: { ancho: boolean; children: ReactNode }
           <div className="afTopbarDer">
             {/^\/app\/d\/\d+$/.test(pathname) && <BotonVerDocumento />}
             <BotonGuia />
-            {usuario && <Link className="chipPlan" to="/app/cuenta">{PLANES[usuario.plan]?.nombre ?? "Gratis"}</Link>}
+            {usuario && !usuario.invitado && <ChipSaldo saldo={usuario.saldo} moneda={usuario.moneda} />}
           </div>
         </div>
         <main className={ancho ? "mainAncho" : ""}>{children}</main>
       </div>
     </div>
+  );
+}
+
+/** Saldo en la barra superior; se marca en ámbar cuando alcanza para 2 envíos o menos. */
+function ChipSaldo({ saldo, moneda }: { saldo: number; moneda: string }) {
+  const bajo = alcanzaPara(saldo, costoEnvio(1)) <= 2;
+  return (
+    <Link className={`chipPlan chipSaldo ${bajo ? "bajo" : ""}`} to="/app/saldo" title={bajo ? "Saldo bajo: recarga para seguir enviando" : "Mi saldo"}>
+      {formatoPrecio(saldo, moneda)}
+    </Link>
   );
 }
 
@@ -275,7 +283,6 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
     return () => document.removeEventListener("pointerdown", fuera);
   }, [menuCuenta]);
   if (!usuario) return null;
-  const empresarial = PLANES[usuario.plan]?.usuarios > 1;
   const item = (icono: keyof typeof ICONOS, texto: string, a: string) => (
     <Link to={a} className={`navItem ${pathname === a ? "activo" : ""}`}><Icono n={icono} /><span>{texto}</span></Link>
   );
@@ -298,7 +305,7 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
             {usuario.invitado
               ? <div className="menuCabecera">
                 <Avatar inicial={inicial} tam={42} />
-                <div><strong>Invitado (sin cuenta)</strong><small>1 firmante por documento</small></div>
+                <div><strong>Invitado (sin cuenta)</strong><small>Crea tu cuenta para seguir</small></div>
               </div>
               : <Link to="/app/perfil" className="menuCabecera" role="menuitem" title="Ver mi perfil">
                 <Avatar codigo={usuario.avatar} inicial={inicial} tam={42} />
@@ -306,7 +313,7 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
               </Link>}
             <div className="menuDivider" />
             {!usuario.invitado && <Link to="/app/perfil" role="menuitem"><Icono n="usuario" />Mi perfil</Link>}
-            <Link to="/app/cuenta" role="menuitem"><Icono n="plan" />Mi Plan · {PLANES[usuario.plan]?.nombre ?? "Gratis"}</Link>
+            {!usuario.invitado && <Link to="/app/saldo" role="menuitem"><Icono n="plan" />Mi saldo · {formatoPrecio(usuario.saldo, usuario.moneda)}</Link>}
             {usuario.invitado && <Link to="/registro" role="menuitem"><Icono n="usuario" />Crear mi cuenta</Link>}
             {reembolsoOculto && <button type="button" role="menuitem" onClick={() => { setReembolsoOculto(false); setMenuCuenta(false); }}><Icono n="recibo" />Mostrar «Plantilla de reembolso»</button>}
             <div className="menuDivider" />
@@ -319,11 +326,10 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
 
       <nav className="navGrupo">
         {item("inicio", "Mis documentos", "/app")}
-        {item("plan", "Mi Plan", "/app/cuenta")}
+        {!usuario.invitado && item("plan", "Mi saldo", "/app/saldo")}
         {item("verificar", "Cómo funciona", "/como-funciona?desde=panel")}
         {!usuario.invitado && item("equipo", "Invita y gana", "/app/referidos")}
         {item("graficos", "Estadísticas y directorio", "/app/estadisticas")}
-        {empresarial && item("equipo", "Mi Equipo", "/app/equipo")}
       </nav>
 
       {recientes.length > 0 && (
@@ -373,7 +379,7 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
           <IconoDegradado tam={18}><rect x="3" y="3" width="6" height="6" rx="1.5" {...trazo} /><path d="M11 5.5v2a1.5 1.5 0 0 0 1.5 1.5H16" {...trazo} /><rect x="3" y="11" width="6" height="6" rx="1.5" {...trazo} /><path d="M14 10.5v7M10.5 14h7" {...trazo} /></IconoDegradado>
           <span className="hrNombreEspecial">Flow Tools</span><EtiquetaEspecial texto="Demos" />
         </Link>
-        {item("planes", "Planes", "/planes")}
+        {item("planes", "Tarifas", "/tarifas")}
         {item("verificar", "Verificar un PDF", "/verificar")}
         {!reembolsoOculto && item("recibo", "Plantilla de reembolso", "/reembolso")}
       </nav>

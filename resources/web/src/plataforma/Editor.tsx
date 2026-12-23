@@ -8,7 +8,8 @@ import { MarcaCasilla } from "../componentes/MarcaCasilla";
 import { EnviarAVarios, HistorialPlantilla } from "./PlantillaEnvios";
 import { PantallaFirma } from "../componentes/PantallaFirma";
 import { VERSION_LEGAL } from "../componentes/Legal";
-import { PLANES, type EstadoCuenta } from "../../../shared/planes";
+import { TARIFAS, costoEnvio, formatoPrecio, type EstadoSaldo } from "../../../shared/tarifas";
+import { EnlaceRecargar } from "./Saldo";
 import { ErrorApi, plataforma, urls, type Contacto } from "./api";
 import { calcularPdf } from "./calculos";
 import { leerRangoPaginas, textoRango } from "../../../shared/rangoPaginas";
@@ -66,7 +67,7 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
   const { guia, seguirDocumento } = usarGuia();
   const pasivo = usarPasivo();
   const pasoPasivo = useRef<PasoPasivo | null>(null);
-  const { usuario } = usarSesion();
+  const { usuario, recargar: recargarSesion } = usarSesion();
   const estadoNav = useLocation().state as { detectados?: number; preguntarQuien?: boolean } | null;
   const detectados = estadoNav?.detectados ?? 0;
   const { doc, error: errorPdf, avance: avancePdf } = usarPdf(urls.original(inicial.id));
@@ -125,9 +126,10 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
   const [rangoQuitar, setRangoQuitar] = useState("");
   const [errorRango, setErrorRango] = useState("");
   const [quitandoRango, setQuitandoRango] = useState(false);
-  const [limitePlan, setLimitePlan] = useState(false);
+  // Error 402 del último envío (saldo insuficiente): muestra «Recargar saldo» con lo que falta.
+  const [sinSaldo, setSinSaldo] = useState<ErrorApi | null>(null);
   const [esPlantilla, setEsPlantilla] = useState(inicial.esPlantilla);
-  const [estado, setEstado] = useState<EstadoCuenta | null>(null);
+  const [estado, setEstado] = useState<EstadoSaldo | null>(null);
   const [contactos, setContactos] = useState<Contacto[]>([]);
   const [zoom, setZoom] = useState(zoomGuardado);
   const [editandoContacto, setEditandoContacto] = useState(false);
@@ -139,7 +141,7 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
   const contenedor = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    plataforma.cuenta().then((d) => setEstado(d.estado)).catch(() => {});
+    plataforma.cuenta().then((d) => setEstado(d.saldo)).catch(() => {});
     plataforma.contactos().then(setContactos).catch(() => {});
   }, []);
   useEffect(() => { try { localStorage.setItem("autograflow_zoom", String(zoom)); } catch { /* sin almacenamiento */ } }, [zoom]);
@@ -152,8 +154,10 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
   useEffect(() => { if (sinEvidencias) setCertificado(false); }, [sinEvidencias]);
 
   const p = inicial.paginas[pagina - 1];
-  const maxFirmantes = Math.min(LIMITES_PLATAFORMA.firmantes, estado?.firmantesPorDocumento ?? LIMITES_PLATAFORMA.firmantes);
-  const selloPermitido = estado?.selloHuella ?? true;
+  const maxFirmantes = LIMITES_PLATAFORMA.firmantes;
+  // Lo que se descontará del saldo al enviar (o al firmar, si firmas solo tú): sube con cada firmante después del 5.º.
+  const moneda = estado?.moneda ?? usuario?.moneda ?? "PEN";
+  const costo = formatoPrecio(costoEnvio(firmantes.length), moneda);
   const color = useCallback((clave: string) => clave === PREPARADOR ? COLOR_PREPARADOR
     : COLORES_FIRMANTE[Math.max(0, firmantes.findIndex((f) => f.clave === clave)) % COLORES_FIRMANTE.length], [firmantes]);
   const datos = useMemo(() => ({
@@ -253,7 +257,6 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
   // ------------------------------------------------ firmantes
   function cantidad(valor: number) {
     const n = Math.min(Math.max(1, Math.round(valor) || 1), LIMITES_PLATAFORMA.firmantes);
-    if (n > maxFirmantes) { setLimitePlan(true); setAviso(`Tu plan permite hasta ${maxFirmantes} firmante${maxFirmantes === 1 ? "" : "s"} por documento. Elige un plan para agregar más.`); }
     const final = Math.min(n, maxFirmantes);
     if (final > firmantes.length) {
       const nuevos = Array.from({ length: final - firmantes.length }, (_, i) => ({ clave: nuevaClave("f"), nombre: `Firmante ${firmantes.length + i + 1}`, telefono: "", email: "", pedirDni: false, pedirRostro: false, modoTexto: "solo" as ModoTexto }));
@@ -277,11 +280,6 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
   });
   const borrarTipo = (tipo: TipoCampo) => { setCampos((cs) => cs.filter((c) => !(c.firmante === activo && c.tipo === tipo))); setSel(null); };
   function pedir(tipo: "sello" | "huella", valor: boolean) {
-    if (valor && !selloPermitido) {
-      setLimitePlan(true);
-      setAviso("El sello y la huella están disponibles en los planes de pago. La versión gratuita permite solo firmas.");
-      return;
-    }
     if (!valor && tipo === "huella" && fActivo?.pedirDni) {
       setAviso("La huella es obligatoria mientras esté activo «Requerir firma y huella capturando DNI» (en Funciones avanzadas). Desactívalo primero.");
       return;
@@ -293,21 +291,11 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
   }
   /** Foto del rostro con la cámara al firmar: va a la hoja de evidencias (junto al DNI, si también se pide). */
   function pedirRostro(valor: boolean) {
-    if (valor && !selloPermitido) {
-      setLimitePlan(true);
-      setAviso("La verificación con foto del rostro está disponible en los planes de pago.");
-      return;
-    }
     setFirmantes((fs) => fs.map((f) => (f.clave === activo ? { ...f, pedirRostro: valor } : f)));
     setAviso(valor ? `El Firmante ${iActivo + 1} se tomará una foto del rostro con la cámara antes de firmar.` : `La foto del rostro ya no será obligatoria para el Firmante ${iActivo + 1}.`);
   }
   /** Firma y huella con DNI: el firmante fotografía el frente, su firma en papel y el reverso (de ahí sale la huella). */
   function pedirDni(valor: boolean) {
-    if (valor && !selloPermitido) {
-      setLimitePlan(true);
-      setAviso("La firma y huella con DNI está disponible en los planes de pago. La versión gratuita permite solo firmas.");
-      return;
-    }
     setFirmantes((fs) => fs.map((f) => (f.clave === activo ? { ...f, pedirDni: valor } : f)));
     if (!valor) return setAviso(`La captura del DNI ya no será obligatoria para el Firmante ${iActivo + 1}.`);
     // La firma tiene que ser real (foto) y la huella sale del reverso del DNI. Solo para este firmante: el servidor ya le
@@ -508,12 +496,12 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
       if (f.pedirDni && !campos.some((c) => c.firmante === f.clave && c.tipo === "firma")) problemas.push(`Marca dónde va la firma del Firmante ${i + 1} (se tomará con su DNI).`);
     }
     if (soloYo && firmantes.some((f) => /^Firmante \d+$/.test(f.nombre.trim()))) problemas.push("Escribe tu nombre en «Tu nombre»: aparecerá junto a tu firma y en el certificado.");
-    if (problemas.length) { setAviso(problemas.join(" ")); setLimitePlan(false); return; }
+    if (problemas.length) { setAviso(problemas.join(" ")); setSinSaldo(null); return; }
     const sinFirma = firmantes.filter((f) => !campos.some((c) => c.firmante === f.clave && c.tipo === "firma"));
     if (sinFirma.length && !confirm(`Falta configurar la firma de: ${sinFirma.map((f) => f.nombre).join(", ")}. Solo deberán completar sus otros campos. ¿Continuar?`)) return;
     if (!confirm(firmoSoloYo
-      ? `¿Firmar «${datos.nombre}»? Después ya no podrás cambiar los campos.`
-      : `¿Enviar «${datos.nombre}» a firmar a ${firmantes.length} persona${firmantes.length === 1 ? "" : "s"}? Después ya no podrás cambiar los campos.`)) return;
+      ? `¿Firmar «${datos.nombre}»? Se descontarán ${costo} de tu saldo y ya no podrás cambiar los campos.`
+      : `¿Enviar «${datos.nombre}» a firmar a ${firmantes.length} persona${firmantes.length === 1 ? "" : "s"}? Se descontarán ${costo} de tu saldo y ya no podrás cambiar los campos.`)) return;
     setEnviando(true);
     try {
       // Con tu firma ya hecha y el envío en orden, tienes que firmar primero para que quede aplicada ahora.
@@ -526,6 +514,7 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
       }
       await plataforma.guardar(inicial.id, { ...datos, firmantes: lista });
       const det = await plataforma.enviar(inicial.id);
+      recargarSesion(); // el saldo de la barra superior
       seguirDocumento(inicial.id, 5);
       // Al guardar, el servidor da claves nuevas a los firmantes: el tuyo se reconoce por su posición.
       const iYo = lista.findIndex((f) => f.clave === miClave);
@@ -547,7 +536,7 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
       }
     } catch (e) {
       setAviso(e instanceof ErrorApi ? e.message : "No se pudo enviar.");
-      setLimitePlan(e instanceof ErrorApi && e.status === 402);
+      setSinSaldo(e instanceof ErrorApi && e.saldo ? e : null);
     } finally {
       setEnviando(false);
     }
@@ -577,8 +566,6 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
   const camposMios = campos.filter((c) => c.firmante === PREPARADOR && c.tipo !== "calculo" && !c.bloqueado);
   const camposCalculo = campos.filter((c) => c.tipo === "calculo");
   const llenaCampo = (c: CampoLocal) => c.firmante === PREPARADOR && TIPOS_DATO.includes(c.tipo) && !c.bloqueado;
-  // Cuadros de texto nuevos y texto libre: solo con un plan de pago (en Gratis se llenan los campos que ya trae el PDF).
-  const textoPermitido = estado?.selloHuella ?? true;
   const destino = paraMi ? "que llenas tú" : `del Firmante ${iActivo + 1}`;
   const iYo = firmantes.findIndex((f) => f.clave === miClave);
   // Eres el único firmante: no hay nada que enviar, el botón final firma el documento.
@@ -668,11 +655,6 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
   /** Texto del firmante: solo firma, completa los campos que se le asignan o, además, agrega texto libre. */
   function cambiarModo(modo: ModoTexto) {
     if (!fActivo) return;
-    if (modo === "libre" && !textoPermitido) {
-      setLimitePlan(true);
-      setAviso("Permitir texto libre requiere un plan. En la prueba Gratis puedes llenar los campos que ya trae el PDF.");
-      return;
-    }
     const suyos = campos.filter((c) => c.firmante === fActivo.clave && TIPOS_DATO.includes(c.tipo));
     if (modo === "solo" && suyos.length) {
       if (!confirm(`El Firmante ${iActivo + 1} tiene ${suyos.length} campo(s) de texto. Si solo firma, esos campos los llenarás tú. ¿Continuar?`)) return;
@@ -681,13 +663,8 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
     setFirmantes((fs) => fs.map((f) => (f.clave === fActivo.clave ? { ...f, modoTexto: modo } : f)));
     if (modo === "solo" && herramienta === "texto" && !paraMi) setHerramienta(null);
   }
-  /** «🔤 Marcar campo de texto» (del firmante) o «🔤 Agregar cuadro de texto» (tuyo): cuadros nuevos solo con un plan de pago. */
+  /** «🔤 Marcar campo de texto» (del firmante) o «🔤 Agregar cuadro de texto» (tuyo). */
   function marcarTexto(mio: boolean) {
-    if (!textoPermitido) {
-      setLimitePlan(true);
-      setAviso("Agregar cuadros de texto nuevos requiere un plan. En la prueba Gratis puedes llenar los campos que ya trae el PDF.");
-      return;
-    }
     const activa = herramienta === "texto" && paraMi === mio;
     setModoBloqueo(false);
     setHerramienta(activa ? null : "texto");
@@ -840,15 +817,12 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
             <div className="participantCountRow">
               <label htmlFor="cantidadFirmantes">Personas que deben firmar</label>
               <input id="cantidadFirmantes" type="number" min={1} max={maxFirmantes} value={firmantes.length} inputMode="numeric" onChange={(e) => cantidad(Number(e.target.value))} />
-              <span>{maxFirmantes < LIMITES_PLATAFORMA.firmantes ? `de 1 a ${maxFirmantes} (Gratis)` : `de 1 a ${maxFirmantes}`}</span>
+              <span>de 1 a {maxFirmantes}</span>
             </div>
             <p className="small">Usa 1 para un solo firmante o aumenta el número para agregar participantes en orden.</p>
-            {maxFirmantes < LIMITES_PLATAFORMA.firmantes && (
+            {firmantes.length > TARIFAS.firmantesIncluidos && (
               <div className="signerLimitNote">
-                <span>{estado?.invitado
-                  ? `Sin cuenta puedes usar ${maxFirmantes} solo firmante. Crea tu cuenta gratis para usar hasta ${PLANES.gratis.firmantesPorDocumento}, o adquiere un plan para más.`
-                  : `Gratis con cuenta permite hasta ${maxFirmantes} firmantes (solo firma). Para más firmantes, sellos y huellas, adquiere un plan.`}</span>
-                <Link className="boton primary botonChico" to={estado?.invitado ? "/registro" : "/planes"}>{estado?.invitado ? "Crear cuenta" : "Ver planes"}</Link>
+                <span>Con {firmantes.length} firmantes el envío cuesta {costo}: incluye {TARIFAS.firmantesIncluidos} y cada firmante adicional suma {formatoPrecio(TARIFAS.cobros.firmanteExtra.monto, moneda)}.</span>
               </div>
             )}
             <label htmlFor="participanteActivo" className="participantSelectLabel">Configurar participante</label>
@@ -885,7 +859,7 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
                       : <>💡 Puedes marcar <strong>más de un lugar</strong>: {soloYo ? "firmas" : "el firmante firma"} una sola vez y la firma se coloca en todos.</>}</p>
                   </div>
                   <div className="participantTool">
-                    <label className="checkrow"><input type="checkbox" checked={!!pide[activo]?.sello} onChange={(e) => pedir("sello", e.target.checked)} /><strong>Solicitar sello</strong>{!selloPermitido && <span className="afPaidBadge">🔒 Plan de pago</span>}</label>
+                    <label className="checkrow"><input type="checkbox" checked={!!pide[activo]?.sello} onChange={(e) => pedir("sello", e.target.checked)} /><strong>Solicitar sello</strong></label>
                     {pide[activo]?.sello && (
                       <div className="participantToolActions">
                         {herramientaBoton("sello", "📍 Marcar sello", "placeCian")}
@@ -895,7 +869,7 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
                     )}
                   </div>
                   <div className="participantTool">
-                    <label className="checkrow"><input type="checkbox" checked={!!pide[activo]?.huella} onChange={(e) => pedir("huella", e.target.checked)} /><strong>Solicitar huella</strong>{!selloPermitido && <span className="afPaidBadge">🔒 Plan de pago</span>}</label>
+                    <label className="checkrow"><input type="checkbox" checked={!!pide[activo]?.huella} onChange={(e) => pedir("huella", e.target.checked)} /><strong>Solicitar huella</strong></label>
                     {pide[activo]?.huella && d && (
                       <>
                         <div className="fpFingerFields" title="De qué mano y qué dedo se pide la huella">
@@ -925,8 +899,7 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
                     <select className="afTextModeSelect" aria-label={`Texto del Firmante ${iActivo + 1}`} value={fActivo.modoTexto} onChange={(e) => cambiarModo(e.target.value as ModoTexto)}>
                       <option value="solo">🔒 Solo firmar, sellar o poner huella</option>
                       <option value="asignados">✏️ Completar los campos de texto que le asigne</option>
-                      {/* Sin «disabled»: en Gratis se puede elegir y cambiarModo explica que requiere un plan (con «Ver planes»). */}
-                      <option value="libre">📝 Completar campos y agregar texto libre{!textoPermitido ? " · Plan de pago" : ""}</option>
+                      <option value="libre">📝 Completar campos y agregar texto libre</option>
                     </select>
                     {fActivo.modoTexto !== "solo" && (
                       <>
@@ -940,7 +913,6 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
                         <p className="small">Para elegir quién llena cada campo, usa «Campos del PDF» → «Mostrar contenido».</p>
                       </>
                     )}
-                    {!textoPermitido && <p className="small">Agregar texto libre requiere un <Link to="/planes">plan de pago</Link>. Puedes asignarle los campos que ya trae el PDF con tu plan actual.</p>}
                     {fActivo.modoTexto === "libre" && <p className="small afHerramientaAyuda">Al firmar podrá agregar texto adicional donde el documento no tenga un campo.</p>}
                     </>}
                     {/* Ajustes del campo de texto, fecha o casilla tocado en el documento. */}
@@ -993,12 +965,6 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
               <div className="participantFieldsHeading">Texto del preparador</div>
               <p className="small">Lo que escribas queda impreso en el documento antes de enviarlo; el firmante no puede cambiarlo. No se modifica el texto que el PDF ya trae.</p>
               <button type="button" className={`placeCian anchoCompleto ${herramienta === "texto" && paraMi ? "activa" : ""}`} onClick={() => marcarTexto(true)}>🔤 Agregar cuadro de texto</button>
-              {!textoPermitido && (
-                <div className="signerLimitNote">
-                  <span>En la prueba Gratis puedes llenar los campos que ya trae el PDF. Para agregar cuadros de texto nuevos o permitir texto libre, adquiere un plan.</span>
-                  <Link className="boton primary botonChico" to={estado?.invitado ? "/registro" : "/planes"}>{estado?.invitado ? "Crear cuenta" : "Ver planes"}</Link>
-                </div>
-              )}
               {camposMios.length > 0 && <small className="participantProgress">{camposMios.filter((c) => c.valor === true || (typeof c.valor === "string" && c.valor.trim())).length} de {camposMios.length} llenados · escribe en los recuadros rojos del documento</small>}
 
               <div className="participantFieldsHeading">Campos del PDF</div>
@@ -1107,8 +1073,9 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
             <button type="button" className="danger" onClick={eliminar}>{esPlantilla ? "🗑️ Eliminar plantilla" : "Eliminar borrador"}</button>
           </div>
           <p className="small">{firmoSoloYo
-            ? "Tu firma se aplica al documento y podrás descargar el PDF firmado con su certificado."
-            : "Al enviar, cada firmante recibe su enlace por WhatsApp o correo. Puedes seguir el avance y descargar el PDF firmado con su certificado."}</p>
+            ? `Tu firma se aplica al documento y podrás descargar el PDF firmado con su certificado. Costo: ${costo} de tu saldo.`
+            : `Al enviar, cada firmante recibe su enlace por WhatsApp o correo. Puedes seguir el avance y descargar el PDF firmado con su certificado. Costo: ${costo} de tu saldo.`}
+            {estado && !estado.invitado && <> Tienes <Link to="/app/saldo">{formatoPrecio(estado.total, moneda)}</Link>.</>}</p>
         </div>
 
         {/* Si firmas solo tú, el botón va junto a tus campos (paso 3); si solo firman otros, no se muestra. */}
@@ -1116,10 +1083,10 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
 
         <div className="field">
           <span className="fieldLabel">Estado</span>
-          <div className={`status ${limitePlan ? "error" : ""}`} role="status">
+          <div className={`status ${sinSaldo ? "error" : ""}`} role="status">
             {aviso || (herramienta ? `Toca el documento donde va el campo «${ETIQUETA_TIPO[herramienta]}» ${destino}.` : `${inicial.paginas.length} página(s) · ${campos.length} campo(s) · ${firmantes.length} firmante(s).`)}
-            {limitePlan && <> <Link className="boton primary botonChico" to="/planes">Ver planes</Link></>}
-            {aviso && <> <button type="button" className="enlace" onClick={() => { setAviso(""); setLimitePlan(false); }}>Cerrar</button></>}
+            {sinSaldo && <> <EnlaceRecargar error={sinSaldo} /></>}
+            {aviso && <> <button type="button" className="enlace" onClick={() => { setAviso(""); setSinSaldo(null); }}>Cerrar</button></>}
           </div>
         </div>
       </section>
@@ -1151,10 +1118,10 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
                 <div><strong>🔒 Bloquear confección del sello</strong><div className="small">El firmante deberá fotografiar o subir su sello real.{!campos.some((c) => c.tipo === "sello") && " Se aplica cuando pidas un sello."}</div></div></label>
               </>}
               <label className="checkrow"><input type="checkbox" checked={!!fActivo?.pedirDni} disabled={!fActivo} onChange={(e) => pedirDni(e.target.checked)} />
-                <div><div className="afTituloOpcion"><strong>🪪 Requerir firma y huella capturando DNI</strong>{!selloPermitido && <span className="afPaidBadge">🔒 Plan de pago</span>}</div>
+                <div><div className="afTituloOpcion"><strong>🪪 Requerir firma y huella capturando DNI</strong></div>
                   <div className="small">Para el Firmante {iActivo + 1}{conDni.length > (fActivo?.pedirDni ? 1 : 0) ? ` (también: ${conDni.filter((i) => i !== iActivo).map((i) => `Firmante ${i + 1}`).join(", ")})` : ""}: foto frontal del DNI, su firma en papel y el reverso, de donde sale la huella. <strong>Todas las fotos se toman en el momento con la cámara: el firmante no podrá subir imágenes ni archivos guardados.</strong> Las fotos del DNI van en una hoja de evidencias del PDF{certificado ? ", junto a su cronología" : ""}. No valida identidad ante RENIEC.</div></div></label>
               <label className="checkrow"><input type="checkbox" checked={!!fActivo?.pedirRostro} disabled={!fActivo} onChange={(e) => pedirRostro(e.target.checked)} />
-                <div><div className="afTituloOpcion"><strong>🤳 Verificar identidad con foto del rostro</strong>{!selloPermitido && <span className="afPaidBadge">🔒 Plan de pago</span>}</div>
+                <div><div className="afTituloOpcion"><strong>🤳 Verificar identidad con foto del rostro</strong></div>
                   <div className="small">Para el Firmante {iActivo + 1}{conRostro.length > (fActivo?.pedirRostro ? 1 : 0) ? ` (también: ${conRostro.filter((i) => i !== iActivo).map((i) => `Firmante ${i + 1}`).join(", ")})` : ""}: antes de firmar se toma una foto del rostro, tipo perfil, con la cámara frontal. <strong>Solo con la cámara, en el momento: no podrá subir una foto guardada.</strong> La foto va en la hoja de evidencias del PDF.
                     {fActivo?.pedirRostro && fActivo?.pedirDni
                       ? " ✓ Combinada con el DNI: la hoja muestra el rostro junto al DNI para compararlos, además de la firma en papel y la huella."
@@ -1310,7 +1277,7 @@ function QuienFirma({ puedeVarios, alElegir, alDespues }: { puedeVarios: boolean
           {opcion("otros", "👥", "Otras personas", "Marco dónde firma cada una y les envío su enlace por WhatsApp o correo.")}
           {opcion("ambos", "✍️👥", "Yo y otras personas", puedeVarios
             ? "Firmo yo y también envío el documento a otras personas."
-            : "Tu plan actual permite un solo firmante por documento.", !puedeVarios)}
+            : "Este documento admite un solo firmante.", !puedeVarios)}
         </div>
         <div className="quienFirmaDespues"><button type="button" className="enlace" onClick={despues}>Decidir después</button></div>
       </section>

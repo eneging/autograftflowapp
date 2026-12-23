@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { TARIFAS, alcanzaPara, costoEnvio, formatoPrecio, type Tarifas } from "./tarifas";
+
+// Los mismos casos que prueba Laravel (tests/Feature/SaldoTest.php): la página y el servidor deben cobrar lo mismo.
+describe("tarifas", () => {
+  const t: Tarifas = {
+    ...TARIFAS,
+    firmantesIncluidos: 5,
+    cobros: {
+      ...TARIFAS.cobros,
+      envio: { ...TARIFAS.cobros.envio, monto: 0.5 },
+      firmanteExtra: { ...TARIFAS.cobros.firmanteExtra, monto: 0.1 },
+      envioVarios: { ...TARIFAS.cobros.envioVarios, monto: 0.3 },
+    },
+  };
+
+  it("un envío incluye hasta 5 firmantes y cada uno adicional suma su tarifa", () => {
+    expect(costoEnvio(1, false, t)).toBe(0.5);
+    expect(costoEnvio(5, false, t)).toBe(0.5);
+    expect(costoEnvio(6, false, t)).toBe(0.6);
+    expect(costoEnvio(7, false, t)).toBe(0.7);
+    expect(costoEnvio(20, false, t)).toBe(2);
+  });
+
+  it("el envío a varios usa su propia tarifa por destinatario", () => {
+    expect(costoEnvio(1, true, t)).toBe(0.3);
+    expect(costoEnvio(7, true, t)).toBe(0.5);
+  });
+
+  it("sin errores de coma flotante (0.1 + 0.2)", () => {
+    expect(costoEnvio(8, false, t)).toBe(0.8);
+    expect(alcanzaPara(0.3, 0.1)).toBe(3);
+  });
+
+  it("cuántos usos alcanzan con un saldo", () => {
+    expect(alcanzaPara(5, 0.5)).toBe(10);
+    expect(alcanzaPara(4.99, 0.5)).toBe(9);
+    expect(alcanzaPara(0, 0.5)).toBe(0);
+    expect(alcanzaPara(5, 0)).toBe(0);
+  });
+
+  it("formato del precio según la moneda", () => {
+    expect(formatoPrecio(0.5, "PEN")).toBe("S/ 0.50");
+    expect(formatoPrecio(1500, "CLP")).toBe("$ 1500");
+    expect(formatoPrecio(3, "XYZ")).toBe("XYZ 3.00");
+  });
+
+  it("el bono de bienvenida y las recargas son coherentes", () => {
+    expect(TARIFAS.bienvenida.monto).toBeGreaterThan(0);
+    expect(TARIFAS.recargas.minimo).toBeLessThanOrEqual(Math.min(...TARIFAS.recargas.montos));
+    expect(TARIFAS.recargas.maximo).toBeGreaterThanOrEqual(Math.max(...TARIFAS.recargas.montos));
+  });
+});

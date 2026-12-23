@@ -14,14 +14,14 @@ Consulta: 22 de octubre de 2026. Son principios de diseño, no una garantía de 
 
 ## Maqueta implementada
 
-1. Portada con beneficio concreto, botón «Empezar gratis» y alternativa sin cuenta. Se mantienen los límites del catálogo compartido.
+1. Portada con beneficio concreto y botón «Empezar gratis» (el acceso sin cuenta se retiró el 22 de diciembre de 2026). Los montos salen de `resources/shared/tarifas.json`.
 2. Documento ilustrativo identificado como ejemplo, sin testimonios, cifras de clientes ni actividad ficticia presentada como real.
 3. Demostración manual de tres pasos. Cambia mediante botones y permite explorar el proceso antes de registrarse; no sube documentos ni envía mensajes.
-4. Resumen del plan gratuito y acceso a la comparación de planes en su ruta existente. La portada se puede leer sin esperar la API del catálogo.
+4. Resumen del modelo de saldo (bono de bienvenida y costo por envío) y enlace a `/tarifas`. La portada se puede leer sin esperar la API.
 5. Preguntas frecuentes desplegables antes del registro.
 6. Orientación junto a la subida del primer documento en el panel vacío.
 7. Navegación por teclado, enlace para saltar al contenido, foco visible, avisos de la demostración y estilos adaptados a móvil y tema oscuro.
-8. Error recuperable al cargar el catálogo en la página de planes.
+8. La tabla de tarifas no depende de la API: viene incluida en la página.
 
 ## Evaluación recomendada
 

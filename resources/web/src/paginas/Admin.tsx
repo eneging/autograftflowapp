@@ -4,7 +4,6 @@ import { formatoMonto } from "../../../shared/calculos";
 import type { Estado } from "../../../shared/esquema";
 import { api, ErrorApi, urlPdf, type FilaAdmin } from "../api";
 import { EstadoInsignia, fechaHora } from "../componentes/Estado";
-import { PLANES, type IdPlan } from "../../../shared/planes";
 
 const CLAVE = "reembolso-admin";
 const leerClave = () => {
@@ -98,58 +97,85 @@ export function Admin() {
 }
 
 interface FilaCuenta {
-  id: number; nombre: string; email: string | null; plan: string; nombrePlan: string; vence: string | null;
-  creditos: number; documentos: number; usadosMes: number; usuarios: number; pagado: number; creadoEn: string;
+  id: number; nombre: string; email: string | null; saldo: number; bonos: number;
+  documentos: number; usuarios: number; gastadoMes: number; pagado: number; creadoEn: string;
 }
 
-/** Clientes de la plataforma: plan, uso y activación manual de planes (pagos por transferencia, Yape, Plin…). */
+/** Envía una acción de administración (con la contraseña) y devuelve el JSON o lanza el mensaje de error del servidor. */
+async function accionAdmin<T>(clave: string, ruta: string, cuerpo?: unknown): Promise<T> {
+  const r = await fetch(ruta, cuerpo === undefined ? { headers: { "x-admin-password": clave } } : {
+    method: "POST", headers: { "x-admin-password": clave, "Content-Type": "application/json", "X-AutograFlow": "1" }, body: JSON.stringify(cuerpo),
+  });
+  const datos = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error([datos.error, ...Object.values((datos.campos ?? {}) as Record<string, string>)].filter(Boolean).join(": ") || "No se pudo completar.");
+  return datos as T;
+}
+
+/**
+ * Clientes de la plataforma: saldo, bonos y uso; recargas manuales (Yape, Plin, transferencia), ajustes con motivo y
+ * el cierre de las suscripciones del Básico que quedaron de cuando había planes.
+ */
 function CuentasAdmin({ clave }: { clave: string }) {
-  const [cuentas, setCuentas] = useState<FilaCuenta[] | null>(null);
+  const [datos, setDatos] = useState<{ suscripcionesAbiertas: number; cuentas: FilaCuenta[] } | null>(null);
   const [error, setError] = useState("");
-  const [eleccion, setEleccion] = useState<Record<number, string>>({});
+  const [cerrando, setCerrando] = useState(false);
   const cargar = async () => {
-    try {
-      const r = await fetch("/api/admin/cuentas", { headers: { "x-admin-password": clave } });
-      if (!r.ok) throw new Error((await r.json()).error);
-      setCuentas(await r.json());
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    try { setDatos(await accionAdmin(clave, "/api/admin/cuentas")); setError(""); }
+    catch (e) { setError((e as Error).message); }
   };
   useEffect(() => { cargar(); }, [clave]);
 
-  async function activar(c: FilaCuenta) {
-    const producto = eleccion[c.id] ?? "profesional";
-    const p = PLANES[producto as IdPlan]?.nombre ?? producto;
-    if (!confirm(`¿Activar el plan ${p} a ${c.nombre}? Hazlo solo si ya recibiste el pago.`)) return;
-    const r = await fetch(`/api/admin/cuentas/${c.id}/activar`, {
-      method: "POST", headers: { "x-admin-password": clave, "Content-Type": "application/json", "X-AutograFlow": "1" }, body: JSON.stringify({ producto }),
-    });
-    if (!r.ok) return alert((await r.json()).error);
-    cargar();
+  async function recargar(c: FilaCuenta) {
+    const texto = prompt(`Recarga manual para ${c.nombre} (monto recibido por Yape, Plin o transferencia). Hazlo solo si ya recibiste el pago:`, "10");
+    if (texto === null) return;
+    try { await accionAdmin(clave, `/api/admin/cuentas/${c.id}/recarga`, { monto: Number(texto.replace(",", ".")) }); cargar(); }
+    catch (e) { alert((e as Error).message); }
+  }
+  async function ajustar(c: FilaCuenta) {
+    const texto = prompt(`Ajuste de saldo para ${c.nombre}: monto a sumar (negativo para descontar):`, "");
+    if (!texto) return;
+    const motivo = prompt("Motivo del ajuste (queda en sus movimientos):", "");
+    if (!motivo) return;
+    try { await accionAdmin(clave, `/api/admin/cuentas/${c.id}/ajuste`, { monto: Number(texto.replace(",", ".")), motivo }); cargar(); }
+    catch (e) { alert((e as Error).message); }
+  }
+  async function cerrarSuscripciones() {
+    if (!confirm("¿Cancelar en Mercado Pago todas las suscripciones del plan Básico que siguen abiertas? Ya no hay planes: no se les volverá a cobrar.")) return;
+    setCerrando(true);
+    try {
+      const r = await accionAdmin<{ cerradas: number; quedan: number }>(clave, "/api/admin/suscripciones/cerrar", {});
+      alert(`Se cerraron ${r.cerradas}.${r.quedan ? ` Quedan ${r.quedan}: vuelve a intentarlo más tarde.` : ""}`);
+      cargar();
+    } catch (e) { alert((e as Error).message); }
+    finally { setCerrando(false); }
   }
 
+  const cuentas = datos?.cuentas;
   return (
     <>
-      <div className="titulo-pagina"><h1>Cuentas de AutograFlow</h1><p>{cuentas ? `${cuentas.length} cliente(s)` : "Cargando…"}</p></div>
+      <div className="titulo-pagina"><h1>Cuentas de AutograFlow</h1><p>{cuentas ? `${cuentas.length} cliente(s) · saldo total ${cuentas.reduce((a, c) => a + c.saldo, 0).toFixed(2)}` : "Cargando…"}</p></div>
       {error && <div className="alerta error-bloque">{error}</div>}
+      {!!datos?.suscripcionesAbiertas && (
+        <div className="alerta">
+          Quedan <strong>{datos.suscripcionesAbiertas}</strong> suscripción(es) del plan Básico abiertas en Mercado Pago.{" "}
+          <button type="button" className="boton-texto" disabled={cerrando} onClick={cerrarSuscripciones}>{cerrando ? "Cerrando…" : "Cerrar suscripciones antiguas"}</button>
+        </div>
+      )}
       <div className="tarjeta tabla-envoltura">
         <table>
-          <thead><tr><th>Cliente</th><th>Plan</th><th className="num">Usuarios</th><th className="num">Este mes</th><th className="num">Créditos</th><th className="num">Pagado</th><th>Activar manualmente</th></tr></thead>
+          <thead><tr><th>Cliente</th><th className="num">Saldo</th><th className="num">Bonos</th><th className="num">Gastado este mes</th><th className="num">Documentos</th><th className="num">Recargado</th><th>Acciones</th></tr></thead>
           <tbody>
             {cuentas?.map((c) => (
               <tr key={c.id}>
-                <td><strong>{c.nombre}</strong><div className="nota">{c.email} · desde {fechaHora(c.creadoEn)}</div></td>
-                <td>{c.nombrePlan}{c.vence && <div className="nota">vence {fechaHora(c.vence)}</div>}</td>
-                <td className="num">{c.usuarios}</td>
-                <td className="num">{c.usadosMes}</td>
-                <td className="num">{c.creditos}</td>
+                <td><strong>{c.nombre}</strong><div className="nota">{c.email} · {c.usuarios} usuario(s) · desde {fechaHora(c.creadoEn)}</div></td>
+                <td className="num">{c.saldo.toFixed(2)}</td>
+                <td className="num">{c.bonos.toFixed(2)}</td>
+                <td className="num">{c.gastadoMes.toFixed(2)}</td>
+                <td className="num">{c.documentos}</td>
                 <td className="num">{c.pagado.toFixed(2)}</td>
                 <td>
-                  <select value={eleccion[c.id] ?? "profesional"} onChange={(e) => setEleccion({ ...eleccion, [c.id]: e.target.value })}>
-                    {Object.values(PLANES).filter((p) => p.precio > 0).map((p) => <option key={p.id} value={p.id}>{p.nombre} ({p.dias ? `${p.dias} días` : `+${p.creditos} documentos`})</option>)}
-                  </select>{" "}
-                  <button type="button" className="boton-texto" onClick={() => activar(c)}>Activar</button>
+                  <button type="button" className="boton-texto" onClick={() => recargar(c)}>Recarga manual</button>{" "}
+                  <button type="button" className="boton-texto" onClick={() => ajustar(c)}>Ajuste</button>
                 </td>
               </tr>
             ))}

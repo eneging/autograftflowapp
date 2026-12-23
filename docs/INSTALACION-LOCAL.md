@@ -267,7 +267,7 @@ Direcciones útiles:
 
 | Dirección | Qué es |
 |---|---|
-| http://localhost:8000 | Portada y planes |
+| http://localhost:8000 | Portada (y /tarifas) |
 | http://localhost:8000/admin | Panel de administración (usa `ADMIN_PASSWORD`) |
 | http://localhost:8000/verificar | Verificación pública de documentos |
 | http://localhost/phpmyadmin | Base de datos (requiere Apache encendido en XAMPP) |

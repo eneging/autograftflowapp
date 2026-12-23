@@ -3,8 +3,10 @@ import { Link } from "react-router-dom";
 import {
   esComprobante, faltantes, leerComprobante, limpiarLineas, lineasDeTexto, ordenarLineas, type DatosComprobante, type LineaOcr,
 } from "../../../../shared/exTrae";
+import { formatoPrecio, TARIFAS } from "../../../../shared/tarifas";
 import { CargaLogo } from "../../componentes/CargaLogo";
-import { plataforma, type TextoExTrae } from "../api";
+import { ErrorApi, plataforma, type TextoExTrae } from "../api";
+import { EnlaceRecargar } from "../Saldo";
 import { usarSesion } from "../sesion";
 import { leerImagen } from "./ocr";
 import { CamaraEscaner, type Captura } from "../pdf/EscanerCamara";
@@ -13,7 +15,8 @@ import "./ex-trae.css";
 /*
  * EX-Trae (FlowApp): de una foto al texto. Lee cualquier imagen; si es una boleta o factura, además llena sus datos.
  * «Enviar texto al ordenador»: el texto llega a los demás dispositivos con la misma cuenta (la bandeja consulta cada
- * pocos segundos mientras la página está a la vista).
+ * pocos segundos mientras la página está a la vista). Leer la foto es gratis (se hace en el dispositivo); enviar el texto
+ * descuenta la tarifa «exTrae» del saldo.
  */
 const CADA_MS = 2500;
 const esCelular = () => matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 820;
@@ -51,8 +54,10 @@ const datosComoTexto = (d: Record<string, string>) =>
   CAMPOS.filter((c) => d[c.k]).map((c) => `${c.etiqueta}: ${c.k === "total" || c.k === "igv" ? `${d.moneda === "USD" ? "US$" : "S/"} ` : ""}${d[c.k]}`).join("\n");
 
 export default function ExTrae() {
-  const { usuario } = usarSesion();
+  const { usuario, recargar } = usarSesion();
   const celular = useRef(esCelular()).current;
+  // Error 402 del último envío (saldo insuficiente): muestra «Recargar saldo».
+  const [sinSaldo, setSinSaldo] = useState<ErrorApi | null>(null);
   const [imagen, setImagen] = useState<{ archivo: File; url: string } | null>(null);
   const [leyendo, setLeyendo] = useState<{ avance: number; etapa: string } | null>(null);
   const [texto, setTexto] = useState("");
@@ -118,12 +123,15 @@ export default function ExTrae() {
   async function enviar() {
     if (!texto.trim()) return;
     setEnvio("enviando");
+    setSinSaldo(null);
     try {
       const d = modo === "comprobante" && datos ? Object.fromEntries(Object.entries(datos).filter(([, v]) => v)) : null;
       await plataforma.enviarTexto(texto, d, `${celular ? "Celular" : "Computadora"}|${miDispositivo}`);
       setEnvio("enviado");
+      recargar(); // el saldo de la barra superior
     } catch (e) {
       setEnvio("no");
+      setSinSaldo(e instanceof ErrorApi && e.saldo ? e : null);
       avisar((e as Error).message || "No se pudo enviar.", "error");
     }
   }
@@ -137,7 +145,7 @@ export default function ExTrae() {
 
   return (
     <div className={`etPagina ${celular ? "etCelular" : ""}`}>
-      {usuario?.invitado && <p className="etNota">Estás sin cuenta: cada dispositivo es una sesión distinta, así que los textos no pasan de uno a otro. <Link to="/registro">Crea tu cuenta gratis</Link> y entra con ella en el celular y en el ordenador.</p>}
+      {usuario?.invitado && <p className="etNota">Estás sin cuenta: leer el texto de una foto funciona, pero para enviarlo a otro dispositivo <Link to="/registro">crea tu cuenta gratis</Link> y entra con ella en el celular y en el ordenador.</p>}
       {!celular && <Bandeja />}
 
       <div className="etTrabajo">
@@ -189,6 +197,8 @@ export default function ExTrae() {
                 <button type="button" className="primary etBotonEnviar" disabled={envio === "enviando"} onClick={enviar}>
                   {envio === "enviando" ? "Enviando…" : celular ? "📤 Enviar texto al ordenador" : "📤 Enviar a mis otros dispositivos"}
                 </button>
+                <small>Cuesta {formatoPrecio(TARIFAS.cobros.exTrae.monto, usuario?.moneda ?? "PEN")} de tu saldo. Leer la foto es gratis.</small>
+                {sinSaldo && <EnlaceRecargar error={sinSaldo} />}
               </>}
             </div>
           )}

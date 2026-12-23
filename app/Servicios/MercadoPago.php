@@ -10,8 +10,8 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
- * Cobros con Mercado Pago (Checkout Pro). El cliente paga en la página segura de Mercado Pago;
- * el plan se entrega solo cuando el propio Mercado Pago confirma que el pago fue aprobado
+ * Recargas de saldo con Mercado Pago (Checkout Pro). El cliente paga en la página segura de Mercado Pago;
+ * el saldo se acredita solo cuando el propio Mercado Pago confirma que el pago fue aprobado
  * por el monto y la moneda correctos.
  */
 class MercadoPago
@@ -21,14 +21,19 @@ class MercadoPago
         return config('autograflow.mercadopago.token') !== '';
     }
 
-    private static function api(string $metodo, string $ruta, array $cuerpo = [], ?string $idempotencia = null): array
+    /** Llamada a la API de Mercado Pago (la usan también las suscripciones antiguas, que se cierran con PUT). */
+    public static function api(string $metodo, string $ruta, array $cuerpo = [], ?string $idempotencia = null): array
     {
         $c = config('autograflow.mercadopago');
         $peticion = Http::timeout(30)->withToken($c['token'])->acceptJson();
         if ($idempotencia) {
             $peticion = $peticion->withHeaders(['X-Idempotency-Key' => $idempotencia]);
         }
-        $r = $metodo === 'POST' ? $peticion->post($c['api'].$ruta, $cuerpo) : $peticion->get($c['api'].$ruta, $cuerpo);
+        $r = match ($metodo) {
+            'POST' => $peticion->post($c['api'].$ruta, $cuerpo),
+            'PUT' => $peticion->put($c['api'].$ruta, $cuerpo),
+            default => $peticion->get($c['api'].$ruta, $cuerpo),
+        };
         if (! $r->successful()) {
             throw new RuntimeException("Mercado Pago respondió {$r->status()}: ".Str::limit($r->body(), 300));
         }
@@ -45,26 +50,40 @@ class MercadoPago
         return $ref && preg_match('/^af-(\d+)$/', $ref, $m) ? (int) $m[1] : null;
     }
 
-    /** Crea el pago pendiente y la preferencia de Checkout Pro; devuelve la URL donde el cliente paga. */
-    public static function crearPago(User $u, string $idProducto): array
+    /** Comprueba el monto de una recarga (mínimo, máximo y a lo más 2 decimales) y lo devuelve en centavos. */
+    public static function montoRecarga(mixed $monto): int
     {
-        $p = Planes::producto($idProducto) ?? throw new ErrorUso('Ese plan no existe');
-        if (Suscripciones::esSuscripcion($idProducto)) {
-            throw new ErrorUso("El plan {$p['plan']['nombre']} es una suscripción mensual: suscríbete desde la página de planes.");
+        $r = Saldo::tarifas()['recargas'];
+        if (! is_numeric($monto) || ! preg_match('/^\d+(\.\d{1,2})?$/', (string) $monto)) {
+            throw new ErrorUso('Escribe un monto válido, por ejemplo 20 o 12.50', 400, ['monto' => 'Monto inválido']);
         }
+        $centavos = Saldo::centavos($monto);
+        if ($centavos < Saldo::centavos($r['minimo']) || $centavos > Saldo::centavos($r['maximo'])) {
+            throw new ErrorUso('Puedes recargar desde '.Saldo::texto(Saldo::centavos($r['minimo'])).' hasta '.Saldo::texto(Saldo::centavos($r['maximo'])).'.', 400,
+                ['monto' => 'Fuera del rango permitido']);
+        }
+        return $centavos;
+    }
+
+    /** Crea la recarga pendiente y la preferencia de Checkout Pro; devuelve la URL donde el cliente paga. */
+    public static function crearRecarga(User $u, mixed $monto): array
+    {
+        $centavos = self::montoRecarga($monto);
         if (! self::activo()) {
-            throw new ErrorUso('Los pagos en línea todavía no están activados. Escríbenos y activamos tu plan manualmente.', 503);
+            throw new ErrorUso('Los pagos en línea todavía no están activados. Escríbenos y recargamos tu saldo manualmente (Yape, Plin o transferencia).', 503);
         }
         $moneda = config('autograflow.moneda');
+        $titulo = 'Recarga de saldo — '.Saldo::texto($centavos);
+        $precio = Saldo::soles($centavos);
         $pagoId = DB::table('pagos')->insertGetId([
-            'cuenta_id' => $u->cuenta_id, 'user_id' => $u->id, 'producto' => $idProducto, 'titulo' => $p['titulo'],
-            'monto' => $p['precio'], 'moneda' => $moneda, 'created_at' => now(), 'updated_at' => now(),
+            'cuenta_id' => $u->cuenta_id, 'user_id' => $u->id, 'producto' => 'recarga', 'titulo' => $titulo,
+            'monto' => $precio, 'moneda' => $moneda, 'created_at' => now(), 'updated_at' => now(),
         ]);
         $base = rtrim(config('app.url'), '/');
         $vuelta = "{$base}/app/pago?pago={$pagoId}";
         $segura = str_starts_with($base, 'https://');
         $pref = self::api('POST', '/checkout/preferences', [
-            'items' => [['id' => $idProducto, 'title' => $p['titulo'], 'quantity' => 1, 'unit_price' => $p['precio'], 'currency_id' => $moneda]],
+            'items' => [['id' => 'recarga', 'title' => $titulo, 'quantity' => 1, 'unit_price' => $precio, 'currency_id' => $moneda]],
             'payer' => ['email' => $u->email, 'name' => $u->name],
             'external_reference' => self::referencia($pagoId),
             'back_urls' => ['success' => $vuelta, 'failure' => $vuelta, 'pending' => $vuelta],
@@ -100,10 +119,7 @@ class MercadoPago
         } elseif (in_array($estado, ['rejected', 'cancelled', 'refunded', 'charged_back'], true)) {
             if (in_array($estado, ['cancelled', 'refunded', 'charged_back'], true)
                 && $pago->aplicado_en && (string) $pago->mp_pago_id === (string) ($pmp['id'] ?? '')) {
-                DB::transaction(function () use ($pago) {
-                    DB::table('pagos')->where('id', $pago->id)->update(['estado' => 'cancelado', 'updated_at' => now()]);
-                    Referidos::anularPago($pago->id);
-                }, 3);
+                self::revertir($pago->id);
             }
             DB::table('pagos')->where('id', $pagoId)->whereNull('aplicado_en')
                 ->update(['estado' => $estado === 'rejected' ? 'rechazado' : 'cancelado', 'mp_pago_id' => (string) $pmp['id'], 'updated_at' => now()]);
@@ -111,10 +127,13 @@ class MercadoPago
         return $pagoId;
     }
 
-    /** Marca el pago como aprobado y entrega lo comprado. Idempotente: si el aviso llega dos veces, se aplica una sola. */
+    /**
+     * Marca el pago como aprobado y acredita su monto al saldo. Idempotente: si el aviso llega dos veces, se aplica una sola.
+     * Un pago de un plan antiguo que se aprueba después del cambio también se acredita como saldo (es lo que la persona pagó).
+     */
     public static function aplicar(int $pagoId, ?string $mpPagoId): bool
     {
-        $aplicado = DB::transaction(function () use ($pagoId, $mpPagoId) {
+        return DB::transaction(function () use ($pagoId, $mpPagoId) {
             $cambiados = DB::table('pagos')->where('id', $pagoId)->whereNull('aplicado_en')->update([
                 'estado' => 'aprobado', 'mp_pago_id' => $mpPagoId ?? DB::raw('mp_pago_id'), 'aplicado_en' => now(), 'updated_at' => now(),
             ]);
@@ -122,18 +141,18 @@ class MercadoPago
                 return false;
             }
             $pago = DB::table('pagos')->find($pagoId);
-            Planes::entregar((int) $pago->cuenta_id, $pago->producto);
+            Saldo::acreditar((int) $pago->cuenta_id, (int) $pago->user_id, Saldo::centavos($pago->monto), 'recarga', $pago->titulo, "pago:{$pagoId}", "pago:{$pagoId}");
             Referidos::pagoAprobado($pago);
             return true;
         }, 3);
-        // Al pasar a Profesional o Empresarial ya no tiene sentido seguir cobrando el Básico mensual.
-        if ($aplicado) {
-            $cuentaId = (int) DB::table('pagos')->where('id', $pagoId)->value('cuenta_id');
-            if (in_array(Planes::vigenteDe($cuentaId), ['profesional', 'empresarial'], true)) {
-                Suscripciones::reemplazarPorPlan($cuentaId);
-            }
-        }
-        return $aplicado;
+    }
+
+    /** Pago ya acreditado que se reembolsó, canceló o tuvo contracargo: se descuenta del saldo lo que quede y se anulan sus bonos. */
+    public static function revertir(int $pagoId): void
+    {
+        DB::table('pagos')->where('id', $pagoId)->update(['estado' => 'cancelado', 'updated_at' => now()]);
+        Saldo::revertirRecarga($pagoId, "Recarga revertida por Mercado Pago (pago #{$pagoId})");
+        Referidos::anularPago($pagoId);
     }
 
     /** Al volver de Mercado Pago: busca el pago por su referencia (sirve aunque el aviso no haya llegado todavía). */
@@ -181,15 +200,16 @@ class MercadoPago
         ];
     }
 
-    /** Activación manual (transferencia, Yape, Plin…): se registra como pago «manual» y se aplica. */
-    public static function activarManual(int $cuentaId, string $idProducto): void
+    /** Recarga manual (transferencia, Yape, Plin…) desde la administración: queda como pago «manual», con comprobante, y se acredita. */
+    public static function recargaManual(int $cuentaId, mixed $monto): int
     {
-        $p = Planes::producto($idProducto) ?? throw new ErrorUso('Ese plan no existe');
+        $centavos = self::montoRecarga($monto);
         $u = DB::table('users')->where('cuenta_id', $cuentaId)->orderBy('id')->first() ?? throw new ErrorUso('Cuenta no encontrada', 404);
         $id = DB::table('pagos')->insertGetId([
-            'cuenta_id' => $cuentaId, 'user_id' => $u->id, 'producto' => $idProducto, 'titulo' => $p['titulo'], 'monto' => $p['precio'],
-            'moneda' => config('autograflow.moneda'), 'medio' => 'manual', 'created_at' => now(), 'updated_at' => now(),
+            'cuenta_id' => $cuentaId, 'user_id' => $u->id, 'producto' => 'recarga', 'titulo' => 'Recarga de saldo — '.Saldo::texto($centavos),
+            'monto' => Saldo::soles($centavos), 'moneda' => config('autograflow.moneda'), 'medio' => 'manual', 'created_at' => now(), 'updated_at' => now(),
         ]);
         self::aplicar($id, null);
+        return $id;
     }
 }

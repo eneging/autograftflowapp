@@ -4,9 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Servicios\ErrorUso;
-use App\Servicios\Equipo;
-use App\Servicios\Planes;
 use App\Servicios\Referidos;
+use App\Servicios\Saldo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -23,12 +22,15 @@ class AuthController extends Controlador
         $c = DB::table('cuentas')->find($u->cuenta_id);
         $invitado = (bool) ($c->invitado ?? false);
         return ['id' => $u->id, 'cuentaId' => $u->cuenta_id, 'nombre' => $u->name, 'email' => $invitado ? '' : $u->email, 'cuenta' => $c->nombre,
-            'plan' => Planes::vigenteDe($c->id), 'titular' => Equipo::titularId($c->id) === $u->id, 'invitado' => $invitado, 'avatar' => $u->avatar,
+            'saldo' => Saldo::soles(Saldo::disponible($c->id)['total']), 'moneda' => config('autograflow.moneda'), 'invitado' => $invitado, 'avatar' => $u->avatar,
             'guia' => ['estado' => $u->guia_estado ?? 'pendiente', 'paso' => (int) ($u->guia_paso ?? 1),
                 'documentoId' => $u->guia_documento_id ? (int) $u->guia_documento_id : null]];
     }
 
-    /** Cookie (cifrada por Laravel) con el usuario invitado de este navegador: así su cupo diario no se reinicia al volver a entrar. */
+    /**
+     * Cookie de las antiguas cuentas de invitado («entrar sin cuenta», ya retirado): se borra al crear la cuenta.
+     * Quien todavía tenga una sesión de invitado puede crear su cuenta y conserva sus documentos.
+     */
     private const COOKIE_INVITADO = 'af_invitado';
 
     public static function esInvitado(?User $u): bool
@@ -49,71 +51,36 @@ class AuthController extends Controlador
         $d = $this->validar([...$r->all(), 'email' => strtolower(trim((string) $r->input('email')))], [
             'nombre' => 'required|string|min:2|max:120', 'empresa' => 'nullable|string|max:120',
             'email' => 'required|email|max:160', 'clave' => 'required|string|min:8|max:200',
-            'acepto' => 'accepted', 'codigoEquipo' => 'nullable|string|max:20', 'codigoReferido' => 'nullable|string|max:20',
+            'acepto' => 'accepted', 'codigoReferido' => 'nullable|string|max:20',
         ], ['acepto.*' => 'Debes aceptar los Términos y Condiciones y la Política de Privacidad', 'nombre.*' => 'Escribe tu nombre', 'email.*' => 'Correo inválido', 'clave.min' => 'La contraseña debe tener al menos 8 caracteres']);
         $this->limitar('registro:'.$r->ip());
-        if (! empty($d['codigoEquipo']) && ! empty($d['codigoReferido'])) {
-            throw new ErrorUso('El referido es para una cuenta nueva, no para unirse a una organización existente.', 400,
-                ['codigoReferido' => 'Quita este código para unirte a tu organización.']);
-        }
         if (User::where('email', $d['email'])->exists()) {
             throw new ErrorUso('Ya existe una cuenta con ese correo', 409, ['email' => 'Ya registrado']);
         }
-        // Quien entró sin cuenta y ahora la crea conserva sus documentos: su cuenta de invitado pasa a ser la suya.
+        // Quien todavía tiene una sesión de invitado (acceso sin cuenta ya retirado) conserva sus documentos: su cuenta pasa a ser la suya.
         $actual = $r->user();
-        if (self::esInvitado($actual) && trim($d['codigoEquipo'] ?? '') === '') {
+        if (self::esInvitado($actual)) {
             DB::transaction(function () use ($actual, $d) {
                 DB::table('cuentas')->where('id', $actual->cuenta_id)->update(['nombre' => trim($d['empresa'] ?? '') ?: trim($d['nombre']), 'invitado' => false, 'updated_at' => now()]);
                 $actual->forceFill(['name' => trim($d['nombre']), 'email' => $d['email'], 'password' => $d['clave'], 'terminos_aceptados_en' => now(), 'remember_token' => Str::random(60)])->save();
                 Referidos::asociar((int) $actual->cuenta_id, $d['codigoReferido'] ?? '', $d['email']);
+                Saldo::bienvenida((int) $actual->cuenta_id);
             });
             Auth::login($actual, true);
             $r->session()->regenerate();
             return response()->json(['ok' => true], 201)->withoutCookie(self::COOKIE_INVITADO);
         }
         $u = DB::transaction(function () use ($d) {
-            // Con código de organización (plan Empresarial) se une a esa cuenta; si no, crea la suya.
-            $cuenta = trim($d['codigoEquipo'] ?? '') !== '' ? Equipo::cuentaPorCodigo($d['codigoEquipo'])
-                : DB::table('cuentas')->insertGetId(['nombre' => trim($d['empresa'] ?? '') ?: $d['nombre'], 'created_at' => now(), 'updated_at' => now()]);
+            $cuenta = DB::table('cuentas')->insertGetId(['nombre' => trim($d['empresa'] ?? '') ?: $d['nombre'], 'created_at' => now(), 'updated_at' => now()]);
             $u = User::create(['cuenta_id' => $cuenta, 'name' => trim($d['nombre']), 'email' => $d['email'], 'password' => $d['clave']]);
             $u->forceFill(['terminos_aceptados_en' => now()])->save();
             Referidos::asociar((int) $cuenta, $d['codigoReferido'] ?? '', $d['email']);
+            Saldo::bienvenida((int) $cuenta);
             return $u;
         });
         Auth::login($u, true);
         $r->session()->regenerate();
         return response()->json(['ok' => true], 201);
-    }
-
-    /**
-     * «Entrar sin cuenta»: reglas de Gratis (2 documentos diarios) con 1 firmante por documento.
-     * Hay que aceptar Términos y Privacidad en cada entrada. Se reutiliza el invitado de este navegador (cookie cifrada)
-     * para que salir y volver a entrar no regale documentos. La sesión no se recuerda al cerrar el navegador.
-     */
-    public function invitado(Request $r)
-    {
-        $this->validar($r->all(), ['acepto' => 'accepted'],
-            ['acepto.*' => 'Debes confirmar que has leído y aceptas los Términos y Condiciones y la Política de Privacidad para continuar.']);
-        $this->limitar('invitado:'.$r->ip());
-        $u = $r->user();
-        if ($u && ! self::esInvitado($u)) {
-            throw new ErrorUso('Ya iniciaste sesión con tu cuenta.', 409);
-        }
-        if (! $u) {
-            $id = (int) $r->cookie(self::COOKIE_INVITADO);
-            $u = $id ? User::find($id) : null;
-            if (! self::esInvitado($u)) {
-                $u = DB::transaction(function () {
-                    $cuenta = DB::table('cuentas')->insertGetId(['nombre' => 'Invitado', 'invitado' => true, 'created_at' => now(), 'updated_at' => now()]);
-                    return User::create(['cuenta_id' => $cuenta, 'name' => 'Invitado (sin cuenta)',
-                        'email' => 'invitado-'.Str::uuid().'@sin-cuenta.autograflow', 'password' => Str::random(40)]);
-                });
-            }
-        }
-        $u->forceFill(['terminos_aceptados_en' => now()])->save();
-        Auth::login($u);
-        $r->session()->regenerate();
-        return response()->json(['ok' => true])->cookie(self::COOKIE_INVITADO, (string) $u->id, 60 * 24 * 365);
     }
 
     public function ingresar(Request $r)

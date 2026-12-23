@@ -4,14 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Servicios\MercadoPago;
-use App\Servicios\Planes;
 use App\Servicios\Referidos;
+use App\Servicios\Saldo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
+/** Referidos con premios en saldo: S/ 2 al invitado en su primera recarga y S/ 3 al que invitó después de la espera. */
 class ReferidosTest extends TestCase
 {
     use RefreshDatabase;
@@ -23,10 +23,11 @@ class ReferidosTest extends TestCase
         return User::create(['cuenta_id' => $id, 'name' => 'Usuario de prueba', 'email' => $email, 'password' => 'clave-de-prueba']);
     }
 
-    private function pago(User $u, string $producto = 'profesional'): int
+    /** Recarga pendiente de la cuenta (se aprueba con MercadoPago::aplicar). */
+    private function pago(User $u, float $monto = 10): int
     {
-        return DB::table('pagos')->insertGetId(['cuenta_id' => $u->cuenta_id, 'user_id' => $u->id, 'producto' => $producto,
-            'titulo' => 'Compra de prueba', 'monto' => Planes::plan($producto)['precio'], 'moneda' => 'PEN', 'created_at' => now(), 'updated_at' => now()]);
+        return DB::table('pagos')->insertGetId(['cuenta_id' => $u->cuenta_id, 'user_id' => $u->id, 'producto' => 'recarga',
+            'titulo' => 'Recarga de prueba', 'monto' => $monto, 'moneda' => 'PEN', 'created_at' => now(), 'updated_at' => now()]);
     }
 
     private function referido(User $origen, string $email = 'nuevo@example.test'): User
@@ -34,6 +35,12 @@ class ReferidosTest extends TestCase
         $u = $this->cuenta($email);
         Referidos::asociar($u->cuenta_id, Referidos::codigo($origen->cuenta_id), $email);
         return $u;
+    }
+
+    /** Bonos vigentes de la cuenta, en centavos. */
+    private function bonos(User $u): int
+    {
+        return Saldo::disponible($u->cuenta_id)['bonos'];
     }
 
     public function test_codigo_unico_link_y_registro_con_atribucion_sin_premio_por_registrarse(): void
@@ -44,10 +51,11 @@ class ReferidosTest extends TestCase
         $this->assertNotSame($codigo, Referidos::codigo($this->cuenta('otro@example.test')->cuenta_id));
         $this->postJson('/api/auth/registro', ['nombre' => 'Nueva persona', 'empresa' => '', 'email' => 'nueva@example.test',
             'clave' => 'clave-nueva-prueba', 'acepto' => true, 'codigoReferido' => strtolower($codigo)], self::H)->assertCreated();
-        $this->assertDatabaseHas('referidos', ['referidor_id' => $origen->cuenta_id, 'estado' => 'registrado', 'documentos' => 0]);
-        $this->assertSame(0, Referidos::saldo($origen->cuenta_id));
+        $this->assertDatabaseHas('referidos', ['referidor_id' => $origen->cuenta_id, 'estado' => 'registrado', 'monto_referidor' => 0]);
+        $this->assertSame(0, Saldo::disponible($origen->cuenta_id)['total']);
         $this->actingAs($origen)->getJson('/api/cuenta/referidos', self::H)->assertOk()->assertJsonPath('codigo', $codigo)
-            ->assertJsonPath('registrados', 1)->assertJsonPath('historial.0.alias', 'Invitación #1')->assertJsonMissing(['email' => 'nueva@example.test']);
+            ->assertJsonPath('registrados', 1)->assertJsonPath('ganado', 0)->assertJsonPath('historial.0.alias', 'Invitación #1')
+            ->assertJsonMissing(['email' => 'nueva@example.test']);
     }
 
     public function test_enlace_usa_el_dominio_visitado_aunque_app_url_tenga_ngrok(): void
@@ -71,92 +79,96 @@ class ReferidosTest extends TestCase
         }
         $this->assertDatabaseCount('cuentas', 1);
         $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('bonos', 0);
     }
 
-    public function test_espera_14_dias_y_solo_primer_pago_aunque_webhook_se_repita(): void
+    public function test_invitado_recibe_su_bono_al_instante_y_el_que_invito_despues_de_14_dias_solo_por_la_primera_recarga(): void
     {
         $origen = $this->cuenta(); $nuevo = $this->referido($origen); $pago = $this->pago($nuevo);
         $this->assertTrue(MercadoPago::aplicar($pago, '123'));
         $this->assertFalse(MercadoPago::aplicar($pago, '123'));
+        // El invitado: su recarga y su bono de S/ 2
+        $this->assertSame(['saldo' => 1000, 'bonos' => 200, 'total' => 1200], Saldo::disponible($nuevo->cuenta_id));
+        // El que invitó: espera 14 días por si la recarga se reembolsa
         Referidos::acreditar($origen->cuenta_id);
-        $this->assertSame(0, Referidos::saldo($origen->cuenta_id));
-        $this->travel(13)->days(); Referidos::acreditar(); $this->assertSame(0, Referidos::saldo($origen->cuenta_id));
-        $this->travel(1)->days(); Referidos::acreditar(); $this->assertSame(3, Referidos::saldo($origen->cuenta_id));
-        MercadoPago::aplicar($this->pago($nuevo, 'empresarial'), '124'); Referidos::acreditar();
-        $this->assertSame(3, Referidos::saldo($origen->cuenta_id));
+        $this->assertSame(0, $this->bonos($origen));
+        $this->travel(13)->days(); Referidos::acreditar(); $this->assertSame(0, $this->bonos($origen));
+        $this->travel(1)->days(); Referidos::acreditar(); $this->assertSame(300, $this->bonos($origen));
+        // Una segunda recarga no vuelve a premiar a nadie
+        MercadoPago::aplicar($this->pago($nuevo, 50), '124'); Referidos::acreditar();
+        $this->assertSame(300, $this->bonos($origen));
+        $this->assertSame(200, $this->bonos($nuevo));
         $this->assertDatabaseCount('referidos', 1);
+        $this->actingAs($origen)->getJson('/api/cuenta/referidos', self::H)->assertJsonPath('ganado', 3)->assertJsonPath('conRecarga', 1)
+            ->assertJsonPath('historial.0.estado', 'acreditado')->assertJsonPath('historial.0.restante', 3);
     }
 
-    public function test_bonos_vencen_y_no_desbloquean_funciones_de_pago(): void
+    public function test_recarga_menor_al_minimo_no_premia_y_los_bonos_vencen(): void
     {
+        config(['referidos.recarga_minima' => 10]);
         $origen = $this->cuenta(); $nuevo = $this->referido($origen);
-        MercadoPago::aplicar($this->pago($nuevo, 'ocasional'), '200');
-        $this->travel(14)->days();
-        $estado = Planes::estado($origen->cuenta_id);
-        $this->assertSame('gratis', $estado['plan']);
-        $this->assertSame(1, $estado['creditosReferidos']);
-        $this->assertSame(0, $estado['creditos']);
-        $this->assertFalse($estado['selloHuella']);
-        $this->assertSame(2, $estado['firmantesPorDocumento']);
+        MercadoPago::aplicar($this->pago($nuevo, 5), '200');
+        $this->assertSame(0, $this->bonos($nuevo));
+        $this->assertDatabaseHas('referidos', ['referido_id' => $nuevo->cuenta_id, 'estado' => 'registrado']);
+        // La primera recarga que llega al mínimo sí cuenta
+        MercadoPago::aplicar($this->pago($nuevo, 10), '201');
+        $this->travel(14)->days(); Referidos::acreditar();
+        $this->assertSame(300, $this->bonos($origen));
+        // Vencen a los 90 días; el saldo recargado no vence
         $this->travel(90)->days();
-        $this->assertSame(0, Referidos::saldo($origen->cuenta_id));
+        $this->assertSame(0, $this->bonos($origen));
+        $this->assertSame(['saldo' => 1500, 'bonos' => 0, 'total' => 1500], Saldo::disponible($nuevo->cuenta_id));
     }
 
-    public function test_consumo_usa_cupo_luego_bono_y_conserva_creditos_comprados(): void
+    public function test_el_bono_de_referido_se_gasta_antes_que_el_saldo_recargado(): void
     {
         $origen = $this->cuenta(); $nuevo = $this->referido($origen);
-        MercadoPago::aplicar($this->pago($nuevo, 'ocasional'), '300'); $this->travel(14)->days();
-        DB::table('cuentas')->where('id', $origen->cuenta_id)->update(['creditos' => 4]);
-        $ids = [];
-        for ($i = 0; $i < 4; $i++) {
-            $ids[] = $id = DB::table('documentos')->insertGetId(['cuenta_id' => $origen->cuenta_id, 'user_id' => $origen->id,
-                'nombre' => 'PDF de prueba', 'archivo' => 'prueba.pdf', 'sha256_original' => str_repeat('a', 64), 'paginas' => '[]', 'created_at' => now(), 'updated_at' => now()]);
-            DB::transaction(fn () => Planes::consumirEnvio($origen->cuenta_id, $id, 1));
-        }
-        $this->assertSame(['plan', 'plan', 'referido', 'credito'], DB::table('consumos')->whereIn('documento_id', $ids)->orderBy('documento_id')->pluck('origen')->all());
-        $this->assertSame(3, (int) DB::table('cuentas')->where('id', $origen->cuenta_id)->value('creditos'));
-        $this->assertSame(0, Referidos::saldo($origen->cuenta_id));
+        MercadoPago::aplicar($this->pago($nuevo), '300');
+        Saldo::cobrar($nuevo->cuenta_id, $nuevo->id, 250, 'Prueba', 'prueba:1');
+        $this->assertSame(['saldo' => 950, 'bonos' => 0, 'total' => 950], Saldo::disponible($nuevo->cuenta_id));
     }
 
-    public function test_limite_mensual_difiere_bono_completo_y_preserva_reglas(): void
+    public function test_limite_mensual_difiere_el_bono_completo_y_preserva_las_reglas(): void
     {
         $this->travelTo(now()->setDate(2026, 10, 5)->startOfDay());
         config(['referidos.tope_mensual' => 3]);
         $origen = $this->cuenta(); $uno = $this->referido($origen, 'uno@example.test'); $dos = $this->referido($origen, 'dos@example.test');
-        config(['referidos.bonos.profesional' => 99]);
+        // Cambiar las reglas después del registro no altera lo prometido
+        config(['referidos.bono_referidor' => 99]);
         MercadoPago::aplicar($this->pago($uno), '401'); MercadoPago::aplicar($this->pago($dos), '402');
         $this->travel(14)->days(); Referidos::acreditar();
-        $this->assertSame(3, Referidos::saldo($origen->cuenta_id));
+        $this->assertSame(300, $this->bonos($origen));
         $this->assertSame(1, DB::table('referidos')->where('estado', 'en_espera')->count());
         $this->travelTo(now()->setDate(2026, 11, 2)); Referidos::acreditar();
-        $this->assertSame(6, Referidos::saldo($origen->cuenta_id));
+        $this->assertSame(600, $this->bonos($origen));
     }
 
-    public function test_reembolso_verificado_anula_saldo_y_no_reactiva_bono(): void
+    public function test_reembolso_anula_los_dos_bonos_descuenta_la_recarga_y_no_se_reactiva(): void
     {
         config(['autograflow.mercadopago.token' => 'test', 'autograflow.mercadopago.api' => 'https://mp.test']);
         $origen = $this->cuenta(); $nuevo = $this->referido($origen); $pago = $this->pago($nuevo);
         MercadoPago::aplicar($pago, '500'); $this->travel(14)->days(); Referidos::acreditar();
-        $this->assertSame(3, Referidos::saldo($origen->cuenta_id));
+        $this->assertSame(300, $this->bonos($origen));
         Http::fake(['*' => Http::response(['id' => 500, 'external_reference' => "af-{$pago}", 'status' => 'refunded'])]);
         MercadoPago::procesarPago('500');
-        $this->assertSame(0, Referidos::saldo($origen->cuenta_id));
+        $this->assertSame(0, $this->bonos($origen));
+        $this->assertSame(['saldo' => 0, 'bonos' => 0, 'total' => 0], Saldo::disponible($nuevo->cuenta_id));
         $this->assertDatabaseHas('referidos', ['pago_id' => $pago, 'estado' => 'anulado']);
+        $this->assertDatabaseHas('pagos', ['id' => $pago, 'estado' => 'cancelado']);
         MercadoPago::aplicar($pago, '500'); Referidos::acreditar();
-        $this->assertSame(0, Referidos::saldo($origen->cuenta_id));
+        $this->assertSame(0, $this->bonos($origen));
     }
 
-    public function test_acceso_invitado_protegido_y_registro_no_mezcla_equipo_y_referido(): void
+    public function test_invitado_antiguo_protegido_y_al_crear_su_cuenta_puede_usar_un_codigo(): void
     {
         $this->getJson('/api/cuenta/referidos', self::H)->assertUnauthorized();
         $origen = $this->cuenta(); $codigo = Referidos::codigo($origen->cuenta_id);
-        $this->postJson('/api/auth/registro', ['nombre' => 'Otra persona', 'email' => 'otra@example.test', 'clave' => 'clave-prueba',
-            'acepto' => true, 'codigoEquipo' => 'AF-EQUIPO', 'codigoReferido' => $codigo], self::H)->assertStatus(400);
-        $this->postJson('/api/auth/invitado', ['acepto' => true], self::H)->assertOk();
-        $this->getJson('/api/cuenta/referidos', self::H)->assertForbidden();
+        $id = DB::table('cuentas')->insertGetId(['nombre' => 'Invitado', 'invitado' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $invitado = User::create(['cuenta_id' => $id, 'name' => 'Invitado (sin cuenta)', 'email' => 'invitado-2@sin-cuenta.autograflow', 'password' => 'clave-'.uniqid()]);
+        $this->actingAs($invitado)->getJson('/api/cuenta/referidos', self::H)->assertForbidden();
         $this->postJson('/api/auth/registro', ['nombre' => 'Persona registrada', 'email' => 'registrada@example.test', 'clave' => 'clave-prueba',
             'acepto' => true, 'codigoReferido' => $codigo], self::H)->assertCreated();
-        $this->assertDatabaseCount('referidos', 1);
+        $this->assertDatabaseHas('referidos', ['referidor_id' => $origen->cuenta_id, 'referido_id' => $id]);
         $this->assertDatabaseCount('cuentas', 2);
     }
 }

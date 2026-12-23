@@ -3,16 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Servicios\Documentos;
-use App\Servicios\Equipo;
 use App\Servicios\ErrorUso;
 use App\Servicios\Imagenes;
 use App\Servicios\MercadoPago;
-use App\Servicios\Planes;
-use App\Servicios\Suscripciones;
+use App\Servicios\Saldo;
+use App\Servicios\SuscripcionesAntiguas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-/** Planes, pagos con Mercado Pago, logo propio, verificación pública y administración de cuentas. */
+/** Saldo, recargas con Mercado Pago, logo propio, verificación pública y administración de cuentas. */
 class CuentaController extends Controlador
 {
     public function guia(Request $r)
@@ -28,57 +27,29 @@ class CuentaController extends Controlador
         return response()->json($d)->header('Cache-Control', 'private, no-store');
     }
 
-    public function planes()
+    /** Tarifas públicas (portada y «Mi saldo»). */
+    public function tarifas()
     {
-        $c = Planes::catalogo();
-        return ['planes' => array_values($c['planes']), 'notaIlimitado' => $c['notaIlimitado'], 'moneda' => config('autograflow.moneda'), 'pagosActivos' => MercadoPago::activo()];
+        return [...Saldo::tarifas(), 'moneda' => config('autograflow.moneda'), 'pagosActivos' => MercadoPago::activo()];
     }
 
+    /** «Mi saldo»: saldo y bonos, últimos movimientos y recargas. */
     public function cuenta(Request $r)
     {
         $id = $r->user()->cuenta_id;
-        return [
-            'estado' => Planes::estado($id),
+        return response()->json([
+            'saldo' => Saldo::estado($id),
+            'movimientos' => Saldo::movimientos($id),
             'pagos' => DB::table('pagos')->where('cuenta_id', $id)->orderByDesc('id')->limit(100)->get()->map(fn ($p) => MercadoPago::fila($p))->all(),
-        ];
+        ])->header('Cache-Control', 'private, no-store');
     }
 
-    public function equipo(Request $r)
+    public function recargar(Request $r)
     {
-        return Equipo::estado($r->user());
-    }
-
-    public function nuevoCodigoEquipo(Request $r)
-    {
-        return ['codigo' => Equipo::nuevoCodigo($r->user())];
-    }
-
-    public function quitarMiembro(Request $r, int $usuario)
-    {
-        Equipo::quitar($r->user(), $usuario);
-        return ['ok' => true];
-    }
-
-    public function comprar(Request $r)
-    {
-        $d = $this->validar($r->all(), ['producto' => 'required|string|max:40'], ['producto.*' => 'Elige un plan']);
         if (AuthController::esInvitado($r->user())) {
-            throw new \App\Servicios\ErrorUso('Crea tu cuenta para comprar un plan: así tus pagos y documentos quedan a tu nombre.', 403);
+            throw new ErrorUso('Crea tu cuenta para recargar saldo: así tus pagos y documentos quedan a tu nombre.', 403);
         }
-        // Básico es una suscripción mensual (con prueba gratuita la primera vez); los demás, un pago único.
-        return response()->json(Suscripciones::esSuscripcion($d['producto'])
-            ? Suscripciones::crear($r->user(), $d['producto'])
-            : MercadoPago::crearPago($r->user(), $d['producto']), 201);
-    }
-
-    public function verificarSuscripcion(Request $r, int $id)
-    {
-        return Suscripciones::verificar($r->user(), $id);
-    }
-
-    public function cancelarSuscripcion(Request $r)
-    {
-        return Suscripciones::cancelar($r->user());
+        return response()->json(MercadoPago::crearRecarga($r->user(), $r->input('monto')), 201);
     }
 
     public function verificarPago(Request $r, int $id)
@@ -99,8 +70,9 @@ class CuentaController extends Controlador
         }
         $procesar = match ($tipo) {
             'payment' => fn () => MercadoPago::procesarPago($dataId),
-            'subscription_preapproval' => fn () => Suscripciones::procesarSuscripcion($dataId),
-            'subscription_authorized_payment' => fn () => Suscripciones::procesarCobro($dataId),
+            // Suscripciones del antiguo plan Básico: se cierran y un cobro tardío se acredita como saldo.
+            'subscription_preapproval' => fn () => SuscripcionesAntiguas::procesarSuscripcion($dataId),
+            'subscription_authorized_payment' => fn () => SuscripcionesAntiguas::procesarCobro($dataId),
             default => null,
         };
         if ($procesar && $dataId !== '') {
@@ -115,7 +87,7 @@ class CuentaController extends Controlador
         return ['ok' => true];
     }
 
-    // ---------------- logo propio (planes de pago)
+    // ---------------- logo propio (aparece a los firmantes y en el certificado)
 
     public function logo(Request $r)
     {
@@ -131,8 +103,8 @@ class CuentaController extends Controlador
         }
         Imagenes::formato($bytes);
         $id = $r->user()->cuenta_id;
-        if (Planes::esGratis($id)) {
-            throw new ErrorUso('El logo propio está disponible en los planes de pago', 402);
+        if (AuthController::esInvitado($r->user())) {
+            throw new ErrorUso('Crea tu cuenta para subir el logo de tu empresa.', 403);
         }
         $anterior = DB::table('cuentas')->where('id', $id)->value('logo');
         DB::table('cuentas')->where('id', $id)->update(['logo' => Imagenes::guardar($bytes, "cuentas/{$id}"), 'updated_at' => now()]);
@@ -158,22 +130,46 @@ class CuentaController extends Controlador
 
     public function adminCuentas()
     {
-        return DB::table('cuentas as c')->orderByDesc('c.id')->limit(500)->get()->map(fn ($c) => [
-            'id' => $c->id, 'nombre' => $c->nombre,
-            'email' => DB::table('users')->where('cuenta_id', $c->id)->orderBy('id')->value('email'),
-            'plan' => $c->plan, 'nombrePlan' => Planes::plan($c->plan)['nombre'], 'vence' => \App\Servicios\Fechas::iso($c->plan_vence),
-            'creditos' => (int) $c->creditos, 'documentos' => DB::table('documentos')->where('cuenta_id', $c->id)->count(),
-            'usuarios' => DB::table('users')->where('cuenta_id', $c->id)->count(),
-            'usadosMes' => DB::table('consumos')->where('cuenta_id', $c->id)->where('creado_en', '>=', Planes::inicioMes())->count(),
-            'pagado' => (float) DB::table('pagos')->where('cuenta_id', $c->id)->where('estado', 'aprobado')->sum('monto'),
-            'creadoEn' => \App\Servicios\Fechas::iso($c->created_at),
-        ])->all();
+        return [
+            'suscripcionesAbiertas' => SuscripcionesAntiguas::abiertas(),
+            'cuentas' => DB::table('cuentas as c')->where('c.invitado', false)->orderByDesc('c.id')->limit(500)->get()->map(function ($c) {
+                $d = Saldo::disponible($c->id);
+                return [
+                    'id' => $c->id, 'nombre' => $c->nombre,
+                    'email' => DB::table('users')->where('cuenta_id', $c->id)->orderBy('id')->value('email'),
+                    'saldo' => Saldo::soles($d['saldo']), 'bonos' => Saldo::soles($d['bonos']),
+                    'documentos' => DB::table('documentos')->where('cuenta_id', $c->id)->count(),
+                    'usuarios' => DB::table('users')->where('cuenta_id', $c->id)->count(),
+                    'gastadoMes' => -(float) DB::table('movimientos')->where('cuenta_id', $c->id)->where('tipo', 'cobro')
+                        ->where('creado_en', '>=', now(config('autograflow.zona'))->startOfMonth()->utc())->sum('monto'),
+                    'pagado' => (float) DB::table('pagos')->where('cuenta_id', $c->id)->where('estado', 'aprobado')->sum('monto'),
+                    'creadoEn' => \App\Servicios\Fechas::iso($c->created_at),
+                ];
+            })->all(),
+        ];
     }
 
-    public function adminActivar(Request $r, int $id)
+    /** Recarga recibida por Yape, Plin o transferencia: queda como pago manual (con comprobante y premio de referido). */
+    public function adminRecarga(Request $r, int $id)
     {
-        $d = $this->validar($r->all(), ['producto' => 'required|string|max:40'], ['producto.*' => 'Elige un plan']);
-        MercadoPago::activarManual($id, $d['producto']);
+        MercadoPago::recargaManual($id, $r->input('monto'));
         return ['ok' => true];
+    }
+
+    /** Ajuste del saldo (compensación o corrección), con motivo; queda en el libro de movimientos. */
+    public function adminAjuste(Request $r, int $id)
+    {
+        $d = $this->validar($r->all(), ['monto' => 'required|numeric|not_in:0|between:-500,500', 'motivo' => 'required|string|min:3|max:150'],
+            ['monto.*' => 'Escribe un monto distinto de cero (negativo para descontar)', 'motivo.*' => 'Escribe el motivo']);
+        if (! DB::table('cuentas')->where('id', $id)->exists()) {
+            throw new ErrorUso('Cuenta no encontrada', 404);
+        }
+        Saldo::ajustar($id, Saldo::centavos($d['monto']), $d['motivo']);
+        return ['ok' => true];
+    }
+
+    public function adminCerrarSuscripciones()
+    {
+        return ['cerradas' => SuscripcionesAntiguas::cerrarTodas(), 'quedan' => SuscripcionesAntiguas::abiertas()];
     }
 }

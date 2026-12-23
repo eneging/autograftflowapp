@@ -1,6 +1,6 @@
 import { useEffect, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { formatoPrecio } from "../../../shared/planes";
+import { formatoPrecio } from "../../../shared/tarifas";
 import {
   ACCESORIOS, Avatar, EXPRESIONES, FONDOS, PEINADOS, PELOS, PERSONAJES, PIELES, avatarAlAzar, codigoAvatar, leerAvatar, type PiezasAvatar,
 } from "../componentes/Avatar";
@@ -70,7 +70,7 @@ export function PerfilPagina() {
   useEffect(() => {
     if (usuario && !usuario.invitado) plataforma.perfil().then(cargar).catch((e) => setEstado({ tipo: "error", texto: (e as Error).message }));
   }, [usuario?.id]);
-  // Desde «Mi Plan» se llega con #pfComprobantes: se baja hasta ahí cuando ya cargó.
+  // Desde «Mi saldo» se llega con #pfComprobantes: se baja hasta ahí cuando ya cargó.
   const { hash } = useLocation();
   const cargado = !!perfil;
   useEffect(() => { if (cargado && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" }); }, [cargado, hash]);
@@ -203,7 +203,7 @@ export function PerfilPagina() {
 
       <section className="card pfSeccion" aria-labelledby="pfComprobantes">
         <h2 id="pfComprobantes">Comprobantes de pago</h2>
-        {perfil.pagos.length === 0 ? <p className="small">Aún no tienes pagos aprobados. Cuando compres un plan, aquí podrás generar su comprobante. <Link to="/app/cuenta">Ver planes</Link></p> : <>
+        {perfil.pagos.length === 0 ? <p className="small">Aún no tienes recargas aprobadas. Cuando recargues saldo, aquí podrás generar su boleta o factura. <Link to="/app/saldo">Recargar saldo</Link></p> : <>
           {!perfil.facturacion && <div className="notice">Guarda tus datos para boleta o factura arriba para poder generar tus comprobantes.</div>}
           <ul className="pfPagos">
             {perfil.pagos.map((p) => (

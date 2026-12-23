@@ -1,0 +1,146 @@
+# Plan: Cachuelo al frente, herramientas con saldo
+
+> Estado: **borrador para aprobar** · 2026-12-22
+
+## 1. La idea en una frase
+
+**Cachuelo** (encontrar trabajos ocasionales cerca y a quien los haga) pasa a ser lo principal de la app. Las herramientas de AutograFlow (firma de documentos, PDF, escáner, EX-Trae, pizarra) quedan como **complementos**. Los planes desaparecen: cada cuenta tiene un **saldo** que recarga cuando quiere. El saldo se gasta poco a poco con las herramientas que usan el servidor y con la **comisión** que paga el profesional cuando consigue un trabajo.
+
+## 2. Decisiones tomadas
+
+| Tema | Decisión |
+|---|---|
+| Comisión | **% del precio acordado**, descontado del saldo del **profesional** cuando se cierra el acuerdo. El cliente le paga directo (efectivo, Yape, Plin). La app no guarda el dinero del trabajo. |
+| Conectar con un cliente | **Gratis**. Hoy en Cachuelo cuesta S/ 3; ese cobro se elimina. |
+| Quién paga | Solo el **profesional** paga comisión. Publicar requerimientos es **gratis** para el cliente. Cualquiera recarga saldo si usa herramientas de pago. |
+| Herramientas locales | **Gratis**: unir, dividir, quitar, extraer, ordenar y escanear PDF, y la pizarra (incluido compartirla, que exporta un archivo). |
+| Herramientas con servidor | **Cobran poco**: enviar a firmar, enviar a varios destinatarios y EX-Trae. |
+
+## 3. Tarifas propuestas (se pueden ajustar)
+
+Vivirán en `resources/shared/tarifas.json`, que leen Laravel y la página, igual que hoy `planes.json`. Cambiar un precio no exigirá tocar código.
+
+| Concepto | Monto propuesto |
+|---|---|
+| Comisión por trabajo conseguido | **5 %** del precio acordado · mínimo S/ 1.00 · máximo S/ 40.00 |
+| Iniciar conversación | S/ 0.00 (límite antispam: 20 conversaciones nuevas al día) |
+| Enviar un documento a firmar | S/ 0.50, incluye hasta 5 firmantes, sello, huella y logo propio |
+| Firmante adicional (del 6.º al 20.º) | S/ 0.10 cada uno |
+| Envío a varios destinatarios (plantilla) | S/ 0.30 por destinatario |
+| EX-Trae: texto enviado a otro dispositivo | S/ 0.05 |
+| Recordatorios, descargas, verificación, firmar como firmante | Gratis |
+| Bono de bienvenida (cuenta nueva) | S/ 5.00 |
+| Recargas | S/ 5, 10, 20 o 50, o monto libre (mínimo S/ 5, máximo S/ 500) |
+| Referidos | S/ 3 para quien invita y S/ 2 para el invitado, cuando el invitado hace su primera recarga |
+
+Para dar una idea: con S/ 10 se envían 20 documentos a firmar, o se paga la comisión de un trabajo de S/ 200.
+
+## 4. Reglas del saldo
+
+- **Libro de movimientos.** Cada cambio de saldo es una fila: bono, recarga, comisión, devolución, herramienta, referido o ajuste del administrador. El saldo de la cuenta se actualiza en la misma transacción, con bloqueo de fila.
+- **Nunca queda negativo.** Si no alcanza, la acción se detiene y se ofrece recargar con el monto que falta.
+- **Sin cobros dobles.** Cada cobro lleva una clave única (por ejemplo `envio:doc-123`). Repetir la petición no vuelve a cobrar.
+- **Recarga con Mercado Pago Checkout Pro**, que ya está integrado. El saldo se acredita solo cuando Mercado Pago confirma el pago, por el monto y la moneda correctos, igual que hoy con los planes. El comprobante del perfil se reutiliza.
+- El saldo **no vence**. Los bonos promocionales sí pueden vencer, y se gastan antes que el saldo recargado.
+- La cuenta (`cuentas`) es dueña del saldo. Los usuarios que hoy comparten una cuenta de equipo siguen compartiendo saldo.
+
+## 5. Comisión: cómo funciona
+
+1. El profesional conversa gratis con el cliente y negocia: propuesta, contraoferta y aceptar o rechazar. Esto ya existe en Cachuelo.
+2. Para **enviar o aceptar una propuesta**, el profesional necesita saldo suficiente para la comisión de ese precio. La app le muestra antes: «Si el cliente acepta, se descontarán S/ 4.00 (5 %)».
+3. Cuando se **cierra el acuerdo**, se cobra la comisión y recién entonces se revelan los teléfonos y la dirección (si el cliente lo autorizó). Que los datos de contacto aparezcan solo después del acuerdo es lo que motiva a cerrar dentro de la app.
+4. Si el profesional gastó su saldo entre la propuesta y la aceptación, el acuerdo queda «esperando saldo» por 24 horas y se le avisa para que recargue.
+5. **Devoluciones:** si el cliente cancela antes de que el profesional pulse «Iniciar», la comisión vuelve sola. Después de iniciado, solo con un reporte que revisa el administrador.
+6. Para los pagos por hora o por día, la comisión se calcula sobre el total estimado de la propuesta.
+
+## 6. Qué se elimina
+
+| Parte | Archivos o lugares |
+|---|---|
+| Catálogo de planes | `resources/shared/planes.json`, `planes.ts`, `app/Servicios/Planes.php` (lo reemplazan `tarifas.json` y `Saldo.php`) |
+| Suscripción Básico | `app/Servicios/Suscripciones.php`, tabla `suscripciones`, rutas `suscripciones/*`, página `/app/suscripcion` |
+| Plan Empresarial y equipos | `app/Servicios/Equipo.php`, `Equipo.tsx`, rutas `cuenta/equipo*`, registro con código de equipo |
+| Página de planes | `/planes`, `Planes.tsx` (MiPlan), `planes.css`, chip del plan en la cabecera, entradas «Mi Plan» y «Planes» del menú |
+| Cupos y límites por plan | Cupo diario y mensual, «solo firma» en Gratis, límite de firmantes por plan, bloqueo de texto propio, tabla `consumos` (la reemplazan los movimientos) |
+| Marca de agua de plan Gratis | `marcaAgua` y `esGratis`. Ya no hay plan gratis: el logo propio queda incluido para todos. **Se mantiene** la página de certificado y verificación del PDF. |
+| Envío sin cuenta | `auth/invitado` y la página `/sin-cuenta` para *enviar*. Los firmantes siguen firmando sin cuenta, y el bono de bienvenida reemplaza a esa puerta de entrada. |
+| Avisos de pago en herramientas | «Compartir es parte de los planes de pago» en la pizarra; «cupo de tu plan» en las herramientas PDF |
+| Activar plan (administrador) | Se cambia por **ajustar saldo**, con motivo, y queda en el libro de movimientos |
+| Cachuelo: PHP propio y localStorage | `api/` de CACHUELO-JOBS y los datos en el navegador. Se usa la cuenta y la base de Laravel. |
+| Cachuelo: contrapartes simuladas | Los bots de demo no pasan a la versión real; en su lugar habrá datos de demo en un *seeder* |
+
+El repositorio CACHUELO-JOBS **no se toca**: queda como referencia y se archiva cuando la migración termine.
+
+## 7. Qué se conserva y adapta
+
+- **Cuentas y sesión de Laravel.** El registro suma lo que pedía Cachuelo: modo profesional o cliente (se puede cambiar), oficio, rubro, ubicación y radio.
+- **Firma de documentos, herramientas PDF, escáner, EX-Trae y pizarra**, con los cobros de la sección 3.
+- **Referidos**: el premio pasa de documentos a saldo.
+- **Libro de reclamaciones, perfil, datos de facturación, comprobantes, temas de color e idioma.**
+- **Catálogo geográfico de Cachuelo** (`geo-data.js`, unos 48 000 lugares): se pasa a JSON y se carga solo cuando hace falta. `geo.js` se pasa a TypeScript en `resources/shared/geo.ts` (búsqueda tolerante a tildes, distancia Haversine, alcance y cercanía).
+- **Textos legales de Cachuelo** (Ley 29733 y Ley 29571), unidos a los de AutograFlow y actualizados con saldo y comisiones.
+
+## 8. Datos nuevos (MySQL)
+
+| Tabla | Para qué |
+|---|---|
+| `cuentas.saldo` (columna) | Saldo actual, `DECIMAL(10,2)`, nunca negativo |
+| `movimientos` | Libro del saldo: cuenta, usuario, tipo, monto con signo, saldo después, concepto, referencia y clave única |
+| `perfiles_cachuelo` | Modo, oficio, rubro, tarifa desde, descripción, ubicación (`place_id`, lat, lng, json), radio, acepta remoto, alertas, verificado |
+| `trabajos` | Requerimientos: cliente, título, descripción, rubro, tipo, modalidad, presupuesto, forma de pago, urgencia, ubicación, alcance, dirección y su visibilidad, estado |
+| `conversaciones` | Trabajo, cliente, profesional, quién inició, último mensaje, lecturas |
+| `mensajes` | Texto, propuesta (precio, forma de pago, estado), archivo, sistema o llamada |
+| `acuerdos` | Precio, % y monto de la comisión, movimiento de cobro, estado y fechas (iniciado, entregado, completado, cancelado) |
+| `resenas` | Estrellas, texto, etiquetas y respuesta pública |
+| `guardados`, `notificaciones`, `reportes`, `portafolio` | Lo mismo que ya hace Cachuelo, ahora en el servidor |
+
+El feed «por cercanía» se calcula en MySQL: primero un recuadro de lat y lng para filtrar rápido, después la distancia exacta. Así funciona en el hosting compartido sin extensiones. El chat se actualiza consultando cada pocos segundos, porque el hosting compartido no admite WebSockets. La videollamada sigue con una sala de Jitsi.
+
+## 9. Fases
+
+Cada fase deja la app funcionando y se puede subir a producción por separado.
+
+### Fase 1: monedero y fin de los planes
+Primero, porque es independiente y ya cambia el modelo de cobro.
+- `tarifas.json` y `tarifas.ts`, servicio `Saldo.php` (cobrar, acreditar, devolver, con idempotencia) y migración `cuentas.saldo` + `movimientos`.
+- Recarga con Mercado Pago (montos fijos y libre) y webhook que acredita saldo.
+- Enviar a firmar, enviar a varios y EX-Trae cobran según la tarifa. Se quitan los cupos, los límites por plan y la marca de agua.
+- Página **Mi saldo** (`/app/saldo`): saldo, recargar, movimientos y tarifas. Chip de saldo en la cabecera en lugar del chip del plan.
+- Se eliminan los planes, la suscripción, los equipos y el envío sin cuenta (sección 6). Los referidos pasan a saldo.
+- Administración: ajustar saldo en lugar de activar plan.
+- Pruebas (PHPUnit y Vitest): cobro, saldo insuficiente, sin cobro doble, webhook repetido, devolución.
+
+**Estado (22 de diciembre de 2026): hecha** en la rama `fase-1-saldo`, sin commit todavía. Detalles de lo construido:
+- Dos bolsillos: `cuentas.saldo` (recargado, no vence) y la tabla `bonos` (bienvenida, referidos, ajustes y conversión; vencen y se gastan primero). Cada cambio queda en `movimientos` con una `clave` única, así que un reintento nunca cobra dos veces.
+- Sin saldo, el servidor responde 402 con `saldo: {costo, disponible, falta}`; la página muestra «Recargar saldo» con el monto que falta (`/app/saldo?falta=…`).
+- La migración convierte los planes de pago vigentes (los días que quedaban, prorrateados desde el último pago) y los créditos comprados (S/ 0.50 cada uno) en saldo, y da el bono de bienvenida a las cuentas existentes. Las suscripciones del Básico se cancelan con `php artisan saldo:cerrar-suscripciones` o desde `/admin`.
+- Gratis para todos: el logo propio, compartir la pizarra y el sello, la huella, el DNI y la foto del rostro (incluidos en el envío). Se quitó la marca de agua.
+- Las columnas y tablas antiguas (`plan`, `plan_vence`, `creditos`, `codigo_equipo`, `consumos`, `suscripciones`) siguen en la base hasta la Fase 6.
+
+### Fase 2: base de Cachuelo en el servidor
+- `geo.ts` + catálogo en JSON, tablas de la sección 8, perfil profesional o cliente y ubicación.
+- API: publicar, editar, cerrar o eliminar requerimientos; feed por cercanía con radio, rubro, remoto y prioridad; profesionales cercanos; guardados.
+
+### Fase 3: la app con Cachuelo al frente
+- **Portada nueva**: «Encuentra cachuelos cerca de ti / Encuentra quién lo haga», con búsqueda por lugar y rubro. Las herramientas aparecen como «Incluido en tu cuenta».
+- **Navegación principal**: Inicio (feed), Explorar, Publicar, Mensajes, Mis trabajos y Perfil. Un apartado secundario, **Herramientas**, reúne Documentos y firma, PDF y Flow Tools. En la cabecera: ubicación, saldo y campana.
+- Pantallas de Cachuelo pasadas a React: asistente para publicar con alcance y alcance estimado en vivo, feed agrupado por cercanía, radar y perfil público con portafolio.
+
+### Fase 4: conversaciones, propuestas y comisión
+- Chat con archivos e imágenes, propuestas, contraofertas, aceptar o rechazar, llamada y videollamada.
+- Cierre del acuerdo con cobro de la comisión (sección 5), datos de contacto revelados y estado «esperando saldo».
+
+### Fase 5: ciclo del trabajo y confianza
+- Iniciar, entregar y confirmar; cancelación con devolución automática; reseñas mutuas con respuesta; notificaciones; reportes y su revisión en administración.
+
+### Fase 6: textos legales, producción y limpieza
+- Términos y privacidad unidos, con saldo, comisión y devoluciones. **Debe revisarlos un abogado**, sobre todo «saldo no reembolsable» frente al Código de Protección al Consumidor.
+- Script `deploy/actualizar-AAAA-MM-DD.sql` para phpMyAdmin y conversión de las cuentas de pago que existan en producción (sección 10).
+- Se quitan las migraciones, estilos y textos sobrantes. Se actualizan el README y las guías de `deploy/`.
+
+## 10. Pendiente de decidir
+
+1. **Nombre y marca.** Propuesta: la marca es **CACHUELO** y las herramientas se llaman «Herramientas Cachuelo (por AutograFlow)». Hay que definir el dominio, el texto que aparece en el estado de cuenta de Mercado Pago (hoy `AUTOGRAFLOW`) y los correos.
+2. **Cuentas de pago en producción.** En la base local las 5 cuentas son Gratis y no hay pagos. En producción hay que revisarlo con `deploy/diagnosticar-produccion.sql`. Propuesta: los días que queden y los créditos se convierten en saldo, a S/ 0.50 por documento (precio de un envío) y en proporción a los días pagados, y se avisa por correo.
+3. **Uso gratis diario.** Propuesta: no habrá documentos gratis al día; el bono de bienvenida cumple esa función. Si se prefiere un gancho permanente, se puede dejar 1 envío gratis al día.
+4. **Porcentaje exacto de la comisión y tarifas finales** (sección 3).

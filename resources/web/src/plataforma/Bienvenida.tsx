@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { PLANES } from "../../../shared/planes";
+import { costoEnvio, formatoPrecio, TARIFAS } from "../../../shared/tarifas";
 import { Icono } from "../componentes/Marco";
 import { CelularFirma } from "./CelularFirma";
+import { usarTarifas } from "./Saldo";
 import "./bienvenida.css";
 
 const PASOS = [
@@ -13,6 +14,9 @@ const PASOS = [
 
 export function Bienvenida() {
   const [paso, setPaso] = useState(0);
+  const { moneda } = usarTarifas();
+  const bono = formatoPrecio(TARIFAS.bienvenida.monto, moneda);
+  const envio = formatoPrecio(costoEnvio(1), moneda);
   return (
     <div className="bienvenida">
       <section className="entradaHero" aria-labelledby="tituloEntrada">
@@ -21,15 +25,10 @@ export function Bienvenida() {
           <h1 id="tituloEntrada">Tu documento.<br />Su firma.<br /><em>Todo más fácil.</em></h1>
           <p>Envía tu PDF por WhatsApp y recibe las firmas desde el celular. Sin imprimir, escanear ni coordinar reuniones.</p>
           <div className="entradaAcciones">
-            <Link className="boton primary" to="/registro?plan=gratis">Empezar gratis <span aria-hidden>↗</span></Link>
+            <Link className="boton primary" to="/registro">Empezar gratis <span aria-hidden>↗</span></Link>
             <Link className="boton" to="/como-funciona">Ver cómo funciona <span aria-hidden>→</span></Link>
           </div>
-          <p className="entradaMicro">{PLANES.gratis.documentos} documentos gratis al día · Sin tarjeta</p>
-          <Link className="botonInvitado" to="/sin-cuenta">
-            <span className="botonInvitadoIcono" aria-hidden>🧪</span>
-            <span><strong>¿Solo quieres probar?</strong><small>Entra sin cuenta, sin registrarte</small></span>
-            <span className="botonInvitadoFlecha" aria-hidden>→</span>
-          </Link>
+          <p className="entradaMicro">{bono} de regalo al crear tu cuenta · Sin planes ni tarjeta</p>
         </div>
         <div className="entradaVisual">
           <div className="visualCabecera"><span className="visualPunto" /> ASÍ FIRMAN TUS CLIENTES, DESDE SU CELULAR <span>PDF</span></div>
@@ -66,8 +65,8 @@ export function Bienvenida() {
       </section>
 
       <section className="entradaGratis" aria-labelledby="tituloGratis">
-        <div><span className="entradaEyebrow">EMPIEZA A TU RITMO</span><h2 id="tituloGratis">Tu primer documento empieza aquí.</h2><p>Con tu cuenta gratuita tienes {PLANES.gratis.documentos} documentos al día y hasta {PLANES.gratis.firmantesPorDocumento} firmantes por documento. Incluye certificado y la marca de AutograFlow.</p><Link to="/planes">Comparar todos los planes →</Link></div>
-        <div className="gratisAccion"><Link className="boton primary" to="/registro?plan=gratis">Crear mi cuenta gratis <span aria-hidden>↗</span></Link><span>Sin tarjeta · Sin compromiso</span></div>
+        <div><span className="entradaEyebrow">EMPIEZA A TU RITMO</span><h2 id="tituloGratis">Tu primer documento empieza aquí.</h2><p>Sin planes ni mensualidades: recargas saldo cuando quieres y cada envío a firmar cuesta {envio} (hasta {TARIFAS.firmantesIncluidos} firmantes, con sello, huella y tu logo). Al crear tu cuenta recibes {bono} para empezar. Las herramientas de PDF, el escáner y la pizarra son gratis.</p><Link to="/tarifas">Ver todas las tarifas →</Link></div>
+        <div className="gratisAccion"><Link className="boton primary" to="/registro">Crear mi cuenta gratis <span aria-hidden>↗</span></Link><span>Sin tarjeta · Sin pagos mensuales</span></div>
       </section>
 
       <section className="entradaPreguntas entradaSeccion" aria-labelledby="tituloPreguntas">
@@ -75,9 +74,9 @@ export function Bienvenida() {
         <div className="preguntasLista">
           {[
             ["¿La persona que firma necesita una cuenta?", "No. Recibe un enlace personal, abre el PDF en su navegador y completa sus campos desde el celular o la computadora. No necesita instalar una aplicación."],
-            ["¿Puedo probar sin registrarme?", `Sí. Puedes entrar sin cuenta y aceptar las condiciones para probar con ${PLANES.gratis.documentos} documentos al día y ${PLANES.gratis.firmantesSinCuenta ?? 1} firmante por documento. Si después creas una cuenta desde esa sesión, conservas los documentos que preparaste.`],
+            ["¿Cuánto cuesta?", `Crear tu cuenta es gratis y te regalamos ${bono} de saldo. Cada documento que envías a firmar descuenta ${envio}; firmar los documentos que te envían, organizar PDF, escanear y usar la pizarra no cuesta nada.`],
             ["¿Qué recibo cuando todos terminan de firmar?", "Un PDF con los campos completados y un certificado de firmas con el registro de actividad. Puedes descargarlo y compartirlo. También puedes consultar la integridad del archivo desde Verificar PDF."],
-            ["¿Tengo que elegir un plan de pago para empezar?", "No. Puedes empezar gratis y consultar los planes si necesitas más documentos, más firmantes, sellos, huellas o funciones para tu equipo."],
+            ["¿Tengo que pagar una mensualidad?", `No. Ya no hay planes: recargas saldo cuando lo necesitas (desde ${formatoPrecio(TARIFAS.recargas.minimo, moneda)}) y lo que recargas no vence.`],
           ].map(([pregunta, respuesta]) => <details key={pregunta}><summary>{pregunta}<span aria-hidden>+</span></summary><p>{respuesta}</p></details>)}
         </div>
       </section>

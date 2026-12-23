@@ -241,8 +241,11 @@ class Documentos
         return $s;
     }
 
-    /** Envía a firmar: descuenta un documento del plan y crea el enlace de cada firmante. */
-    public static function enviar(User $u, int $id, array $origen): void
+    /**
+     * Envía a firmar: cobra el envío del saldo (tarifa «envio», o «envioVarios» si viene de una plantilla enviada a varios, más los
+     * firmantes después de los incluidos) y crea el enlace de cada firmante. Si no alcanza el saldo, no se envía nada (402).
+     */
+    public static function enviar(User $u, int $id, array $origen, bool $varios = false): void
     {
         $det = self::detalle($u->cuenta_id, $id);
         if ($det['estado'] !== 'borrador') {
@@ -265,11 +268,10 @@ class Documentos
                 throw new ErrorUso("Marca un espacio para la firma y otro para la huella de {$f['nombre']}: se tomarán con su DNI");
             }
         }
-        DB::transaction(function () use ($u, $id, $det, $origen) {
-            // Cuadros de texto nuevos (no los que ya traía el PDF) o texto libre del firmante: solo con un plan de pago.
-            $textoPropio = (bool) array_filter($det['firmantes'], fn ($f) => $f['modoTexto'] === 'libre')
-                || (bool) array_filter($det['campos'], fn ($c) => in_array($c['tipo'], self::TIPOS_DATO, true) && ! $c['bloqueado'] && $c['nombrePdf'] === '');
-            Planes::consumirEnvio($u->cuenta_id, $id, count($det['firmantes']), array_column($det['campos'], 'tipo'), $textoPropio);
+        DB::transaction(function () use ($u, $id, $det, $origen, $varios) {
+            $firmantes = count($det['firmantes']);
+            Saldo::cobrar($u->cuenta_id, $u->id, Saldo::costoEnvio($firmantes, $varios),
+                ($varios ? 'Envío a varios' : 'Envío a firmar').": {$det['nombre']} ({$firmantes} ".($firmantes === 1 ? 'firmante' : 'firmantes').')', "envio:{$id}", "documento:{$id}");
             foreach ($det['firmantes'] as $f) {
                 DB::table('firmantes')->where('id', $f['id'])->update(['token' => Str::random(32)]);
             }
@@ -357,7 +359,7 @@ class Documentos
     /**
      * «Enviar a varios» desde una plantilla: por cada destinatario se crea un documento propio (con su nombre) en el que
      * ese destinatario ocupa el lugar del firmante elegido, y se envía. Los demás firmantes conservan los datos de la
-     * plantilla. Cada documento consume un envío del plan; si el cupo se acaba (o la plantilla tiene un problema), se
+     * plantilla. Cada documento cobra la tarifa «envioVarios» del saldo; si el saldo se acaba (o la plantilla tiene un problema), se
      * detiene y los que faltan se marcan como no enviados.
      *
      * @param  array<int, array{nombre?: string, telefono?: string, email?: string}>  $destinatarios
@@ -404,9 +406,10 @@ class Documentos
 
         $resultados = [];
         $detenido = null;
+        $sinSaldo = false; // se detuvo por saldo insuficiente (402): la página ofrece recargar
         foreach ($lista as $dest) {
             if ($detenido) {
-                $resultados[] = $dest + ['documentoId' => null, 'token' => null, 'esperaTurno' => false, 'error' => "No se envió: {$detenido}"];
+                $resultados[] = $dest + ['documentoId' => null, 'token' => null, 'esperaTurno' => false, 'error' => "No se envió: {$detenido}", 'sinSaldo' => $sinSaldo];
                 continue;
             }
             $nuevo = null;
@@ -417,13 +420,14 @@ class Documentos
                     DB::table('firmantes')->where('documento_id', $nuevo)->where('orden', $pf->orden)->update((int) $pf->orden === $ordenFirmante
                         ? $dest : ['telefono' => (string) $pf->telefono, 'email' => (string) $pf->email]);
                 }
-                self::enviar($u, $nuevo, $origen);
+                self::enviar($u, $nuevo, $origen, true);
                 $resultados[] = $dest + [
                     'documentoId' => $nuevo,
                     'token' => DB::table('firmantes')->where('documento_id', $nuevo)->where('orden', $ordenFirmante)->value('token'),
                     // En orden, si no es el primero, su enlace se activa cuando firmen los anteriores.
                     'esperaTurno' => $p->orden === 'secuencial' && $ordenFirmante > 1,
                     'error' => null,
+                    'sinSaldo' => false,
                 ];
             } catch (ErrorUso $e) {
                 if ($nuevo) {
@@ -431,7 +435,8 @@ class Documentos
                     self::disco()->deleteDirectory("documentos/{$nuevo}");
                 }
                 $detenido = $e->getMessage();
-                $resultados[] = $dest + ['documentoId' => null, 'token' => null, 'esperaTurno' => false, 'error' => $detenido];
+                $sinSaldo = $e->estado === 402;
+                $resultados[] = $dest + ['documentoId' => null, 'token' => null, 'esperaTurno' => false, 'error' => $detenido, 'sinSaldo' => $sinSaldo];
             }
         }
         return $resultados;
@@ -725,7 +730,7 @@ class Documentos
         return [
             'documento' => [
                 'nombre' => $f->doc_nombre, 'estado' => $f->doc_estado, 'mensaje' => $f->doc_mensaje, 'paginas' => json_decode($f->doc_paginas, true),
-                'remitente' => $f->remitente, 'empresa' => $f->empresa, 'logo' => (bool) $f->cuenta_logo && ! Planes::esGratis($f->cuenta_id),
+                'remitente' => $f->remitente, 'empresa' => $f->empresa, 'logo' => (bool) $f->cuenta_logo,
                 'bloquearDibujo' => (bool) $f->bloquear_dibujo || (bool) $f->pedir_dni, 'bloquearSello' => (bool) $f->bloquear_sello,
                 'flujo' => (bool) $f->flujo, 'certificado' => (bool) $f->certificado_evidencias, 'idioma' => $f->doc_idioma ?? 'es',
             ],
@@ -970,7 +975,6 @@ class Documentos
         $leer = function (?string $ref) use (&$imagenes) {
             return $ref ? ($imagenes[$ref] ??= Imagenes::leer($ref)) : null;
         };
-        $gratis = Planes::esGratis($d->cuenta_id);
         $eventos = DB::table('eventos as e')->leftJoin('firmantes as f', 'f.id', '=', 'e.firmante_id')->where('e.documento_id', $id)->orderBy('e.id')
             ->get(['e.creado_en', 'e.detalle', 'e.ip', 'f.nombre as firmante'])
             ->map(fn ($e) => ['creadoEn' => $e->creado_en, 'detalle' => $e->detalle, 'firmante' => $e->firmante, 'ip' => $e->ip])->all();
@@ -980,8 +984,8 @@ class Documentos
 
         return PdfFinal::generar(self::disco()->get($d->archivo), [
             'id' => $id, 'nombre' => $d->nombre, 'remitente' => "{$d->u_nombre} ({$d->u_email})", 'sha256Original' => $d->sha256_original,
-            'enviadoEn' => $d->enviado_en, 'completadoEn' => $completadoEn, 'marcaAgua' => $gratis,
-            'logo' => ! $gratis && $d->cuenta_logo ? rescue(fn () => Imagenes::leer($d->cuenta_logo), null, false) : null,
+            'enviadoEn' => $d->enviado_en, 'completadoEn' => $completadoEn,
+            'logo' => $d->cuenta_logo ? rescue(fn () => Imagenes::leer($d->cuenta_logo), null, false) : null,
             'urlVerificacion' => rtrim(config('app.url'), '/').'/verificar',
             'evidencias' => (bool) $d->certificado_evidencias,
             'campos' => $campos->map(fn ($c) => ['tipo' => $c->tipo, 'pagina' => $c->pagina, 'x' => $c->x, 'y' => $c->y, 'w' => $c->w, 'h' => $c->h, 'valor' => $c->valor, 'imagen' => $leer($c->imagen)])->all(),
