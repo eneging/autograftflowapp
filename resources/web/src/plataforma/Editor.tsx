@@ -971,10 +971,12 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "", ane
   }
 
   // Zoom: en la computadora, en la barra superior con «Vista previa» (a la izquierda de «Activar guía»), y así esa fila
-  // ya no ocupa alto en la vista previa. En el celular, junto a «Eliminar esta página» mientras se ve esa barra (también con
-  // una sola página); minimizada, en «Vista previa». Lo que se ve en cada caso lo decide tema.css (.zoomArriba).
+  // ya no ocupa alto en la vista previa. En el celular, junto a «Eliminar esta página» mientras se ve esa barra; minimizada,
+  // en «Vista previa». Con una sola página esa barra no aparece (no hay a dónde ir ni qué quitar) y el zoom va en «Vista
+  // previa». Lo que se ve en cada caso lo decide tema.css (.zoomArriba).
   const zoomArriba = usarBarraSuperior();
-  const zoomEnPaginas = verPaginas;
+  const variasPaginas = inicial.paginas.length > 1;
+  const zoomEnPaginas = verPaginas && variasPaginas;
   const botonesZoom = <>
     <button type="button" title="Alejar" onClick={() => cambiarZoom([...ZOOMS].reverse().find((z) => z < zoom - 0.001) ?? 0.5)}>−</button>
     <span className="zoomVal">{Math.round(zoom * 100)}%</span>
@@ -1394,8 +1396,8 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "", ane
           )}
         </div>
         {/* «Navegar por páginas / Eliminar páginas» y el zoom: se minimiza para que no ocupe espacio; se recuerda la última
-            elección. Está también con una sola página (por el zoom); entonces no se puede quitar la página. */}
-        <div className={`afAvanzadas afPaginas ${verPaginas ? "abierto" : ""}`}>
+            elección. Solo con dos páginas o más: con una, no hay a dónde ir ni qué quitar, y el documento gana ese alto. */}
+        {variasPaginas && <div className={`afAvanzadas afPaginas ${verPaginas ? "abierto" : ""}`}>
           <button type="button" className="afAvanzadasBoton" aria-expanded={verPaginas} aria-controls="afPaginasCuerpo" onClick={() => setVerPaginas(!verPaginas)}>
             <span>📑 Navegar por páginas / Eliminar páginas</span>
             <span className="afAvanzadasCuenta">Página {pagina} de {inicial.paginas.length}</span>
@@ -1403,8 +1405,7 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "", ane
           </button>
           {verPaginas && <div id="afPaginasCuerpo">
           <NavPaginas idCampo="numPagina" pagina={pagina} total={inicial.paginas.length} alCambiar={(n) => { setPagina(n); setSel(null); }}>
-            <button type="button" className="danger" disabled={inicial.paginas.length <= 1} onClick={quitarPagina}
-              title={inicial.paginas.length <= 1 ? "Es la única página del documento: no se puede quitar" : "Quitar esta página del documento que se enviará"}>🗑️ Eliminar esta página</button>
+            <button type="button" className="danger" onClick={quitarPagina} title="Quitar esta página del documento que se enviará">🗑️ Eliminar esta página</button>
             <span className="pdfZoom previewZoomBar" role="group" aria-label="Zoom"><span className="pdfZoomTexto" aria-hidden>| Zoom</span>{botonesZoom}</span>
           </NavPaginas>
         {inicial.paginas.length > 2 && (
@@ -1419,7 +1420,7 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "", ane
           </form>
         )}
           </div>}
-        </div>
+        </div>}
         {/* Kusi señala la hoja (o el dedo, si está oculta) y, con la firma en un documento de varias páginas, recuerda que
             se puede copiar y pegar en todas. */}
         {herramienta && (
@@ -1515,7 +1516,7 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "", ane
           </div>
         </div>
         {/* Las mismas flechas debajo del documento (sin «Eliminar»): para no tener que volver arriba a cambiar de página. */}
-        {verPaginas && inicial.paginas.length > 1 && (
+        {verPaginas && variasPaginas && (
           <NavPaginas idCampo="numPaginaAbajo" pagina={pagina} total={inicial.paginas.length} alCambiar={(n) => { setPagina(n); setSel(null); }} />
         )}
         <div className="legend">
