@@ -20,15 +20,25 @@ use Illuminate\Support\Facades\DB;
  *     propuestas de las demás conversaciones del trabajo y se comparten los datos de contacto.
  *  4. Si acepta el cliente y al profesional ya no le alcanza, el acuerdo espera saldo 24 horas (el trabajo queda
  *     reservado). Si no paga a tiempo, vence y el trabajo vuelve a publicarse.
- *  5. Si el cliente cancela, la comisión se devuelve sola (la Fase 5 lo limitará a antes de «Iniciar»); si cancela el
- *     profesional, no se devuelve.
- *  6. Por hora, semana o mes, la comisión se calcula sobre el total estimado (precio × cantidad).
+ *  5. Ciclo del trabajo: el profesional pulsa «Iniciar» y después «Terminado»; el cliente confirma que se completó. Si
+ *     el cliente no responde en «diasConfirmarEntrega» días desde «Terminado», se completa solo. Completado, los dos
+ *     pueden calificarse (Cachuelo\Resenas).
+ *  6. Cancelar: si cancela el cliente antes de «Iniciar», la comisión se devuelve sola; si cancela el profesional, no.
+ *     Después de «Iniciar» no hay devolución automática: el profesional puede pedirla con un reporte que revisa la
+ *     administración (Cachuelo\Reportes).
+ *  7. Por hora, semana o mes, la comisión se calcula sobre el total estimado (precio × cantidad).
+ *
+ * Cada paso deja un aviso en el chat y una notificación para la otra persona (Cachuelo\Notificaciones).
  *
  * Orden de bloqueo en todas las operaciones: el trabajo, después el mensaje o el acuerdo, y al final la cuenta (Saldo).
  */
 class Acuerdos
 {
-    public const VIGENTES = ['esperando_saldo', 'activo'];
+    /** Mantienen el trabajo reservado («acordado»): esperando el saldo del profesional o en curso. */
+    public const VIGENTES = ['esperando_saldo', 'activo', 'iniciado', 'entregado'];
+
+    /** Con la comisión cobrada: se comparten el nombre completo, el teléfono y la dirección permitida. */
+    public const CON_CONTACTO = ['activo', 'iniciado', 'entregado', 'completado'];
 
     /** Formas de pago con cantidad estimada (horas, semanas o meses). */
     public const CON_CANTIDAD = ['hora', 'semana', 'mes'];
@@ -74,6 +84,8 @@ class Acuerdos
                 ->update(['estado' => DB::raw('case when user_id = '.(int) $u->id." then 'reemplazada' else 'contraofertada' end"), 'updated_at' => now()]);
             $id = Conversaciones::insertar($c->id, $u->id, ['tipo' => 'propuesta', 'texto' => $nota ?: null, 'precio' => Saldo::soles($precio),
                 'forma_pago' => $v['formaPago'], 'cantidad' => $cantidad, 'total' => Saldo::soles($total), 'estado' => 'pendiente']);
+            Notificaciones::crear(self::otro($c), 'propuesta', '💲 '.Validar::nombreCorto($u->name).' te envió una propuesta: '.Saldo::texto($total),
+                "Por «{$t->titulo}». Acéptala, contraoferta o recházala desde la conversación.", "/app/mensajes/{$c->id}");
             return Conversaciones::formatoMensaje(DB::table('mensajes')->find($id), $u->id);
         }, 3);
     }
@@ -134,6 +146,9 @@ class Acuerdos
                 $pro = Validar::nombreCorto(DB::table('users')->where('id', $c->profesional_id)->value('name'));
                 Conversaciones::sistema($c->id, "⏳ {$cliente} aceptó la propuesta de ".Saldo::texto($total).". El acuerdo se confirma cuando {$pro} "
                     ."tenga saldo para la comisión: tiene {$horas} horas. Mientras, el trabajo queda reservado.", $u->id);
+                Notificaciones::crear((int) $c->profesional_id, 'acuerdo', "⏳ {$cliente} aceptó tu propuesta: confírmala en {$horas} horas",
+                    'Necesitas '.Saldo::texto($comision)." de saldo para la comisión. Recarga y confirma el acuerdo por «{$t->titulo}»; si no, el trabajo vuelve a publicarse.",
+                    "/app/mensajes/{$c->id}", true);
             }
             return self::formato(DB::table('acuerdos')->find($id), $c->rol);
         }, 3);
@@ -166,23 +181,25 @@ class Acuerdos
     }
 
     /**
-     * Cancelar un acuerdo vigente. Si cancela el cliente, la comisión vuelve al saldo del profesional; si cancela el
-     * profesional, no. El trabajo vuelve a publicarse.
+     * Cancelar un acuerdo vigente. Si cancela el cliente antes de «Iniciar», la comisión vuelve al saldo del profesional;
+     * si cancela el profesional, o el trabajo ya había empezado, no (en ese caso el motivo es obligatorio y el profesional
+     * puede pedir la devolución con un reporte). El trabajo vuelve a publicarse.
      */
     public static function cancelar(User $u, int $acuerdoId, mixed $motivo): array
     {
-        $a = DB::table('acuerdos')->find($acuerdoId);
-        if (! $a || ! in_array((int) $u->id, [(int) $a->cliente_id, (int) $a->profesional_id], true)) {
-            throw new ErrorUso('Acuerdo no encontrado', 404);
-        }
+        $a = self::delParticipante($u, $acuerdoId);
         $quien = (int) $a->cliente_id === (int) $u->id ? 'cliente' : 'profesional';
-        $motivo = Texto::linea($motivo, 200);
+        $motivo = Texto::linea($motivo, Catalogo::limite('motivoCancelar'));
         return DB::transaction(function () use ($u, $acuerdoId, $quien, $motivo) {
             $a = DB::table('acuerdos')->find($acuerdoId);
             $t = DB::table('trabajos')->where('id', $a->trabajo_id)->lockForUpdate()->first();
             $a = DB::table('acuerdos')->where('id', $acuerdoId)->lockForUpdate()->first();
             if (! in_array($a->estado, self::VIGENTES, true)) {
-                throw new ErrorUso('Este acuerdo ya no está vigente', 409);
+                throw new ErrorUso($a->estado === 'completado' ? 'Este trabajo ya se completó: si hubo un problema, repórtalo.' : 'Este acuerdo ya no está vigente', 409);
+            }
+            $empezado = in_array($a->estado, ['iniciado', 'entregado'], true);
+            if ($empezado && mb_strlen($motivo) < 5) {
+                throw new ErrorUso('Revisa los datos', 400, ['motivo' => 'El trabajo ya empezó: cuéntale a la otra persona por qué cancelas']);
             }
             $devolver = $a->estado === 'activo' && $quien === 'cliente' && $a->movimiento_id;
             if ($devolver) {
@@ -191,16 +208,92 @@ class Acuerdos
             DB::table('acuerdos')->where('id', $a->id)->update(['estado' => 'cancelado', 'cancelado_en' => now(), 'cancelado_por' => $quien,
                 'motivo' => $motivo ?: null, 'devuelto' => (bool) $devolver, 'updated_at' => now()]);
             DB::table('mensajes')->where('id', $a->mensaje_id)->update(['estado' => 'cancelada', 'updated_at' => now()]);
-            self::reabrir($t, $a->estado === 'activo' ? $a->conversacion_id : null);
-            Conversaciones::sistema($a->conversacion_id, '✖ '.Validar::nombreCorto($u->name).' canceló el acuerdo'.($motivo ? ": «{$motivo}»" : '')
-                .'. El trabajo vuelve a estar publicado.'.($devolver ? ' La comisión se devolvió al saldo del profesional.' : ''), $u->id);
+            self::reabrir($t, $a->estado !== 'esperando_saldo' ? $a->conversacion_id : null);
+            $nombre = Validar::nombreCorto($u->name);
+            $nota = match (true) {
+                (bool) $devolver => ' La comisión se devolvió al saldo del profesional.',
+                $empezado && $quien === 'cliente' && $a->movimiento_id => ' Como el trabajo ya había empezado, la comisión no se devuelve sola: si corresponde, el profesional puede pedirla con «Reportar».',
+                default => '',
+            };
+            Conversaciones::sistema($a->conversacion_id, "✖ {$nombre} canceló el acuerdo".($motivo ? ": «{$motivo}»" : '').'. El trabajo vuelve a estar publicado.'.$nota, $u->id);
+            Notificaciones::crear((int) ($quien === 'cliente' ? $a->profesional_id : $a->cliente_id), 'acuerdo', "✖ {$nombre} canceló el acuerdo de «{$t->titulo}»",
+                trim(($motivo ? "Motivo: «{$motivo}»." : '').$nota) ?: null, "/app/mensajes/{$a->conversacion_id}");
             return self::formato(DB::table('acuerdos')->find($a->id), $quien);
         }, 3);
     }
 
     /**
-     * Vence los acuerdos que esperaban saldo y pasaron su plazo: el trabajo vuelve a publicarse. Lo llaman el comando
-     * programado (cachuelo:vencer-acuerdos) y, por si el cron se atrasa, la lista y cada conversación al abrirse.
+     * Ciclo del trabajo: el profesional pulsa «Iniciar» (activo → iniciado) y «Terminado» (→ entregado); el cliente
+     * confirma que se completó (→ completado; también sin «Terminado», si el profesional no lo marcó). Repetir el mismo
+     * paso no hace nada.
+     */
+    public static function avanzar(User $u, int $acuerdoId, string $accion): array
+    {
+        $a = self::delParticipante($u, $acuerdoId);
+        $rol = (int) $a->cliente_id === (int) $u->id ? 'cliente' : 'profesional';
+        self::vencer($a->trabajo_id);
+        [$desde, $hacia, $quien] = match ($accion) {
+            'iniciar' => [['activo'], 'iniciado', 'profesional'],
+            'entregar' => [['activo', 'iniciado'], 'entregado', 'profesional'],
+            default => [['activo', 'iniciado', 'entregado'], 'completado', 'cliente'],
+        };
+        if ($rol !== $quien) {
+            throw new ErrorUso($quien === 'profesional' ? 'Este paso lo marca el profesional' : 'Solo el cliente puede confirmar que el trabajo se completó', 403);
+        }
+        return DB::transaction(function () use ($u, $acuerdoId, $desde, $hacia, $rol) {
+            $a = DB::table('acuerdos')->find($acuerdoId);
+            $t = DB::table('trabajos')->where('id', $a->trabajo_id)->lockForUpdate()->first();
+            $a = DB::table('acuerdos')->where('id', $acuerdoId)->lockForUpdate()->first();
+            if ($a->estado === $hacia) {
+                return self::formato($a, $rol);
+            }
+            if (! in_array($a->estado, $desde, true)) {
+                throw new ErrorUso(match ($a->estado) {
+                    'esperando_saldo' => 'Primero falta confirmar el acuerdo (la comisión del profesional)',
+                    'entregado', 'iniciado' => $hacia === 'iniciado' ? 'El trabajo ya empezó' : 'Este paso ya se marcó',
+                    'completado' => 'Este trabajo ya se completó',
+                    default => 'Este acuerdo ya no está vigente',
+                }, 409);
+            }
+            $pro = Validar::nombreCorto(DB::table('users')->where('id', $a->profesional_id)->value('name'));
+            $url = "/app/mensajes/{$a->conversacion_id}";
+            if ($hacia === 'completado') {
+                DB::table('acuerdos')->where('id', $a->id)->update(['estado' => 'completado', 'completado_en' => now(), 'completado_por' => 'cliente', 'updated_at' => now()]);
+                self::completar($a, $t, Validar::nombreCorto($u->name).' confirmó que el trabajo se completó.', $u->id);
+            } elseif ($hacia === 'iniciado') {
+                DB::table('acuerdos')->where('id', $a->id)->update(['estado' => 'iniciado', 'iniciado_en' => now(), 'updated_at' => now()]);
+                Conversaciones::sistema($a->conversacion_id, "▶ {$pro} inició el trabajo.", $u->id);
+                Notificaciones::crear((int) $a->cliente_id, 'trabajo', "▶ {$pro} inició «{$t->titulo}»", null, $url);
+            } else {
+                $dias = Catalogo::limite('diasConfirmarEntrega');
+                DB::table('acuerdos')->where('id', $a->id)->update(['estado' => 'entregado', 'iniciado_en' => $a->iniciado_en ?? now(), 'entregado_en' => now(), 'updated_at' => now()]);
+                Conversaciones::sistema($a->conversacion_id, "📦 {$pro} marcó el trabajo como terminado. Revisa que todo quedó bien y confírmalo aquí: "
+                    ."si no respondes en {$dias} días, se da por completado.", $u->id);
+                Notificaciones::crear((int) $a->cliente_id, 'trabajo', "📦 {$pro} terminó «{$t->titulo}»",
+                    "Revisa que quedó bien y confírmalo desde la conversación. Si no respondes en {$dias} días, se da por completado.", $url, true);
+            }
+            return self::formato(DB::table('acuerdos')->find($a->id), $rol);
+        }, 3);
+    }
+
+    /** Trabajo completado: sale de los acuerdos vigentes y los dos pueden calificarse. */
+    private static function completar(object $a, object $t, string $como, ?int $actor): void
+    {
+        DB::table('trabajos')->where('id', $t->id)->update(['estado' => 'completado', 'updated_at' => now()]);
+        $dias = Catalogo::limite('diasParaResenar');
+        Conversaciones::sistema($a->conversacion_id, "✅ {$como} ¡Gracias por usar Cachuelo! Ya pueden calificarse: tienen {$dias} días.", $actor);
+        $nombres = DB::table('users')->whereIn('id', [$a->cliente_id, $a->profesional_id])->pluck('name', 'id');
+        foreach ([[(int) $a->cliente_id, (int) $a->profesional_id], [(int) $a->profesional_id, (int) $a->cliente_id]] as [$para, $otro]) {
+            Notificaciones::crear($para, 'resena', "⭐ «{$t->titulo}» se completó: califica a ".Validar::nombreCorto($nombres[$otro] ?? ''),
+                "Tienes {$dias} días. Las reseñas se publican cuando califican los dos.", '/app/resenas');
+        }
+    }
+
+    /**
+     * Plazos que vencen solos: los acuerdos que esperaban saldo y pasaron su plazo (el trabajo vuelve a publicarse) y los
+     * trabajos marcados como terminados sin respuesta del cliente en «diasConfirmarEntrega» días (se completan). Lo
+     * llaman la tarea programada (cachuelo:mantenimiento) y, por si el cron se atrasa, la lista y cada conversación al
+     * abrirse.
      */
     public static function vencer(?int $trabajoId = null, int $limite = 50): int
     {
@@ -219,10 +312,46 @@ class Acuerdos
                 DB::table('mensajes')->where('id', $a->mensaje_id)->update(['estado' => 'vencida', 'updated_at' => now()]);
                 self::reabrir($t, null);
                 Conversaciones::sistema($a->conversacion_id, '⌛ El acuerdo venció: no se completó el saldo para la comisión a tiempo. El trabajo vuelve a estar publicado.');
+                foreach ([(int) $a->cliente_id, (int) $a->profesional_id] as $para) {
+                    Notificaciones::crear($para, 'acuerdo', "⌛ El acuerdo de «{$t->titulo}» venció", 'No se completó el saldo para la comisión a tiempo. El trabajo volvió a publicarse.', "/app/mensajes/{$a->conversacion_id}");
+                }
+                return 1;
+            }, 3);
+        }
+
+        $dias = Catalogo::limite('diasConfirmarEntrega');
+        $ids = DB::table('acuerdos')->where('estado', 'entregado')->where('entregado_en', '<=', now()->subDays($dias))
+            ->when($trabajoId, fn ($q) => $q->where('trabajo_id', $trabajoId))->orderBy('id')->limit($limite)->pluck('id');
+        foreach ($ids as $id) {
+            $vencidos += DB::transaction(function () use ($id, $dias) {
+                $a = DB::table('acuerdos')->find($id);
+                $t = DB::table('trabajos')->where('id', $a->trabajo_id)->lockForUpdate()->first();
+                $a = DB::table('acuerdos')->where('id', $id)->lockForUpdate()->first();
+                if ($a->estado !== 'entregado' || now()->subDays($dias)->lt($a->entregado_en)) {
+                    return 0;
+                }
+                DB::table('acuerdos')->where('id', $id)->update(['estado' => 'completado', 'completado_en' => now(), 'completado_por' => 'sistema', 'updated_at' => now()]);
+                self::completar($a, $t, "Pasaron {$dias} días desde que se marcó como terminado sin observaciones: el trabajo se dio por completado.", null);
                 return 1;
             }, 3);
         }
         return $vencidos;
+    }
+
+    /** El acuerdo, si la persona participa en él (404 si no). */
+    private static function delParticipante(User $u, int $acuerdoId): object
+    {
+        $a = DB::table('acuerdos')->find($acuerdoId);
+        if (! $a || ! in_array((int) $u->id, [(int) $a->cliente_id, (int) $a->profesional_id], true)) {
+            throw new ErrorUso('Acuerdo no encontrado', 404);
+        }
+        return $a;
+    }
+
+    /** La otra persona de una conversación (con «rol» de Conversaciones::participante). */
+    private static function otro(object $c): int
+    {
+        return (int) ($c->rol === 'cliente' ? $c->profesional_id : $c->cliente_id);
     }
 
     // ------------------------------------------------------------------ ayudas
@@ -246,6 +375,9 @@ class Acuerdos
         }
         if ($t->estado === 'acordado') {
             throw new ErrorUso('Este trabajo ya tiene un acuerdo', 409);
+        }
+        if ($t->estado !== 'publicado') {
+            throw new ErrorUso('Este trabajo ya se completó', 409);
         }
     }
 
@@ -300,8 +432,12 @@ class Acuerdos
                 Conversaciones::sistema($otra, "El cliente cerró un acuerdo con otro profesional para «{$t->titulo}». ¡Gracias por tu interés!", (int) $a->cliente_id);
             }
         }
-        Conversaciones::sistema($a->conversacion_id, '🤝 ¡Acuerdo cerrado por '.Saldo::texto(Saldo::centavos($a->precio)).'! '
-            .'Ya pueden ver los datos de contacto del otro. Coordinen aquí la fecha y los detalles.', $actor);
+        $precio = Saldo::texto(Saldo::centavos($a->precio));
+        Conversaciones::sistema($a->conversacion_id, "🤝 ¡Acuerdo cerrado por {$precio}! "
+            .'Ya pueden ver los datos de contacto del otro. Coordinen aquí la fecha y los detalles. Cuando empiece, el profesional pulsa «Iniciar».', $actor);
+        $para = $actor === (int) $a->cliente_id ? (int) $a->profesional_id : (int) $a->cliente_id;
+        Notificaciones::crear($para, 'acuerdo', "🤝 ¡Acuerdo cerrado por {$precio}!", "«{$t->titulo}»: ya pueden ver los datos de contacto del otro.",
+            "/app/mensajes/{$a->conversacion_id}");
     }
 
     /** El trabajo vuelve a publicarse; si las demás conversaciones sabían del acuerdo, se les avisa. */
@@ -340,6 +476,11 @@ class Acuerdos
             'comision' => $pro ? (float) $a->comision : null, 'porcentaje' => $pro ? (float) $a->porcentaje : null,
             'venceEn' => Fechas::iso($a->vence_en), 'cobradoEn' => Fechas::iso($a->cobrado_en), 'canceladoEn' => Fechas::iso($a->cancelado_en),
             'canceladoPor' => $a->cancelado_por, 'motivo' => $a->motivo, 'devuelto' => (bool) $a->devuelto, 'creadoEn' => Fechas::iso($a->created_at),
+            'iniciadoEn' => Fechas::iso($a->iniciado_en), 'entregadoEn' => Fechas::iso($a->entregado_en),
+            'completadoEn' => Fechas::iso($a->completado_en), 'completadoPor' => $a->completado_por,
+            // Hasta cuándo puede el cliente revisar el trabajo terminado antes de que se complete solo.
+            'confirmarAntes' => $a->estado === 'entregado' && $a->entregado_en
+                ? Fechas::iso(\Illuminate\Support\Carbon::parse($a->entregado_en)->addDays(Catalogo::limite('diasConfirmarEntrega'))) : null,
         ];
     }
 
@@ -377,14 +518,21 @@ class Acuerdos
             ->where(fn ($w) => $w->where('a.cliente_id', $u->id)->orWhere('a.profesional_id', $u->id))
             ->orderByDesc('a.id')->limit(200)
             ->get(['a.*', 't.titulo', 't.lugar_texto', 'cu.name as cliente_nombre', 'cu.avatar as cliente_avatar', 'pu.name as profesional_nombre', 'pu.avatar as profesional_avatar']);
-        return ['acuerdos' => $filas->map(function ($a) use ($u) {
+        $completados = $filas->where('estado', 'completado')->pluck('id')->all();
+        $misResenas = $completados ? DB::table('resenas')->whereIn('acuerdo_id', $completados)->where('autor_id', $u->id)->pluck('estrellas', 'acuerdo_id')->all() : [];
+        $limite = now()->subDays(Catalogo::limite('diasParaResenar'));
+        return ['acuerdos' => $filas->map(function ($a) use ($u, $misResenas, $limite) {
             $rol = (int) $a->cliente_id === (int) $u->id ? 'cliente' : 'profesional';
             $nombre = $rol === 'cliente' ? $a->profesional_nombre : $a->cliente_nombre;
+            $completado = $a->estado === 'completado';
             return [...self::formato($a, $rol), 'rol' => $rol,
                 'trabajo' => ['id' => (int) $a->trabajo_id, 'titulo' => $a->titulo, 'lugarTexto' => $a->lugar_texto],
                 'otro' => ['id' => (int) ($rol === 'cliente' ? $a->profesional_id : $a->cliente_id),
-                    'nombre' => $a->estado === 'activo' ? $nombre : Validar::nombreCorto($nombre),
+                    'nombre' => in_array($a->estado, self::CON_CONTACTO, true) ? $nombre : Validar::nombreCorto($nombre),
                     'avatar' => $rol === 'cliente' ? $a->profesional_avatar : $a->cliente_avatar],
+                // Mi reseña: las estrellas que puse, o si todavía puedo calificar.
+                'miResena' => $completado && isset($misResenas[$a->id]) ? (int) $misResenas[$a->id] : null,
+                'puedoResenar' => $completado && ! isset($misResenas[$a->id]) && $a->completado_en && $limite->lt($a->completado_en),
             ];
         })->all()];
     }

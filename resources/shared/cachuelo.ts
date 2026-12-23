@@ -43,10 +43,17 @@ export interface PerfilCachuelo {
   radioKm: number; aceptaRemoto: boolean; alertas: boolean; verificado: boolean;
 }
 
+/**
+ * Calificación de una persona en un papel (profesional o cliente): promedio de sus reseñas publicadas (null si aún no
+ * tiene), cuántas son y cuántos trabajos completó.
+ */
+export interface Calificacion { promedio: number | null; total: number; completados: number }
+
 /** Un profesional en la lista de «cerca de ti» (sin coordenadas ni teléfono). */
 export interface ProfesionalCercano {
   id: number; nombre: string; avatar: string | null; oficio: string | null; rubro: IdRubro | null; tarifaDesde: number | null;
   sobreMi: string | null; habilidades: string[]; lugarTexto: string | null; verificado: boolean; km: number | null;
+  calificacion?: Calificacion;
 }
 
 /** Foto del portafolio de un profesional. */
@@ -57,6 +64,7 @@ export interface PerfilPublico {
   id: number; nombre: string; avatar: string | null; oficio: string; rubro: IdRubro | null; tarifaDesde: number | null;
   sobreMi: string | null; habilidades: string[]; lugarTexto: string | null; aceptaRemoto: boolean; verificado: boolean;
   miembroDesde: string | null; km: number | null; esMio: boolean; portafolio: FotoPortafolio[];
+  calificacion: Calificacion; resenas: PaginaResenas;
 }
 
 /** rumbo: grados desde el norte hacia el centro del lugar del trabajo (para el radar); null si es remoto o el mismo lugar. */
@@ -68,10 +76,10 @@ export interface Trabajo {
   presupuesto: number | null; formaPago: IdFormaPago; urgencia: IdUrgencia; fecha: string | null;
   /** El lugar del trabajo, sin GPS: los trabajos se ubican por el centro de su lugar. */
   placeId: string; ubicacion: Ubicacion; lugarTexto: string; alcance: Alcance; alcanceTexto: string;
-  /** acordado: tiene un acuerdo vigente (activo o esperando el saldo del profesional); sale del feed. */
+  /** acordado: tiene un acuerdo vigente (esperando saldo, activo o en curso); completado: ya se hizo. Los dos salen del feed. */
   estado: EstadoTrabajo; publicadoEn: string; cerradoEn: string | null;
-  /** Para los demás, el nombre corto («Ana P.»). */
-  cliente: { nombre: string; avatar: string | null };
+  /** Para los demás, el nombre corto («Ana P.») y, en el detalle, su calificación como cliente. */
+  cliente: { nombre: string; avatar: string | null; calificacion?: Calificacion };
   esMio: boolean; guardado: boolean;
   /** Para quien lo publicó, si es pública o para el profesional con un acuerdo activo. */
   direccion?: string | null; direccionVisible?: VisibilidadDireccion;
@@ -112,14 +120,22 @@ export interface DatosTrabajo {
   ubicacion?: Ubicacion; alcance?: Alcance; direccion?: string | null; direccionVisible?: VisibilidadDireccion;
 }
 
-export type EstadoTrabajo = "publicado" | "acordado" | "cerrado";
+export type EstadoTrabajo = "publicado" | "acordado" | "completado" | "cerrado";
 
 // ------------------------------------------------------------------ mensajes, propuestas y acuerdos (Fase 4)
 
 export type Rol = "cliente" | "profesional";
 export type TipoMensaje = "texto" | "propuesta" | "archivo" | "llamada" | "sistema";
 export type EstadoPropuesta = "pendiente" | "aceptada" | "rechazada" | "retirada" | "reemplazada" | "contraofertada" | "cerrada" | "vencida" | "cancelada";
-export type EstadoAcuerdo = "esperando_saldo" | "activo" | "vencido" | "cancelado";
+/**
+ * esperando_saldo → activo (comisión cobrada) → iniciado («Iniciar») → entregado («Terminado») → completado (el cliente
+ * confirma, o pasan los días para confirmar). vencido y cancelado: terminó sin hacerse.
+ */
+export type EstadoAcuerdo = "esperando_saldo" | "activo" | "iniciado" | "entregado" | "completado" | "vencido" | "cancelado";
+/** Mantienen el trabajo reservado. */
+export const ACUERDO_VIGENTE: readonly EstadoAcuerdo[] = ["esperando_saldo", "activo", "iniciado", "entregado"];
+/** Con la comisión cobrada: se ven los datos de contacto. */
+export const ACUERDO_CON_CONTACTO: readonly EstadoAcuerdo[] = ["activo", "iniciado", "entregado", "completado"];
 /** Formas de pago de una propuesta: todas menos «a convenir». Por hora, semana o mes llevan cantidad estimada. */
 export type FormaPropuesta = Exclude<IdFormaPago, "convenir">;
 export const CON_CANTIDAD: readonly IdFormaPago[] = ["hora", "semana", "mes"];
@@ -143,8 +159,8 @@ export interface ResumenConversacion {
   otro: OtraPersona;
   ultimo: { tipo: TipoMensaje; texto: string; mio: boolean; en: string | null } | null;
   noLeidos: number;
-  /** Estado del acuerdo vigente de esta conversación, si hay. */
-  acuerdo: "esperando_saldo" | "activo" | null;
+  /** Estado del acuerdo vigente (o completado) de esta conversación, si hay. */
+  acuerdo: EstadoAcuerdo | null;
 }
 
 export interface Acuerdo {
@@ -155,6 +171,9 @@ export interface Acuerdo {
   comision: number | null; porcentaje: number | null;
   venceEn: string | null; cobradoEn: string | null; canceladoEn: string | null;
   canceladoPor: "cliente" | "profesional" | "sistema" | null; motivo: string | null; devuelto: boolean; creadoEn: string;
+  iniciadoEn: string | null; entregadoEn: string | null; completadoEn: string | null; completadoPor: "cliente" | "sistema" | null;
+  /** Terminado: hasta cuándo puede el cliente revisarlo antes de que se complete solo. */
+  confirmarAntes: string | null;
 }
 
 /** Lo que se comparte con un acuerdo activo. */
@@ -164,7 +183,7 @@ export interface DetalleConversacion {
   conversacion: {
     id: number; rol: Rol;
     trabajo: { id: number; titulo: string; estado: EstadoTrabajo; presupuesto: number | null; formaPago: IdFormaPago; lugarTexto: string; modalidad: IdModalidad };
-    otro: OtraPersona & { verificado: boolean; esProfesional: boolean };
+    otro: OtraPersona & { verificado: boolean; esProfesional: boolean; calificacion: Calificacion };
     puedeProponer: boolean;
     /** Por qué no se pueden enviar propuestas. */
     motivo: string | null;
@@ -180,15 +199,69 @@ export interface DetalleConversacion {
   leidoPorOtro: number;
   /** Solo para el profesional: su saldo disponible (para la comisión). */
   saldo: number | null;
+  /** Trabajo completado: mi reseña y la de la otra persona (cuando se publica). */
+  resenas: ResenasAcuerdo | null;
 }
 
 export interface AcuerdoFila extends Acuerdo {
   rol: Rol;
   trabajo: { id: number; titulo: string; lugarTexto: string };
   otro: { id: number; nombre: string; avatar: string | null };
+  /** Completado: las estrellas que puse, o si todavía puedo calificar. */
+  miResena: number | null; puedoResenar: boolean;
 }
 
 export interface DatosPropuesta { precio: number; formaPago: FormaPropuesta; cantidad?: number; nota?: string }
+
+// ------------------------------------------------------------------ reseñas, notificaciones y reportes (Fase 5)
+
+export const etiquetasResena = (rolSujeto: Rol) => catalogo.etiquetasResena[rolSujeto];
+export const etiquetaResena = (id: string) =>
+  [...catalogo.etiquetasResena.profesional, ...catalogo.etiquetasResena.cliente].find((e) => e.id === id) ?? null;
+
+export interface Resena {
+  id: number; acuerdoId: number; estrellas: number; texto: string | null; etiquetas: string[]; rolSujeto: Rol;
+  respuesta: string | null; respondidaEn: string | null; creadaEn: string;
+  /** Se publica cuando califican los dos o al terminar el plazo. */
+  publicada: boolean; publicaDesde: string; oculta: boolean;
+  autor: { nombre: string; avatar: string | null };
+  trabajo: { id: number; titulo: string } | null;
+  mia: boolean; paraMi: boolean;
+  /** En las que escribí: a quién califiqué. */
+  sujeto?: { nombre: string; avatar: string | null };
+}
+
+export interface ResenasAcuerdo { mia: Resena | null; deOtro: Resena | null; otroEscribio: boolean; puedo: boolean; plazo: string }
+
+export interface PaginaResenas {
+  resenas: Resena[]; hayMas: boolean; pagina: number;
+  /** Solo en la primera página: cuántas de cada estrella y las etiquetas más repetidas. */
+  desglose?: Record<string, number>; etiquetas?: { id: string; n: number }[];
+}
+
+export interface ResenaPendiente {
+  acuerdoId: number; conversacionId: number; rolSujeto: Rol; trabajo: { id: number; titulo: string }; precio: number;
+  otro: { nombre: string; avatar: string | null }; otroEscribio: boolean; completadoEn: string; plazo: string;
+}
+
+export interface MisResenas {
+  pendientes: ResenaPendiente[]; recibidas: Resena[]; escritas: Resena[];
+  /** Reseñas que ya me escribieron y esperan publicarse. */
+  porPublicar: number;
+  calificacion: Record<Rol, Calificacion>;
+}
+
+export interface DatosResena { estrellas: number; etiquetas?: string[]; texto?: string }
+
+export interface Notificacion { id: number; tipo: string; titulo: string; texto: string | null; url: string | null; leida: boolean; creadaEn: string }
+
+export type IdMotivoReporte = (typeof catalogo.motivosReporte)[number]["id"];
+
+/** Lo que se reporta: uno solo. */
+export interface DatosReporte {
+  motivo: IdMotivoReporte; detalle?: string;
+  trabajoId?: number; conversacionId?: number; acuerdoId?: number; resenaId?: number; perfilId?: number;
+}
 
 /** Lo que se envía al guardar el perfil (solo lo que cambia). */
 export type DatosPerfil = Partial<Omit<PerfilCachuelo, "lugarTexto" | "verificado">>;

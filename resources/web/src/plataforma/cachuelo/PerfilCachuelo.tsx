@@ -77,7 +77,7 @@ export function EditorPerfilCachuelo() {
       const p = await guardar({
         modo: d.modo, oficio: d.oficio, rubro: d.rubro, tarifaDesde: d.tarifaDesde, sobreMi: d.sobreMi, habilidades: d.habilidades,
         telefono: d.telefono, ubicacion: d.ubicacion, direccion: d.direccion, direccionVisible: d.direccionVisible,
-        radioKm: d.radioKm, aceptaRemoto: d.aceptaRemoto,
+        radioKm: d.radioKm, aceptaRemoto: d.aceptaRemoto, alertas: d.alertas,
       });
       setD(p);
       setEstado({ tipo: "ok", texto: "✓ Perfil de Cachuelo guardado." });
@@ -139,6 +139,7 @@ export function EditorPerfilCachuelo() {
               ))}
             </div>
             <label className="cchCasilla"><input type="checkbox" checked={d.aceptaRemoto} onChange={(e) => cambiar({ aceptaRemoto: e.target.checked })} /> También quiero ver trabajos remotos</label>
+            <label className="cchCasilla"><input type="checkbox" checked={d.alertas} onChange={(e) => cambiar({ alertas: e.target.checked })} /> Avisarme en la campana 🔔 cuando publiquen trabajos de mi rubro cerca</label>
           </div>
         )}
 

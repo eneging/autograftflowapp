@@ -920,3 +920,35 @@ header.authHeader { background: transparent; border: 0; padding: 0; justify-cont
 .afPaginas .pdfPageNav { margin: 4px 10px 0; border: 0; padding: 4px; }
 .afPaginas .pdfQuitarRango { margin: 8px 10px 0; }
 .afPaginas .afAvanzadasCuenta { font-variant-numeric: tabular-nums; }
+
+/* Campana de notificaciones de Cachuelo (barra superior) */
+.cchCampana { position: relative; }
+.cchCampanaBoton { position: relative; overflow: visible; }
+.cchCampanaBoton.conGlobo { color: var(--ink) !important; }
+.cchCampana { margin-left: 4px; margin-right: 4px; }
+.cchCampanaGlobo {
+  position: absolute; top: -5px; right: -7px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--rojoInk);
+  color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px var(--fondo); pointer-events: none;
+}
+.cchCampanaPanel {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 70; width: min(380px, calc(100vw - 20px)); max-height: min(520px, calc(100dvh - 80px));
+  overflow-y: auto; background: var(--fondoMenu); color: var(--ink); border-radius: 10px; box-shadow: var(--sombraMenu); padding: 6px;
+}
+.cchCampanaCabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 8px; }
+.cchCampanaCabeza .enlace { padding: 0; }
+.cchCampanaVacia { margin: 0; padding: 14px 10px 18px; text-align: center; line-height: 1.5; }
+.cchCampanaLista { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.cchNotificacion {
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 2px; justify-items: start; width: 100%; text-align: left; padding: 9px 10px 9px 20px; border: 0; border-radius: 8px; background: none;
+  color: var(--ink); font: inherit; cursor: pointer; position: relative; min-height: 0;
+}
+.cchNotificacion:hover { background: var(--hover); }
+.cchNotificacion.nueva::before { content: ""; position: absolute; left: 7px; top: 15px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.cchNotificacionTitulo { font-size: 13.5px; line-height: 1.35; }
+.cchNotificacion.nueva .cchNotificacionTitulo { font-weight: 600; }
+.cchNotificacionTexto { font-size: 12.5px; color: var(--ink2); line-height: 1.4; }
+.cchCampanaPanel .cchMas { padding: 6px 0 4px; display: flex; justify-content: center; }
+.cchCampanaPanel .cchTenue { color: var(--muted); }
+@media (max-width: 640px) {
+  .cchCampanaPanel { position: fixed; left: 10px; right: 10px; top: 54px; width: auto; }
+}

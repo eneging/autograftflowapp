@@ -1,7 +1,7 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  CACHUELO, formaPago, rubro, textoPresupuesto, tipo, urgencia, type Cercania, type IdRubro, type ProfesionalCercano, type Trabajo,
+  CACHUELO, formaPago, rubro, textoPresupuesto, tipo, urgencia, type Calificacion, type Cercania, type IdRubro, type ProfesionalCercano, type Trabajo,
 } from "../../../../shared/cachuelo";
 import { FRANJAS, formatoKm, formatoMinutos } from "../../../../shared/geo";
 import { Avatar } from "../../componentes/Avatar";
@@ -96,10 +96,11 @@ export function TarjetaTrabajo({ t, compacta = false, razones = true, pie, alGua
   const u = urgencia(t.urgencia);
   const lugar = t.modalidad === "remoto" ? "Remoto" : t.lugarTexto;
   return (
-    <article className={`cchTrabajo ${t.estado === "cerrado" ? "cerrado" : ""}`}>
+    <article className={`cchTrabajo ${t.estado === "cerrado" || t.estado === "completado" ? "cerrado" : ""}`}>
       <div className="cchTrabajoInsignias">
         {t.esMio ? <span className="cchPastilla azul">Tu publicación</span> : <InsigniaCercania c={t.cercania} />}
         {t.estado === "cerrado" && <span className="cchPastilla gris">Cerrado</span>}
+        {t.estado === "completado" && <span className="cchPastilla verde">✅ Completado</span>}
         {t.estado === "acordado" && <span className="cchPastilla verde">🤝 Con acuerdo</span>}
         {t.urgencia === "hoy" && t.estado === "publicado" && <span className="cchPastilla rojo">{u?.icono} Urgente</span>}
         <span className="cchEspacio" />
@@ -125,6 +126,22 @@ export function TarjetaTrabajo({ t, compacta = false, razones = true, pie, alGua
   );
 }
 
+/** «★ 4.8 (12 reseñas) · 15 trabajos» o «Sin reseñas aún». */
+export function InsigniaCalificacion({ c, compacta = false }: { c: Calificacion | null | undefined; compacta?: boolean }) {
+  if (!c) return null;
+  const trabajos = c.completados > 0 ? `${c.completados} ${c.completados === 1 ? "trabajo" : "trabajos"}` : "";
+  if (c.promedio == null) {
+    return <span className="cchCalificacion vacia">{compacta ? (trabajos || "Nuevo") : `Sin reseñas aún${trabajos ? ` · ${trabajos}` : ""}`}</span>;
+  }
+  return (
+    <span className="cchCalificacion" title={`${c.promedio} de 5 · ${c.total} ${c.total === 1 ? "reseña" : "reseñas"}${trabajos ? ` · ${trabajos} completados` : ""}`}>
+      <b aria-hidden>★</b> <strong>{c.promedio.toFixed(1)}</strong>
+      <span className="cchTenue"> ({c.total}{compacta ? "" : c.total === 1 ? " reseña" : " reseñas"})</span>
+      {!compacta && trabajos && <span className="cchTenue"> · {trabajos}</span>}
+    </span>
+  );
+}
+
 /** Tarjeta de un profesional («Profesionales cerca de ti»). */
 export function TarjetaProfesional({ p }: { p: ProfesionalCercano }) {
   return (
@@ -134,6 +151,7 @@ export function TarjetaProfesional({ p }: { p: ProfesionalCercano }) {
         <div className="cchProTexto">
           <h3>{p.nombre} {p.verificado && <span className="cchVerificado" title="Identidad verificada">✓</span>}</h3>
           <div className="cchCliente">{emojiRubro(p.rubro)} {p.oficio} · {p.lugarTexto}</div>
+          <InsigniaCalificacion c={p.calificacion} />
         </div>
         {p.km != null && <span className={`cchPastilla ${p.km <= 5 ? "verde" : p.km <= 15 ? "azul" : "gris"}`}>📍 {formatoKm(p.km)}</span>}
       </div>

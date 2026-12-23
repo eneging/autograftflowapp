@@ -38,6 +38,8 @@ class Trabajos
         }
         $columnas = self::columnas($u, $e, null);
         $id = DB::table('trabajos')->insertGetId([...$columnas, 'user_id' => $u->id, 'estado' => 'publicado', 'created_at' => now(), 'updated_at' => now()]);
+        // Avisa en la campana a los profesionales del rubro que lo verían en su feed (con las alertas encendidas).
+        Notificaciones::alertarTrabajo($id);
         return self::detalle($u, $id);
     }
 
@@ -45,7 +47,11 @@ class Trabajos
     {
         $t = self::propio($u, $id);
         if ($t->estado !== 'publicado') {
-            throw new ErrorUso($t->estado === 'acordado' ? 'Este trabajo ya tiene un acuerdo: no se puede editar' : 'Este trabajo ya está cerrado', 409);
+            throw new ErrorUso(match ($t->estado) {
+                'acordado' => 'Este trabajo ya tiene un acuerdo: no se puede editar',
+                'completado' => 'Este trabajo ya se completó',
+                default => 'Este trabajo ya está cerrado',
+            }, 409);
         }
         DB::table('trabajos')->where('id', $id)->update([...self::columnas($u, $e, $t), 'updated_at' => now()]);
         return self::detalle($u, $id);
@@ -152,8 +158,9 @@ class Trabajos
     // ------------------------------------------------------------------ leer
 
     /**
-     * Un trabajo. Los que no están publicados (acordados o cerrados) solo los ven quien los publicó y los profesionales
-     * que conversaron por él. El profesional con un acuerdo activo ve también la dirección «al confirmar un acuerdo».
+     * Un trabajo. Los que no están publicados (acordados, completados o cerrados) solo los ven quien los publicó y los
+     * profesionales que conversaron por él. El profesional con un acuerdo (comisión pagada) ve también la dirección «al
+     * confirmar un acuerdo». Los demás ven la calificación del cliente.
      */
     public static function detalle(?User $u, int $id, ?string $lugar = null): array
     {
@@ -167,11 +174,15 @@ class Trabajos
         $extra = $mio
             ? ['interesados' => DB::table('conversaciones')->where('trabajo_id', $t->id)->count()]
             : ['conversacionId' => $conversacion];
-        $acordadoConmigo = $conversacion && DB::table('acuerdos')->where('conversacion_id', $conversacion)->where('estado', 'activo')->exists();
+        $acordadoConmigo = $conversacion && DB::table('acuerdos')->where('conversacion_id', $conversacion)->whereIn('estado', Acuerdos::CON_CONTACTO)->exists();
         if ($acordadoConmigo && $t->direccion_visible === 'acuerdo') {
             $extra += ['direccion' => $t->direccion, 'direccionVisible' => $t->direccion_visible];
         }
-        return [...self::formato($t, $u, $o, self::guardadosDe($u, [$t->id]), ! $mio), ...$extra];
+        $f = self::formato($t, $u, $o, self::guardadosDe($u, [$t->id]), ! $mio);
+        if (! $mio) {
+            $f['cliente']['calificacion'] = Resenas::resumen((int) $t->user_id, 'cliente');
+        }
+        return [...$f, ...$extra];
     }
 
     /** Los trabajos que publicó la persona, del más reciente al más antiguo. */
@@ -312,7 +323,7 @@ class Trabajos
             'estado' => $t->estado, 'publicadoEn' => Fechas::iso($t->created_at), 'cerradoEn' => Fechas::iso($t->cerrado_en),
             'cliente' => ['nombre' => $mio ? $u->name : Validar::nombreCorto($t->cliente_nombre), 'avatar' => $t->cliente_avatar],
             'esMio' => $mio, 'guardado' => isset($guardados[(int) $t->id]),
-            // La dirección: quien publicó la ve siempre; los demás, solo si es pública (con un acuerdo activo, ver detalle()).
+            // La dirección: quien publicó la ve siempre; los demás, solo si es pública (con un acuerdo, ver detalle()).
             ...($mio || $publica ? ['direccion' => $t->direccion, 'direccionVisible' => $t->direccion_visible] : []),
             'cercania' => $c,
             'razones' => $mio || ! $conCercania ? [] : Cercania::razones($t, $c, $o, $ahora),

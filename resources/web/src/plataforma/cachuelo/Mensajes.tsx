@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
-  CACHUELO, CON_CANTIDAD, UNIDADES, formaPago, textoPresupuesto,
-  type Acuerdo, type DetalleConversacion, type EstadoPropuesta, type FormaPropuesta, type Mensaje, type ResumenConversacion,
+  ACUERDO_VIGENTE, CACHUELO, CON_CANTIDAD, UNIDADES, formaPago, textoPresupuesto,
+  type Acuerdo, type DatosResena, type DetalleConversacion, type EstadoAcuerdo, type EstadoPropuesta, type FormaPropuesta, type Mensaje,
+  type ResenasAcuerdo, type ResumenConversacion,
 } from "../../../../shared/cachuelo";
 import { TARIFAS, comision } from "../../../../shared/tarifas";
 import { Avatar } from "../../componentes/Avatar";
@@ -11,6 +12,7 @@ import { usarSesion } from "../sesion";
 import { usarCachuelo } from "./contexto";
 import { reducirFoto } from "./PerfilCachuelo";
 import { Vacio, hace } from "./comun";
+import { BotonReportar, FormResena, HojaCachuelo, InsigniaCalificacion, TarjetaResena, textoError } from "./confianza";
 import "../perfil.css";
 import "./cachuelo.css";
 
@@ -100,8 +102,7 @@ function FilaConversacion({ c, activa }: { c: ResumenConversacion; activa: boole
           <span className="cchConversacionTrabajo">{c.rol === "cliente" ? "Tu trabajo" : "Trabajo"}: {c.trabajo.titulo}</span>
           <span className="cchConversacionFila">
             <span className="cchConversacionUltimo">{c.ultimo ? `${c.ultimo.mio ? "Tú: " : ""}${c.ultimo.texto}` : ""}</span>
-            {c.acuerdo === "activo" && <span className="cchPastilla verde" title="Acuerdo cerrado">🤝</span>}
-            {c.acuerdo === "esperando_saldo" && <span className="cchPastilla rojo" title="Acuerdo por confirmar">⏳</span>}
+            {c.acuerdo && PASTILLAS[c.acuerdo] && <span className={`cchPastilla ${PASTILLAS[c.acuerdo]![1]}`} title={PASTILLAS[c.acuerdo]![2]}>{PASTILLAS[c.acuerdo]![0]}</span>}
             {c.noLeidos > 0 && <span className="cchGlobo" aria-label={`${c.noLeidos} sin leer`}>{c.noLeidos > 99 ? "99+" : c.noLeidos}</span>}
           </span>
         </span>
@@ -109,6 +110,12 @@ function FilaConversacion({ c, activa }: { c: ResumenConversacion; activa: boole
     </li>
   );
 }
+
+/** Estado del acuerdo en la lista: icono, color y explicación. */
+const PASTILLAS: Partial<Record<EstadoAcuerdo, [string, string, string]>> = {
+  esperando_saldo: ["⏳", "rojo", "Acuerdo por confirmar"], activo: ["🤝", "verde", "Acuerdo cerrado"], iniciado: ["🔨", "azul", "Trabajo en curso"],
+  entregado: ["📦", "morado", "Trabajo terminado: falta confirmarlo"], completado: ["✅", "verde", "Trabajo completado"],
+};
 
 // ------------------------------------------------------------------ chat
 
@@ -183,14 +190,14 @@ function Chat({ id, alCambiar }: { id: number; alCambiar: () => void }) {
           <span>{(e as Error).message}</span>
           <Link className="boton primary botonChico" to="/app/saldo">Recargar {soles(s.falta)} o más</Link>
         </div>
-        : <div className="afAlerta" role="alert">{(e as Error).message}</div>);
+        : <div className="afAlerta" role="alert">{textoError(e)}</div>);
       return false;
     }
   }
 
   if (error) return <div className="cchChat"><div className="afAlerta">{error}</div><Link to="/app/mensajes">← Volver a mensajes</Link></div>;
   if (!estado) return <div className="cchChat"><p id="loading">Cargando…</p></div>;
-  const { conversacion: cv, acuerdo, contacto, propuestas, leidoPorOtro, saldo } = estado;
+  const { conversacion: cv, acuerdo, contacto, propuestas, leidoPorOtro, saldo, resenas } = estado;
   const soyPro = cv.rol === "profesional";
   const miUltimo = [...mensajes].reverse().find((m) => m.autor === "yo");
 
@@ -203,6 +210,7 @@ function Chat({ id, alCambiar }: { id: number; alCambiar: () => void }) {
           <strong>
             {cv.otro.esProfesional ? <Link to={`/p/${cv.otro.id}`}>{cv.otro.nombre}</Link> : cv.otro.nombre}
             {cv.otro.verificado && <span className="cchVerificado" title="Identidad verificada"> ✓</span>}
+            {" "}<InsigniaCalificacion c={cv.otro.calificacion} compacta />
           </strong>
           <span className="cchTenue small">
             {cv.otro.oficio ? `${cv.otro.oficio} · ` : ""}<Link to={`/t/${cv.trabajo.id}`}>{cv.trabajo.titulo}</Link>
@@ -212,13 +220,24 @@ function Chat({ id, alCambiar }: { id: number; alCambiar: () => void }) {
         <div className="cchChatLlamadas">
           <button type="button" className="botonChico" title="Llamada de voz por Jitsi (gratis)" onClick={() => hacer(() => cachuelo.llamar(id, false))}>📞<span className="soloEscritorio"> Llamar</span></button>
           <button type="button" className="botonChico" title="Videollamada por Jitsi (gratis)" onClick={() => hacer(() => cachuelo.llamar(id, true))}>📹<span className="soloEscritorio"> Video</span></button>
+          <BotonReportar objeto={{ conversacionId: id }} que="esta conversación" clase="botonChico cchBotonReportar"><span aria-hidden>⚑</span><span className="soloEscritorio"> Reportar</span></BotonReportar>
         </div>
       </div>
 
-      {acuerdo && (acuerdo.estado === "activo" || acuerdo.estado === "esperando_saldo") && (
-        <CajaAcuerdo a={acuerdo} soyPro={soyPro} saldo={saldo} contacto={contacto} otro={cv.otro.nombre}
+      {acuerdo && (ACUERDO_VIGENTE.includes(acuerdo.estado) || acuerdo.estado === "completado") && (
+        <CajaAcuerdo a={acuerdo} soyPro={soyPro} saldo={saldo} contacto={contacto} otro={cv.otro.nombre} resenas={resenas}
           alPagar={() => hacer(() => cachuelo.pagarAcuerdo(acuerdo.id), recargarSesion)}
-          alCancelar={(motivo) => hacer(() => cachuelo.cancelarAcuerdo(acuerdo.id, motivo), () => { recargarSesion(); alCambiar(); })} />
+          alAvanzar={(accion) => hacer(() => cachuelo.avanzarAcuerdo(acuerdo.id, accion), alCambiar)}
+          alCancelar={(motivo) => hacer(() => cachuelo.cancelarAcuerdo(acuerdo.id, motivo), () => { recargarSesion(); alCambiar(); })}
+          alResenar={async (d) => { await cachuelo.resenar(acuerdo.id, d); await traerNuevos(); }}
+          alCambiarResena={() => { traerNuevos(); }} />
+      )}
+      {acuerdo?.estado === "cancelado" && soyPro && acuerdo.cobradoEn && !acuerdo.devuelto && (
+        <div className="cchAcuerdo cancelado" role="status">
+          <span>✖ El acuerdo se canceló {acuerdo.iniciadoEn ? "después de iniciar el trabajo" : ""} y la comisión ({soles(acuerdo.comision ?? 0)}) no se devolvió.
+            Si el trabajo no se hizo por causas ajenas a ti, puedes pedir que lo revisemos.</span>
+          <BotonReportar objeto={{ acuerdoId: acuerdo.id }} que="este acuerdo" devolucion motivoInicial="devolucion">Pedir la devolución de la comisión</BotonReportar>
+        </div>
       )}
 
       <div className="cchChatMensajes" ref={lista} onScroll={alDesplazar} aria-live="polite">
@@ -337,23 +356,52 @@ function Burbuja({ m, estadoPropuesta, soyPro, visto, puedeAceptar, alAceptar, a
   return <div className={`cchBurbuja ${m.autor}`}><p className="cchBurbujaTexto">{m.texto}</p>{pie}</div>;
 }
 
-/** El acuerdo vigente: el aviso de «esperando saldo» o los datos de contacto que se comparten. */
-function CajaAcuerdo({ a, soyPro, saldo, contacto, otro, alPagar, alCancelar }: {
-  a: Acuerdo; soyPro: boolean; saldo: number | null; contacto: DetalleConversacion["contacto"]; otro: string;
-  alPagar: () => Promise<boolean>; alCancelar: (motivo: string) => Promise<boolean>;
+const PASOS: { estado: EstadoAcuerdo; texto: string }[] = [
+  { estado: "activo", texto: "Acordado" }, { estado: "iniciado", texto: "En curso" }, { estado: "entregado", texto: "Terminado" }, { estado: "completado", texto: "Completado" },
+];
+const TITULOS: Partial<Record<EstadoAcuerdo, string>> = {
+  activo: "🤝 Acuerdo cerrado por", iniciado: "🔨 Trabajo en curso ·", entregado: "📦 Trabajo terminado ·", completado: "✅ Trabajo completado ·",
+};
+const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" }) : "");
+
+/**
+ * El acuerdo: el aviso de «esperando saldo»; con la comisión cobrada, los pasos del trabajo (Iniciar → Terminado →
+ * Completado), los datos de contacto y, al completarse, las reseñas.
+ */
+function CajaAcuerdo({ a, soyPro, saldo, contacto, otro, resenas, alPagar, alAvanzar, alCancelar, alResenar, alCambiarResena }: {
+  a: Acuerdo; soyPro: boolean; saldo: number | null; contacto: DetalleConversacion["contacto"]; otro: string; resenas: ResenasAcuerdo | null;
+  alPagar: () => Promise<boolean>; alAvanzar: (accion: "iniciar" | "entregar" | "confirmar") => Promise<boolean>;
+  alCancelar: (motivo: string) => Promise<boolean>; alResenar: (d: DatosResena) => Promise<void>; alCambiarResena: () => void;
 }) {
   const [ocupado, setOcupado] = useState(false);
   const [cancelando, setCancelando] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
   const [motivo, setMotivo] = useState("");
+  const [errorMotivo, setErrorMotivo] = useState("");
+  const [calificando, setCalificando] = useState(false);
+  const [verDatos, setVerDatos] = useState(false);
   const total = `${soles(a.precio)}${CON_CANTIDAD.includes(a.formaPago) ? ` (${detallePropuesta({ precio: a.precio / a.cantidad, formaPago: a.formaPago, cantidad: a.cantidad })})` : ""}`;
   const vence = a.venceEn ? new Date(a.venceEn).toLocaleString("es", { weekday: "long", hour: "2-digit", minute: "2-digit" }) : "";
+  const empezo = a.estado === "iniciado" || a.estado === "entregado";
   async function con(f: () => Promise<boolean>) { setOcupado(true); try { return await f(); } finally { setOcupado(false); } }
+  async function cancelarAhora(e: FormEvent) {
+    e.preventDefault();
+    if (empezo && motivo.trim().length < 5) { setErrorMotivo(`El trabajo ya empezó: cuéntale a ${otro} por qué cancelas.`); return; }
+    if (await con(() => alCancelar(motivo.trim()))) setCancelando(false);
+  }
   const cancelar = (
     cancelando
-      ? <form className="cchCancelar" onSubmit={async (e) => { e.preventDefault(); if (await con(() => alCancelar(motivo))) setCancelando(false); }}>
-        <label className="pfCampo"><span>¿Por qué cancelas? (opcional, lo verá {otro})</span>
-          <input value={motivo} maxLength={200} onChange={(e) => setMotivo(e.target.value)} autoFocus /></label>
-        <p className="small cchTenue">{a.estado === "esperando_saldo" ? "No se cobró nada todavía." : soyPro ? "Si cancelas tú, la comisión no se devuelve." : "Si cancelas, la comisión vuelve al saldo del profesional."} El trabajo vuelve a publicarse.</p>
+      ? <form className="cchCancelar" onSubmit={cancelarAhora}>
+        <label className="pfCampo"><span>¿Por qué cancelas? ({empezo ? "obligatorio" : "opcional"}, lo verá {otro})</span>
+          <input value={motivo} maxLength={CACHUELO.limites.motivoCancelar} onChange={(e) => { setMotivo(e.target.value); setErrorMotivo(""); }} autoFocus
+            aria-invalid={!!errorMotivo} /></label>
+        {errorMotivo && <span className="small" role="alert"><strong>{errorMotivo}</strong></span>}
+        <p className="small cchTenue">
+          {a.estado === "esperando_saldo" ? "No se cobró nada todavía."
+            : empezo ? `El trabajo ya empezó: la comisión no se devuelve sola. ${soyPro ? "Si no se pudo hacer por causas ajenas a ti, después pide la devolución con «Reportar»." : "El profesional puede pedir que lo revisemos."}`
+              : soyPro ? "Si cancelas tú, la comisión no se devuelve." : "Como aún no empezó, la comisión vuelve al saldo del profesional."}
+          {" "}El trabajo vuelve a publicarse.
+        </p>
         <div className="pfBotones">
           <button type="submit" className="danger botonChico" disabled={ocupado}>Cancelar el acuerdo</button>
           <button type="button" className="botonChico" onClick={() => setCancelando(false)}>Volver</button>
@@ -383,11 +431,67 @@ function CajaAcuerdo({ a, soyPro, saldo, contacto, otro, alPagar, alCancelar }: 
       </div>
     );
   }
+
+  const paso = PASOS.findIndex((p) => p.estado === a.estado);
+  const completado = a.estado === "completado";
+  const boton = (texto: string, accion: "iniciar" | "entregar" | "confirmar", primario = true) => (
+    <button type="button" className={`${primario ? "primary " : ""}botonChico`} disabled={ocupado} onClick={() => con(() => alAvanzar(accion))}>{texto}</button>
+  );
+  const confirmar = (texto: string, primario: boolean) => (
+    confirmando
+      ? <div className="cchConfirmar" role="group" aria-label="Confirmar">
+        <span className="small">¿Confirmas que {otro} terminó el trabajo? Después ya no se puede cancelar.</span>
+        <div className="pfBotones">
+          {boton("Sí, se completó", "confirmar")}
+          <button type="button" className="botonChico" onClick={() => setConfirmando(false)}>Todavía no</button>
+        </div>
+      </div>
+      : <button type="button" className={`${primario ? "primary " : ""}botonChico`} onClick={() => setConfirmando(true)}>{texto}</button>
+  );
+  const pedirDevolucion = soyPro && !!a.cobradoEn && !a.devuelto;
+
   return (
-    <div className="cchAcuerdo activo">
-      <strong>🤝 Acuerdo cerrado por {total}</strong>
-      {soyPro && a.comision != null && <span className="small">Comisión pagada: {soles(a.comision)} ({a.porcentaje} %).</span>}
-      {contacto && (
+    <div className={`cchAcuerdo activo ${a.estado}`}>
+      <strong>{TITULOS[a.estado]} {total}</strong>
+      <ol className="cchPasos" aria-label="Avance del trabajo">
+        {PASOS.map((p, i) => <li key={p.estado} className={i < paso ? "hecho" : i === paso ? "actual" : ""} aria-current={i === paso ? "step" : undefined}>{p.texto}</li>)}
+      </ol>
+
+      {a.estado === "activo" && (soyPro
+        ? <>
+          <span>Cuando empieces, pulsa «Iniciar». Si {otro} cancela antes, la comisión vuelve a tu saldo.</span>
+          <div className="pfBotones">{boton("▶ Iniciar el trabajo", "iniciar")}{boton("📦 Ya lo terminé", "entregar", false)}</div>
+        </>
+        : <>
+          <span>Coordinen por aquí o por teléfono. {otro} pulsará «Iniciar» cuando empiece.</span>
+          <div className="pfBotones">{confirmar("✓ Ya se hizo: confirmar", false)}</div>
+        </>)}
+      {a.estado === "iniciado" && (soyPro
+        ? <>
+          <span>Cuando termines, márcalo como terminado: {otro} lo confirma (o se completa solo a los {CACHUELO.limites.diasConfirmarEntrega} días).</span>
+          <div className="pfBotones">{boton("📦 Marcar como terminado", "entregar")}</div>
+        </>
+        : <>
+          <span>{otro} empezó el trabajo{a.iniciadoEn ? ` el ${fecha(a.iniciadoEn)}` : ""}. Cuando quede listo, confírmalo.</span>
+          <div className="pfBotones">{confirmar("✓ Confirmar que se completó", false)}</div>
+        </>)}
+      {a.estado === "entregado" && (soyPro
+        ? <span>Le avisamos a {otro} para que lo revise. Si no responde, se completa solo el {fecha(a.confirmarAntes)}.</span>
+        : <>
+          <span>{otro} marcó el trabajo como terminado. Revísalo y confírmalo: si no respondes, se completa solo el {fecha(a.confirmarAntes)}.
+            ¿Algo quedó mal? Escríbele aquí o usa «Reportar un problema».</span>
+          <div className="pfBotones">{confirmar("✓ Confirmar que quedó bien", true)}</div>
+        </>)}
+      {completado && (
+        <>
+          <span>Se completó el {fecha(a.completadoEn)}{a.completadoPor === "sistema" ? ` (solo: pasaron ${CACHUELO.limites.diasConfirmarEntrega} días sin respuesta)` : ""}.</span>
+          {resenas && <ResenasDelAcuerdo r={resenas} otro={otro} alCalificar={() => setCalificando(true)} alCambiar={alCambiarResena} />}
+        </>
+      )}
+
+      {soyPro && a.comision != null && <span className="small">Comisión pagada: {soles(a.comision)} ({a.porcentaje} %){a.devuelto ? " · devuelta a tu saldo" : ""}.</span>}
+      {contacto && completado && !verDatos && <button type="button" className="enlace small" onClick={() => setVerDatos(true)}>Ver datos de contacto</button>}
+      {contacto && (!completado || verDatos) && (
         <dl className="cchContacto">
           <div><dt>Nombre</dt><dd>{contacto.nombre}</dd></div>
           <div><dt>Teléfono</dt><dd>{contacto.telefono
@@ -398,8 +502,47 @@ function CajaAcuerdo({ a, soyPro, saldo, contacto, otro, alPagar, alCancelar }: 
           {contacto.lugarTexto && <div><dt>Lugar</dt><dd>{contacto.lugarTexto}</dd></div>}
         </dl>
       )}
-      {contacto && !contacto.miTelefono && <span className="small">Tú no tienes un teléfono en tu perfil. <Link to="/app/perfil#cachuelo">Agrégalo</Link> para que te puedan llamar.</span>}
-      {cancelar}
+      {contacto && !contacto.miTelefono && !completado && <span className="small">Tú no tienes un teléfono en tu perfil. <Link to="/app/perfil#cachuelo">Agrégalo</Link> para que te puedan llamar.</span>}
+      {!cancelando && (
+        <div className="cchAcuerdoPie">
+          {!completado && cancelar}
+          <BotonReportar objeto={{ acuerdoId: a.id }} que="un problema con este acuerdo" devolucion={pedirDevolucion}>⚑ Reportar un problema</BotonReportar>
+        </div>
+      )}
+      {cancelando && cancelar}
+      {calificando && resenas?.puedo && (
+        <HojaCachuelo titulo={`Califica a ${otro}`} subtitulo="Tu reseña ayuda a otras personas a elegir con confianza." alCerrar={() => setCalificando(false)}>
+          <FormResena rolSujeto={soyPro ? "cliente" : "profesional"} nombre={otro} plazo={resenas.plazo} otroEscribio={resenas.otroEscribio}
+            alEnviar={async (d) => { await alResenar(d); setCalificando(false); }} alCancelar={() => setCalificando(false)} />
+        </HojaCachuelo>
+      )}
+    </div>
+  );
+}
+
+/** Trabajo completado: calificar a la otra persona, mi reseña y la suya cuando se publica. */
+function ResenasDelAcuerdo({ r, otro, alCalificar, alCambiar }: { r: ResenasAcuerdo; otro: string; alCalificar: () => void; alCambiar: () => void }) {
+  return (
+    <div className="cchResenasAcuerdo">
+      {r.puedo && (
+        <div className="cchCalificar">
+          <span>{r.otroEscribio ? `${otro} ya te calificó: califícale para ver su reseña.` : `Tienes hasta el ${fecha(r.plazo)} para calificar.`}</span>
+          <button type="button" className="primary botonChico" onClick={alCalificar}>⭐ Califica a {otro}</button>
+        </div>
+      )}
+      {!r.mia && !r.puedo && <span className="small">El plazo para calificar terminó.</span>}
+      {r.mia && (
+        <details>
+          <summary>Tu reseña: {"★".repeat(r.mia.estrellas)}{"☆".repeat(5 - r.mia.estrellas)}{r.mia.publicada ? "" : " · se publica cuando califiquen los dos"}</summary>
+          <TarjetaResena r={r.mia} conTrabajo={false} />
+        </details>
+      )}
+      {r.deOtro && (
+        <details open={!r.deOtro.respuesta}>
+          <summary>Lo que {otro} dijo de ti: {"★".repeat(r.deOtro.estrellas)}{"☆".repeat(5 - r.deOtro.estrellas)}</summary>
+          <TarjetaResena r={r.deOtro} conTrabajo={false} alCambiar={alCambiar} reportable />
+        </details>
+      )}
     </div>
   );
 }

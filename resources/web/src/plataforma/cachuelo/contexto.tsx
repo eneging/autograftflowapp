@@ -13,13 +13,19 @@ interface ContextoCachuelo {
   recargar: () => Promise<void>;
   /** Mensajes sin leer (el globo de «Mensajes» del menú). */
   noLeidos: number;
+  /** Notificaciones sin leer (el globo de la campana). */
+  notificaciones: number;
+  /** Vuelve a consultar los dos globos. */
   refrescarNoLeidos: () => void;
+  /** La campana ya sabe cuántas quedan (al abrirla o marcarlas como leídas). */
+  ponerNotificaciones: (n: number) => void;
 }
 const Contexto = createContext<ContextoCachuelo>({
-  perfil: undefined, guardar: async () => { throw new Error("Sin perfil"); }, recargar: async () => {}, noLeidos: 0, refrescarNoLeidos: () => {},
+  perfil: undefined, guardar: async () => { throw new Error("Sin perfil"); }, recargar: async () => {}, noLeidos: 0, notificaciones: 0,
+  refrescarNoLeidos: () => {}, ponerNotificaciones: () => {},
 });
 
-/** Cada cuánto se consultan los mensajes sin leer (solo con la pestaña visible): el hosting no tiene WebSockets. */
+/** Cada cuánto se consultan los mensajes y las notificaciones sin leer (solo con la pestaña visible): el hosting no tiene WebSockets. */
 const CADA_GLOBO = 30_000;
 
 export function CachueloProveedor({ children }: { children: ReactNode }) {
@@ -34,9 +40,11 @@ export function CachueloProveedor({ children }: { children: ReactNode }) {
   }, [clave]);
   useEffect(() => { setPerfil(undefined); recargar(); }, [recargar]);
   const [noLeidos, setNoLeidos] = useState(0);
+  const [notificaciones, setNotificaciones] = useState(0);
   const refrescarNoLeidos = useCallback(() => {
-    if (!clave) { setNoLeidos(0); return; }
-    cachuelo.noLeidos().then((r) => setNoLeidos(r.noLeidos)).catch(() => { /* sin conexión: se reintenta en la próxima vuelta */ });
+    if (!clave) { setNoLeidos(0); setNotificaciones(0); return; }
+    cachuelo.noLeidos().then((r) => { setNoLeidos(r.noLeidos); setNotificaciones(r.notificaciones ?? 0); })
+      .catch(() => { /* sin conexión: se reintenta en la próxima vuelta */ });
   }, [clave]);
   useEffect(() => {
     refrescarNoLeidos();
@@ -51,7 +59,7 @@ export function CachueloProveedor({ children }: { children: ReactNode }) {
     setPerfil(p);
     return p;
   }, []);
-  return <Contexto.Provider value={{ perfil, guardar, recargar, noLeidos, refrescarNoLeidos }}>{children}</Contexto.Provider>;
+  return <Contexto.Provider value={{ perfil, guardar, recargar, noLeidos, notificaciones, refrescarNoLeidos, ponerNotificaciones: setNotificaciones }}>{children}</Contexto.Provider>;
 }
 
 export const usarCachuelo = () => useContext(Contexto);

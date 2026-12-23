@@ -5,6 +5,7 @@ import { alcanzaPara, costoEnvio, formatoPrecio } from "../../../shared/tarifas"
 import { plataforma, type FilaDocumento } from "../plataforma/api";
 import { usarSesion } from "../plataforma/sesion";
 import { usarCachuelo } from "../plataforma/cachuelo/contexto";
+import { Campana } from "../plataforma/cachuelo/Campana";
 import { Footer } from "./Footer";
 import { BotonGuia } from "../plataforma/GuiaProceso";
 import { CargaLogoPantalla, LogoMarca } from "./CargaLogo";
@@ -165,6 +166,7 @@ function tituloRuta(pathname: string) {
   if (pathname.startsWith("/app/publicar")) return pathname === "/app/publicar" ? "Publicar un trabajo" : "Editar publicación";
   if (pathname === "/app/mis-trabajos") return "Mis trabajos";
   if (pathname.startsWith("/app/mensajes")) return "Mensajes";
+  if (pathname === "/app/resenas") return "Reseñas";
   if (pathname.startsWith("/t/")) return "Trabajo";
   if (pathname.startsWith("/p/")) return "Perfil público";
   if (pathname.startsWith("/app/pdf")) return "Organizar PDF";
@@ -177,6 +179,7 @@ function tituloRuta(pathname: string) {
   if (pathname === "/app/pago") return "Recarga";
   if (pathname === "/verificar") return "Verificar un PDF";
   if (pathname === "/admin") return "Administración";
+  if (pathname === "/admin/cachuelo") return "Moderación de Cachuelo";
   return "";
 }
 
@@ -226,6 +229,7 @@ function ConLateral({ ancho, children }: { ancho: boolean; children: ReactNode }
             {RUTAS_DOCUMENTOS.test(pathname) && <BotonGuia />}
             {usuario && !usuario.invitado && <ChipLugar />}
             {usuario && !usuario.invitado && <ChipSaldo saldo={usuario.saldo} moneda={usuario.moneda} />}
+            {usuario && !usuario.invitado && <Campana />}
           </div>
         </div>
         <main className={ancho ? "mainAncho" : ""}>{children}</main>
@@ -366,6 +370,7 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
         {!usuario.invitado && item("megafono", "Publicar", "/app/publicar", pathname.startsWith("/app/publicar"))}
         {!usuario.invitado && item("chat", "Mensajes", "/app/mensajes", pathname.startsWith("/app/mensajes"), noLeidos)}
         {!usuario.invitado && item("maletin", "Mis trabajos", "/app/mis-trabajos")}
+        {!usuario.invitado && item("planes", "Reseñas", "/app/resenas")}
         {!usuario.invitado && item("usuario", "Mi perfil", "/app/perfil")}
       </nav>
 

@@ -55,7 +55,34 @@
     "titulo": 100, "descripcion": 2000, "oficio": 80, "sobreMi": 1000, "habilidades": 10, "habilidad": 40,
     "direccion": 140, "presupuestoMaximo": 100000, "trabajosAbiertos": 20, "porPagina": 30,
     "mensaje": 2000, "notaPropuesta": 500, "cantidadMaxima": 1000, "conversacionesPorDia": 20, "archivosPorConversacion": 40,
-    "horasEsperaSaldo": 24
+    "horasEsperaSaldo": 24,
+    "diasConfirmarEntrega": 7, "diasParaResenar": 14, "resena": 500, "respuestaResena": 500, "etiquetasPorResena": 4,
+    "reportesPorDia": 10, "detalleReporte": 1000, "motivoCancelar": 200, "alertasPorTrabajo": 100
   },
-  "llamadas": { "servidor": "https://meet.jit.si", "prefijo": "cachuelo" }
+  "llamadas": { "servidor": "https://meet.jit.si", "prefijo": "cachuelo" },
+  "etiquetasResena": {
+    "profesional": [
+      { "id": "puntual", "nombre": "Puntual", "emoji": "⏱️" },
+      { "id": "buen-acabado", "nombre": "Buen acabado", "emoji": "✨" },
+      { "id": "ordenado", "nombre": "Ordenado y limpio", "emoji": "🧹" },
+      { "id": "buen-precio", "nombre": "Buen precio", "emoji": "💵" },
+      { "id": "amable", "nombre": "Amable", "emoji": "😊" },
+      { "id": "recomendado", "nombre": "Lo recomiendo", "emoji": "👍" }
+    ],
+    "cliente": [
+      { "id": "pago-puntual", "nombre": "Pagó a tiempo", "emoji": "💵" },
+      { "id": "claro", "nombre": "Explicó bien lo que quería", "emoji": "📝" },
+      { "id": "respetuoso", "nombre": "Respetuoso", "emoji": "🤝" },
+      { "id": "amable", "nombre": "Amable", "emoji": "😊" },
+      { "id": "recomendado", "nombre": "Lo recomiendo", "emoji": "👍" }
+    ]
+  },
+  "motivosReporte": [
+    { "id": "estafa", "nombre": "Posible estafa o pide pagos por adelantado" },
+    { "id": "ofensivo", "nombre": "Contenido ofensivo o discriminatorio" },
+    { "id": "ilegal", "nombre": "Trabajo ilegal o peligroso" },
+    { "id": "incumplio", "nombre": "No cumplió lo acordado" },
+    { "id": "devolucion", "nombre": "Pido la devolución de la comisión", "soloProfesional": true },
+    { "id": "otro", "nombre": "Otro motivo" }
+  ]
 }

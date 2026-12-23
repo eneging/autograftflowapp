@@ -61,7 +61,8 @@ class Conversaciones
         $texto = self::textoMensaje($texto, false);
         self::limiteDiario($u);
         return self::crear($t, (int) $t->user_id, $u->id, 'profesional',
-            Validar::nombreCorto($u->name).' se postuló al trabajo «'.$t->titulo.'».', $u->id, $texto);
+            Validar::nombreCorto($u->name).' se postuló al trabajo «'.$t->titulo.'».', $u->id, $texto,
+            '🙋 '.Validar::nombreCorto($u->name).' se postuló a «'.$t->titulo.'»');
     }
 
     /** El cliente invita a un profesional a uno de sus trabajos publicados. Si ya conversaban por ese trabajo, la devuelve. */
@@ -84,19 +85,23 @@ class Conversaciones
         $texto = self::textoMensaje($texto, false);
         self::limiteDiario($u);
         return self::crear($t, $u->id, $profesionalId, 'cliente',
-            Validar::nombreCorto($u->name).' invitó a '.Validar::nombreCorto($pro->name).' a su trabajo «'.$t->titulo.'».', $u->id, $texto);
+            Validar::nombreCorto($u->name).' invitó a '.Validar::nombreCorto($pro->name).' a su trabajo «'.$t->titulo.'».', $u->id, $texto,
+            '✉️ '.Validar::nombreCorto($u->name).' te invitó a su trabajo «'.$t->titulo.'»');
     }
 
-    private static function crear(object $t, int $clienteId, int $profesionalId, string $iniciadaPor, string $aviso, int $autor, string $texto): array
+    /** Crea la conversación con su aviso y el primer mensaje, y le avisa a la otra persona en la campana ($titulo). */
+    private static function crear(object $t, int $clienteId, int $profesionalId, string $iniciadaPor, string $aviso, int $autor, string $texto, string $titulo): array
     {
         try {
-            return DB::transaction(function () use ($t, $clienteId, $profesionalId, $iniciadaPor, $aviso, $autor, $texto) {
+            return DB::transaction(function () use ($t, $clienteId, $profesionalId, $iniciadaPor, $aviso, $autor, $texto, $titulo) {
                 $id = DB::table('conversaciones')->insertGetId(['trabajo_id' => $t->id, 'cliente_id' => $clienteId, 'profesional_id' => $profesionalId,
                     'iniciada_por' => $iniciadaPor, 'created_at' => now(), 'updated_at' => now()]);
                 self::sistema($id, $aviso, $autor);
                 if ($texto !== '') {
                     self::insertar($id, $autor, ['tipo' => 'texto', 'texto' => $texto]);
                 }
+                Notificaciones::crear($iniciadaPor === 'profesional' ? $clienteId : $profesionalId, 'conversacion', $titulo,
+                    $texto !== '' ? Str::limit($texto, 200) : null, "/app/mensajes/{$id}");
                 return ['id' => $id, 'nueva' => true];
             });
         } catch (UniqueConstraintViolationException) {
@@ -105,11 +110,14 @@ class Conversaciones
         }
     }
 
-    /** Perfil de profesional completo: oficio, rubro y lugar (lo mismo que pide la página para aparecer en «cerca de ti»). */
+    /**
+     * Perfil de profesional completo: oficio, rubro y lugar (lo mismo que pide la página para aparecer en «cerca de ti»).
+     * Un profesional suspendido no recibe invitaciones.
+     */
     private static function esProfesional(int $userId): bool
     {
-        return DB::table('perfiles_cachuelo')->where('user_id', $userId)->where('modo', 'profesional')
-            ->whereNotNull('oficio')->whereNotNull('rubro')->whereNotNull('place_id')->exists();
+        return DB::table('perfiles_cachuelo as p')->join('users as u', 'u.id', '=', 'p.user_id')->where('p.user_id', $userId)->where('p.modo', 'profesional')
+            ->whereNotNull('p.oficio')->whereNotNull('p.rubro')->whereNotNull('p.place_id')->whereNull('u.cachuelo_suspendido_en')->exists();
     }
 
     /** Antispam: cuántas conversaciones nuevas puede empezar una persona en 24 horas. */
@@ -262,7 +270,9 @@ class Conversaciones
                 'm.tipo as m_tipo', 'm.texto as m_texto', 'm.user_id as m_user', 'm.total as m_total', 'm.forma_pago as m_forma', 'm.archivo_nombre as m_archivo', 'm.created_at as m_en']);
         $ids = $filas->pluck('id')->all();
         $noLeidos = $ids ? self::noLeidos($u, $ids) : [];
-        $acuerdos = $ids ? DB::table('acuerdos')->whereIn('conversacion_id', $ids)->whereIn('estado', Acuerdos::VIGENTES)->pluck('estado', 'conversacion_id')->all() : [];
+        // El acuerdo vigente o completado de cada conversación (a lo sumo uno: un trabajo completado no admite otro).
+        $acuerdos = $ids ? DB::table('acuerdos')->whereIn('conversacion_id', $ids)->whereIn('estado', [...Acuerdos::VIGENTES, 'completado'])
+            ->orderBy('id')->pluck('estado', 'conversacion_id')->all() : [];
         $lista = $filas->map(function ($c) use ($u, $noLeidos, $acuerdos) {
             $soyCliente = (int) $c->cliente_id === (int) $u->id;
             $acuerdo = $acuerdos[$c->id] ?? null;
@@ -272,7 +282,7 @@ class Conversaciones
                 'trabajo' => ['id' => (int) $c->trabajo_id, 'titulo' => $c->titulo, 'estado' => $c->trabajo_estado],
                 'otro' => [
                     'id' => (int) ($soyCliente ? $c->profesional_id : $c->cliente_id),
-                    'nombre' => $acuerdo === 'activo' ? $nombre : Validar::nombreCorto($nombre),
+                    'nombre' => in_array($acuerdo, Acuerdos::CON_CONTACTO, true) ? $nombre : Validar::nombreCorto($nombre),
                     'avatar' => $soyCliente ? $c->profesional_avatar : $c->cliente_avatar,
                     'oficio' => $soyCliente ? $c->oficio : null,
                 ],
@@ -342,7 +352,7 @@ class Conversaciones
         }
 
         $acuerdo = Acuerdos::deConversacion($c->id);
-        $activo = $acuerdo && $acuerdo->estado === 'activo';
+        $activo = $acuerdo && in_array($acuerdo->estado, Acuerdos::CON_CONTACTO, true);
         return [
             'conversacion' => self::cabecera($u, $c, $activo),
             'mensajes' => $mensajes->map(fn ($m) => self::formatoMensaje($m, $u->id))->all(),
@@ -350,6 +360,8 @@ class Conversaciones
             'propuestas' => (clone $base)->where('tipo', 'propuesta')->orderBy('id')->pluck('estado', 'id')->all() ?: (object) [],
             'acuerdo' => $acuerdo ? Acuerdos::formato($acuerdo, $c->rol) : null,
             'contacto' => $activo ? Acuerdos::contacto($c, $u) : null,
+            // Trabajo completado: mi reseña y la de la otra persona (cuando se publica).
+            'resenas' => $acuerdo && $acuerdo->estado === 'completado' ? Resenas::deAcuerdo($acuerdo, (int) $u->id) : null,
             'leidoPorOtro' => (int) ($c->rol === 'cliente' ? $c->leido_profesional : $c->leido_cliente),
             // El profesional ve su saldo para saber si le alcanza para la comisión.
             'saldo' => $c->rol === 'profesional' ? Saldo::soles(Saldo::disponible((int) $u->cuenta_id)['total']) : null,
@@ -365,7 +377,8 @@ class Conversaciones
         $perfil = $c->rol === 'cliente' ? Perfiles::fila($otroId) : null;
         $motivo = match (true) {
             $t->estado === 'cerrado' => 'El cliente cerró este trabajo.',
-            $t->estado === 'acordado' && $acuerdoActivo => null,
+            in_array($t->estado, ['acordado', 'completado'], true) && $acuerdoActivo => null,
+            $t->estado === 'completado' => 'Este trabajo ya lo hizo otro profesional.',
             $t->estado === 'acordado' => (int) Acuerdos::vigenteDelTrabajo($t->id)?->conversacion_id === (int) $c->id
                 ? 'Hay un acuerdo por confirmar en esta conversación.' : 'El trabajo ya tiene un acuerdo con otro profesional.',
             default => null,
@@ -380,6 +393,8 @@ class Conversaciones
                 'id' => $otroId, 'nombre' => $acuerdoActivo ? $otro->name : Validar::nombreCorto($otro->name), 'avatar' => $otro->avatar,
                 'oficio' => $perfil->oficio ?? null, 'verificado' => (bool) ($perfil->verificado ?? false),
                 'esProfesional' => $c->rol === 'cliente',
+                // Su calificación en el papel que tiene en esta conversación.
+                'calificacion' => Resenas::resumen($otroId, $c->rol === 'cliente' ? 'profesional' : 'cliente'),
             ],
             'puedeProponer' => $t->estado === 'publicado',
             'motivo' => $motivo,

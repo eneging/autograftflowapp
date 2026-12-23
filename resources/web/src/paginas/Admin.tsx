@@ -5,8 +5,8 @@ import type { Estado } from "../../../shared/esquema";
 import { api, ErrorApi, urlPdf, type FilaAdmin } from "../api";
 import { EstadoInsignia, fechaHora } from "../componentes/Estado";
 
-const CLAVE = "reembolso-admin";
-const leerClave = () => {
+export const CLAVE = "reembolso-admin";
+export const leerClave = () => {
   try { return sessionStorage.getItem(CLAVE) ?? ""; } catch { return ""; }
 };
 
@@ -57,6 +57,7 @@ export function Admin() {
       <div className="titulo-pagina">
         <h1>Solicitudes</h1>
         <Link to="/admin/reclamaciones">Atender Libro de Reclamaciones →</Link>
+        <Link to="/admin/cachuelo">Moderar Cachuelo (reportes) →</Link>
         <p>{filas ? `${filas.length} solicitud${filas.length === 1 ? "" : "es"} · total no rechazado ${formatoMonto(total)}` : "Cargando…"}</p>
       </div>
       <div className="filtros">
@@ -102,7 +103,7 @@ interface FilaCuenta {
 }
 
 /** Envía una acción de administración (con la contraseña) y devuelve el JSON o lanza el mensaje de error del servidor. */
-async function accionAdmin<T>(clave: string, ruta: string, cuerpo?: unknown): Promise<T> {
+export async function accionAdmin<T>(clave: string, ruta: string, cuerpo?: unknown): Promise<T> {
   const r = await fetch(ruta, cuerpo === undefined ? { headers: { "x-admin-password": clave } } : {
     method: "POST", headers: { "x-admin-password": clave, "Content-Type": "application/json", "X-AutograFlow": "1" }, body: JSON.stringify(cuerpo),
   });

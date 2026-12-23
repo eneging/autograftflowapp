@@ -129,11 +129,12 @@ class Perfiles
         return self::formato(self::fila($u->id));
     }
 
-    /** Profesionales con perfil completo (oficio y lugar), sin contar a quien pregunta. */
+    /** Profesionales con perfil completo (oficio y lugar), sin contar a quien pregunta ni a los suspendidos. */
     private static function profesionales(?int $menos)
     {
         return DB::table('perfiles_cachuelo as p')
             ->where('p.modo', 'profesional')->whereNotNull('p.oficio')->whereNotNull('p.place_id')
+            ->whereNotIn('p.user_id', fn ($s) => $s->select('id')->from('users')->whereNotNull('cachuelo_suspendido_en'))
             ->when($menos, fn ($q) => $q->where('p.user_id', '!=', $menos));
     }
 
@@ -177,6 +178,8 @@ class Perfiles
         usort($lista, fn ($a, $b) => ($a[1] ?? 1e9) <=> ($b[1] ?? 1e9) ?: $b[0]->verificado <=> $a[0]->verificado ?: $a[0]->user_id <=> $b[0]->user_id);
         $porPagina = Catalogo::limite('porPagina');
         $pagina = (int) ($q['pagina'] ?? 1);
+        $parte = array_slice($lista, ($pagina - 1) * $porPagina, $porPagina);
+        $calificaciones = Resenas::resumenes(array_map(fn ($x) => (int) $x[0]->user_id, $parte), 'profesional');
         return [
             'origen' => self::origenPublico($o, $radio, null),
             'profesionales' => array_map(fn ($x) => [
@@ -184,7 +187,8 @@ class Perfiles
                 'oficio' => $x[0]->oficio, 'rubro' => $x[0]->rubro, 'tarifaDesde' => $x[0]->tarifa_desde === null ? null : (float) $x[0]->tarifa_desde,
                 'sobreMi' => $x[0]->sobre_mi, 'habilidades' => json_decode($x[0]->habilidades ?? '[]', true) ?: [],
                 'lugarTexto' => $x[0]->lugar_texto, 'verificado' => (bool) $x[0]->verificado, 'km' => $x[1] === null ? null : round($x[1], 1),
-            ], array_slice($lista, ($pagina - 1) * $porPagina, $porPagina)),
+                'calificacion' => $calificaciones[(int) $x[0]->user_id],
+            ], $parte),
             'total' => count($lista), 'pagina' => $pagina, 'porPagina' => $porPagina,
         ];
     }
@@ -218,24 +222,53 @@ class Perfiles
         if (! $lugar || ! $area) {
             return ['total' => 0, 'mismoRubro' => 0];
         }
-        $punto = ['lat' => $lugar->lat, 'lng' => $lugar->lng];
+        $total = $mismo = 0;
+        foreach (self::queLoVen($base, ['lat' => $lugar->lat, 'lng' => $lugar->lng], $area->id, $alcance) as [$p]) {
+            $total++;
+            $mismo += $rubro && $p->rubro === $rubro ? 1 : 0;
+        }
+        return ['total' => $total, 'mismoRubro' => $mismo];
+    }
+
+    /**
+     * Los profesionales (de la consulta $base) que verían en su feed un trabajo en $punto con ese alcance: dentro de su
+     * radio, o dentro del área si el cliente busca más allá de su distrito. Devuelve [[fila, km], …].
+     */
+    private static function queLoVen($base, array $punto, string $areaId, string $alcance): array
+    {
         $caja = Geo::recuadro($punto, Catalogo::radio()['maximo']);
-        $filas = $base->where(function ($w) use ($caja, $area, $alcance) {
+        $filas = $base->where(function ($w) use ($caja, $areaId, $alcance) {
             $w->where('p.radio_km', 0)
                 ->orWhere(fn ($b) => $b->whereBetween('p.lat', $caja['lat'])->whereBetween('p.lng', $caja['lng']));
             if ($alcance !== 'distrito') {
-                $w->orWhere('p.place_id', $area->id)->orWhere('p.place_id', 'like', addcslashes($area->id, '%_\\').'/%');
+                $w->orWhere('p.place_id', $areaId)->orWhere('p.place_id', 'like', addcslashes($areaId, '%_\\').'/%');
             }
-        })->limit(self::MAX_ALCANCE)->get(['p.place_id', 'p.lat', 'p.lng', 'p.radio_km', 'p.rubro']);
-        $total = $mismo = 0;
+        })->limit(self::MAX_ALCANCE)->get(['p.user_id', 'p.place_id', 'p.lat', 'p.lng', 'p.radio_km', 'p.rubro']);
+        $lista = [];
         foreach ($filas as $p) {
             $km = Geo::haversine(['lat' => (float) $p->lat, 'lng' => (float) $p->lng], $punto);
-            $ve = (int) $p->radio_km === 0 || $km <= (int) $p->radio_km || ($alcance !== 'distrito' && Geo::dentroDe($p->place_id, $area->id));
-            if ($ve) {
-                $total++;
-                $mismo += $rubro && $p->rubro === $rubro ? 1 : 0;
+            if ((int) $p->radio_km === 0 || $km <= (int) $p->radio_km || ($alcance !== 'distrito' && Geo::dentroDe($p->place_id, $areaId))) {
+                $lista[] = [$p, $km];
             }
         }
-        return ['total' => $total, 'mismoRubro' => $mismo];
+        return $lista;
+    }
+
+    /**
+     * Para las alertas de trabajos nuevos: los profesionales del rubro del trabajo, con las alertas encendidas, que lo
+     * verían en su feed (los remotos, quienes aceptan remotos). Los más cercanos primero, hasta $limite.
+     */
+    public static function quienesVen(object $t, int $limite): array
+    {
+        $base = self::profesionales((int) $t->user_id)->where('p.rubro', $t->rubro)->where('p.alertas', true);
+        if ($t->modalidad === 'remoto') {
+            return $base->where('p.acepta_remoto', true)->orderByDesc('p.updated_at')->limit($limite)->pluck('p.user_id')->map(fn ($x) => (int) $x)->all();
+        }
+        if ($t->lat === null || ! $t->area_id) {
+            return [];
+        }
+        $lista = self::queLoVen($base, ['lat' => (float) $t->lat, 'lng' => (float) $t->lng], $t->area_id, $t->alcance);
+        usort($lista, fn ($a, $b) => $a[1] <=> $b[1]);
+        return array_map(fn ($x) => (int) $x[0]->user_id, array_slice($lista, 0, $limite));
     }
 }

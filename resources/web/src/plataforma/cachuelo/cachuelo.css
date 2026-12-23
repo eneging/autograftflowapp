@@ -463,3 +463,153 @@
 .cchPostular { display: grid; gap: 10px; }
 .cchPostular p { margin: 0; }
 .cchPerfil .cchPostular { margin-top: 12px; max-width: 560px; }
+
+/* ---------------------------------------------------------------- ciclo del trabajo, reseñas y reportes (Fase 5) */
+:root { --cchEstrella: #e9a100; }
+[data-theme="dark"] { --cchEstrella: #f3b73c; }
+
+.cchAcuerdo.iniciado { background: var(--azulBg); color: var(--azulInk); }
+.cchAcuerdo.entregado { background: var(--moradoBg); color: var(--moradoInk); }
+.cchAcuerdo.cancelado { background: var(--gris); color: var(--ink2); }
+.cchAcuerdo { max-height: 46vh; overflow-y: auto; }
+.cchPasos { display: flex; gap: 4px; list-style: none; margin: 2px 0; padding: 0; counter-reset: paso; }
+.cchPasos li {
+  flex: 1; min-width: 0; position: relative; padding-top: 10px; font-size: 11.5px; font-weight: 600; opacity: .55; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cchPasos li::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px; border-radius: 4px; background: currentColor; opacity: .25; }
+.cchPasos li.hecho, .cchPasos li.actual { opacity: 1; }
+.cchPasos li.hecho::before, .cchPasos li.actual::before { opacity: 1; }
+.cchConfirmar { display: grid; gap: 6px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, .45); }
+[data-theme="dark"] .cchConfirmar { background: rgba(0, 0, 0, .2); }
+.cchConfirmar .pfBotones { margin: 0; }
+.cchAcuerdoPie { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+.cchAcuerdoPie .enlace { justify-self: auto; }
+.cchResenasAcuerdo { display: grid; gap: 6px; }
+.cchResenasAcuerdo details { border-radius: 8px; background: rgba(255, 255, 255, .5); padding: 6px 10px; }
+[data-theme="dark"] .cchResenasAcuerdo details { background: rgba(0, 0, 0, .2); }
+.cchResenasAcuerdo summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.cchResenasAcuerdo .cchResena { margin-top: 6px; border: 0; padding: 0; background: none; color: var(--ink); }
+.cchAcuerdo .cchResenaAcciones .enlace { color: var(--ink2) !important; opacity: 1; }
+.cchCalificar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.cchCalificar > span { flex: 1; min-width: 200px; }
+.cchBotonReportar { white-space: nowrap; }
+
+/* Estrellas y calificación */
+.cchEstrellas { display: inline-flex; gap: 1px; line-height: 1; color: var(--lineFuerte); letter-spacing: 0; flex: 0 0 auto; }
+.cchEstrellas .llena { color: var(--cchEstrella); }
+.cchCalificacion { display: inline-flex; align-items: baseline; gap: 2px; font-size: 13px; white-space: nowrap; }
+.cchCalificacion b { color: var(--cchEstrella); font-weight: 400; }
+.cchCalificacion.vacia { color: var(--muted); }
+.cchCalificacionEnlace { color: inherit; text-decoration: none; display: inline-block; margin: 2px 0; }
+.cchCalificacionEnlace:hover { text-decoration: underline; }
+.cchMiResena { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.cchElegirEstrellas { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cchElegirEstrellas [role="radiogroup"] { display: flex; gap: 2px; }
+.cchElegirEstrellas button {
+  border: 0; background: none; padding: 0 2px; min-height: 44px; min-width: 40px; font-size: 34px; line-height: 1; cursor: pointer;
+  color: var(--lineFuerte); transition: transform .1s, color .1s;
+}
+.cchElegirEstrellas button.llena { color: var(--cchEstrella); }
+.cchElegirEstrellas button:hover { transform: scale(1.12); }
+.cchElegirEstrellas button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+/* Formulario y tarjeta de reseña */
+.cchFormResena { display: grid; gap: 12px; }
+.cchFormResena > strong { font-size: 15px; }
+.cchFormResena p, .cchFormResena .pfBotones { margin: 0; }
+.cchChipsResena button:disabled { opacity: .45; cursor: not-allowed; }
+.cchResena { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--fondo); min-width: 0; }
+.cchResena.porPublicar { border-style: dashed; }
+.cchResena p { margin: 0; }
+.cchResenaCabeza { display: flex; align-items: center; gap: 10px; }
+.cchResenaQuien { display: grid; flex: 1; min-width: 0; }
+.cchResenaQuien > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cchResenaTexto { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; font-size: 14px; }
+.cchResenaRespuesta { display: grid; gap: 2px; padding: 8px 10px; border-left: 3px solid var(--lineFuerte); background: var(--suave); border-radius: 0 8px 8px 0; }
+.cchResenaRespuesta p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; }
+.cchResenaResponder { display: grid; gap: 8px; }
+.cchResenaResponder .pfBotones { margin: 0; }
+.cchResenaAcciones { display: flex; gap: 14px; flex-wrap: wrap; }
+.cchResenaAcciones .enlace, .cchReportarPie .enlace { padding: 0; color: var(--muted); }
+
+/* Resumen de reseñas de un profesional */
+.cchResenas { display: grid; gap: 10px; }
+.cchResumenResenas { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 22px; align-items: center; padding-bottom: 6px; }
+.cchPromedio { display: grid; justify-items: center; gap: 4px; }
+.cchPromedio strong { font-size: 38px; line-height: 1; letter-spacing: -.02em; }
+.cchDesglose { display: grid; gap: 3px; max-width: 360px; }
+.cchDesgloseFila { display: grid; grid-template-columns: 34px minmax(0, 1fr) 28px; gap: 8px; align-items: center; font-size: 12.5px; }
+.cchBarra { height: 7px; border-radius: 999px; background: var(--gris); overflow: hidden; }
+.cchBarra i { display: block; height: 100%; background: var(--cchEstrella); border-radius: inherit; }
+.cchDestacado { grid-column: 1 / -1; }
+.cchReportarPie { margin: 0; text-align: center; }
+
+/* Hojas (calificar, reportar): suben desde abajo; en pantallas grandes, centradas */
+.cchHoja .cchHojaCarta { max-height: 92dvh; overflow-y: auto; gap: 12px; }
+.cchHoja .afSheetHead { align-items: flex-start; }
+.cchHoja .afSheetActions button { min-height: 42px; }
+@media (min-width: 700px) {
+  .cchHoja { align-items: center; padding: 20px; }
+  .cchHoja .cchHojaCarta { border-radius: 12px; max-width: 560px; padding: 18px 20px; }
+}
+.cchFormReporte { display: grid; gap: 12px; }
+.cchMotivos { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
+.cchMotivos legend { margin-bottom: 4px; color: var(--muted); }
+.cchMotivos label {
+  display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--lineFuerte); border-radius: 8px; cursor: pointer; font-size: 14px;
+}
+.cchMotivos label:hover { background: var(--hover); }
+.cchMotivos label.activo { border-color: var(--accent); background: var(--accentSuave); }
+.cchMotivos input { margin: 0; accent-color: var(--accent); }
+.cchListo { padding: 14px; border-radius: 10px; background: var(--verdeBg); color: var(--verdeInk); font-weight: 500; }
+.cchHoja p { margin: 0; }
+
+/* Página de reseñas */
+.cchResumenMio { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.cchResumenMio .cchCaja { gap: 4px; }
+.cchResumenMio .cchCalificacion { font-size: 16px; }
+.cchPendientes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cchPendientes li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.cchPendientes li:first-child { border-top: 0; }
+.cchPendienteTexto { display: grid; flex: 1; min-width: 0; }
+.cchListaResenas { max-width: 760px; }
+
+/* Moderación (administración) */
+.cchModeracion { max-width: 1280px; }
+.cchModeracionRejilla { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; align-items: start; }
+.cchModeracionLista { position: sticky; top: 64px; max-height: calc(100dvh - 90px); overflow-y: auto; padding: 8px; }
+.cchModeracionLista ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.cchReporteFila {
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 2px; width: 100%; text-align: left; padding: 10px; border: 0; border-radius: 8px; background: none; color: var(--ink);
+  cursor: pointer; font: inherit; justify-items: start;
+}
+.cchReporteFila:hover { background: var(--hover); }
+.cchReporteFila.activa { background: var(--hover2); }
+.cchReporteFila .cchConversacionFila { width: 100%; }
+.cchModeracionCuerpo { display: grid; gap: 12px; }
+.cchModeracionPersonas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.cchModeracionPersonas .cchCaja { gap: 4px; align-content: start; }
+.cchModeracionPersonas .pfBotones { margin: 6px 0 0; }
+.cchModeracionMensajes summary { cursor: pointer; }
+.cchModeracionMensajes ol { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; max-height: 420px; overflow-y: auto; }
+.cchModeracionMensajes li { display: grid; gap: 1px; font-size: 13.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cchModeracionMensajes li.sistema { color: var(--muted); font-style: italic; }
+.cchResolver .pfBotones { margin: 0; }
+.cchAccionesModeracion { display: grid; gap: 6px; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.cchAccionesModeracion legend { padding: 0 4px; color: var(--muted); }
+
+@media (max-width: 900px) {
+  .cchModeracionRejilla { grid-template-columns: minmax(0, 1fr); }
+  .cchModeracionLista { position: static; max-height: 360px; }
+  .cchResumenResenas { grid-template-columns: minmax(0, 1fr); }
+  .cchDesglose { width: 100%; }
+  .cchPromedio { justify-items: start; grid-template-columns: auto auto auto; align-items: center; gap: 8px; }
+  .cchPromedio strong { font-size: 30px; }
+  .cchAcuerdo { max-height: 40vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cchElegirEstrellas button { transition: none; }
+  .cchElegirEstrellas button:hover { transform: none; }
+}
+.cchSuspendida { padding: 6px 8px; border-radius: 6px; background: var(--rojoBg); color: var(--rojoInk); overflow-wrap: anywhere; }

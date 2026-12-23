@@ -90,8 +90,8 @@ class Portafolio
     {
         $p = DB::table('perfiles_cachuelo as p')->join('users as u', 'u.id', '=', 'p.user_id')->leftJoin('lugares as l', 'l.id', '=', 'p.place_id')
             ->where('p.user_id', $id)->where('p.modo', 'profesional')->whereNotNull('p.oficio')
-            ->first(['p.*', 'u.name', 'u.avatar', 'u.created_at as miembro_desde', 'l.lat as centro_lat', 'l.lng as centro_lng']);
-        if (! $p) {
+            ->first(['p.*', 'u.name', 'u.avatar', 'u.created_at as miembro_desde', 'u.cachuelo_suspendido_en', 'l.lat as centro_lat', 'l.lng as centro_lng']);
+        if (! $p || ($p->cachuelo_suspendido_en && ! ($quien && (int) $quien->id === $id))) {
             throw new ErrorUso('Este perfil no está disponible', 404);
         }
         $mio = $quien && (int) $quien->id === $id;
@@ -103,6 +103,7 @@ class Portafolio
             'sobreMi' => $p->sobre_mi, 'habilidades' => json_decode($p->habilidades ?? '[]', true) ?: [], 'lugarTexto' => $p->lugar_texto,
             'aceptaRemoto' => (bool) $p->acepta_remoto, 'verificado' => (bool) $p->verificado, 'miembroDesde' => Fechas::iso($p->miembro_desde),
             'km' => $km === null ? null : round($km, 1), 'esMio' => $mio, 'portafolio' => self::lista($id),
+            'calificacion' => Resenas::resumen($id, 'profesional'), 'resenas' => Resenas::publicas($id, 'profesional', 1, (int) $quien?->id),
         ];
     }
 }

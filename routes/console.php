@@ -43,18 +43,21 @@ Artisan::command('cachuelo:lugares', function () {
 })->purpose('Recarga el catálogo de lugares de Cachuelo desde resources/shared/geo/lugares.json');
 
 /*
- * php artisan cachuelo:vencer-acuerdos
- * Vence los acuerdos que esperaban el saldo del profesional y pasaron sus 24 horas: el trabajo vuelve a publicarse.
- * La lista y cada conversación también lo revisan al abrirse, por si el cron se atrasa.
+ * php artisan cachuelo:mantenimiento
+ * Plazos que vencen solos en Cachuelo: los acuerdos que esperaban el saldo del profesional y pasaron sus 24 horas (el
+ * trabajo vuelve a publicarse) y los trabajos marcados como terminados sin respuesta del cliente en 7 días (se dan por
+ * completados). La lista y cada conversación también lo revisan al abrirse, por si el cron se atrasa.
+ * Además borra las notificaciones de más de 90 días.
  */
-Artisan::command('cachuelo:vencer-acuerdos', function () {
+Artisan::command('cachuelo:mantenimiento', function () {
     $total = 0;
     do {
-        $total += $vencidos = \App\Servicios\Cachuelo\Acuerdos::vencer(null, 200);
-    } while ($vencidos === 200);
-    $this->info("Acuerdos vencidos: {$total}.");
-})->purpose('Vence los acuerdos de Cachuelo que esperaban saldo y pasaron su plazo');
-Schedule::command('cachuelo:vencer-acuerdos')->everyFiveMinutes()->withoutOverlapping();
+        $total += $hechos = \App\Servicios\Cachuelo\Acuerdos::vencer(null, 200);
+    } while ($hechos >= 200);
+    $borradas = \App\Servicios\Cachuelo\Notificaciones::podar();
+    $this->info("Acuerdos vencidos o completados: {$total}. Notificaciones antiguas borradas: {$borradas}.");
+})->purpose('Vence los plazos de los acuerdos de Cachuelo y borra las notificaciones antiguas');
+Schedule::command('cachuelo:mantenimiento')->everyFiveMinutes()->withoutOverlapping();
 
 /*
  * php artisan autograflow:probar

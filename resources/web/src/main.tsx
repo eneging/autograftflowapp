@@ -34,6 +34,8 @@ const MisTrabajos = lazy(() => import("./plataforma/cachuelo/MisTrabajos").then(
 const DetalleTrabajo = lazy(() => import("./plataforma/cachuelo/DetalleTrabajo").then((m) => ({ default: m.DetalleTrabajo })));
 const PerfilPublico = lazy(() => import("./plataforma/cachuelo/PerfilPublico").then((m) => ({ default: m.PerfilPublico })));
 const Mensajes = lazy(() => import("./plataforma/cachuelo/Mensajes").then((m) => ({ default: m.Mensajes })));
+const Resenas = lazy(() => import("./plataforma/cachuelo/Resenas").then((m) => ({ default: m.Resenas })));
+const AdminCachuelo = lazy(() => import("./paginas/AdminCachuelo").then((m) => ({ default: m.AdminCachuelo })));
 const cargando = <div className="card"><p id="loading">Cargando…</p></div>;
 import "./estilos.css";
 import "./plataforma/plataforma.css";
@@ -59,6 +61,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="/app/publicar/:id?" element={<ConSesion><Publicar /></ConSesion>} />
             <Route path="/app/mis-trabajos" element={<ConSesion><MisTrabajos /></ConSesion>} />
             <Route path="/app/mensajes/:id?" element={<ConSesion><Mensajes /></ConSesion>} />
+            <Route path="/app/resenas" element={<ConSesion><Resenas /></ConSesion>} />
             {/* Herramientas de AutograFlow (incluidas en la cuenta): firma de cualquier PDF */}
             <Route path="/herramientas" element={<Inicio />} />
             <Route path="/como-funciona" element={<Asistente />} />
@@ -93,6 +96,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="/admin" element={<Admin />} />
             <Route path="/libro-de-reclamaciones" element={<LibroReclamaciones />} />
             <Route path="/admin/reclamaciones" element={<AdminReclamaciones />} />
+            <Route path="/admin/cachuelo" element={<AdminCachuelo />} />
             <Route path="*" element={<div className="card"><div className="afAlerta">Página no encontrada. <Link to="/">Ir al inicio</Link></div></div>} />
           </Routes>
           </Suspense>

@@ -106,6 +106,7 @@ Route::prefix('api')->middleware(CabeceraAutograFlow::class)->group(function () 
         Route::get('trabajos/{id}', 'trabajo')->whereNumber('id')->middleware('throttle:120,1,cch-ver');
         Route::get('profesionales/{id}', 'profesional')->whereNumber('id')->middleware('throttle:120,1,cch-ver');
         Route::get('portafolio/{id}/imagen', 'foto')->whereNumber('id')->middleware('throttle:240,1,cch-fotos');
+        Route::get('profesionales/{id}/resenas', 'resenasDe')->whereNumber('id')->middleware('throttle:60,1,cch-resenas');
         Route::middleware(ConSesion::class)->group(function () {
             Route::get('portafolio', 'portafolio');
             Route::post('portafolio', 'subirFoto')->middleware('throttle:30,1,cch-portafolio');
@@ -142,6 +143,14 @@ Route::prefix('api')->middleware(CabeceraAutograFlow::class)->group(function () 
             Route::get('acuerdos', 'acuerdos');
             Route::post('acuerdos/{id}/pagar', 'pagarAcuerdo')->whereNumber('id')->middleware('throttle:20,1,cch-acuerdo');
             Route::post('acuerdos/{id}/cancelar', 'cancelarAcuerdo')->whereNumber('id')->middleware('throttle:20,1,cch-acuerdo');
+            // Ciclo del trabajo, reseñas, notificaciones y reportes (Fase 5)
+            Route::post('acuerdos/{id}/{accion}', 'avanzarAcuerdo')->whereNumber('id')->whereIn('accion', ['iniciar', 'entregar', 'confirmar'])->middleware('throttle:20,1,cch-acuerdo');
+            Route::post('acuerdos/{id}/resena', 'resenar')->whereNumber('id')->middleware('throttle:10,1,cch-resena');
+            Route::get('resenas', 'misResenas');
+            Route::post('resenas/{id}/respuesta', 'responderResena')->whereNumber('id')->middleware('throttle:10,1,cch-resena');
+            Route::get('notificaciones', 'notificaciones')->middleware('throttle:60,1,cch-notificaciones');
+            Route::post('notificaciones/leidas', 'marcarNotificaciones')->middleware('throttle:60,1,cch-notificaciones');
+            Route::post('reportes', 'reportar')->middleware('throttle:10,1,cch-reporte');
         });
     });
 
@@ -163,6 +172,10 @@ Route::prefix('api')->middleware(CabeceraAutograFlow::class)->group(function () 
         Route::post('cuentas/{id}/recarga', [CuentaController::class, 'adminRecarga'])->whereNumber('id');
         Route::post('cuentas/{id}/ajuste', [CuentaController::class, 'adminAjuste'])->whereNumber('id');
         Route::post('suscripciones/cerrar', [CuentaController::class, 'adminCerrarSuscripciones']);
+        Route::get('cachuelo/reportes', [CachueloController::class, 'adminReportes']);
+        Route::get('cachuelo/reportes/{id}', [CachueloController::class, 'adminReporte'])->whereNumber('id');
+        Route::post('cachuelo/reportes/{id}/resolver', [CachueloController::class, 'adminResolver'])->whereNumber('id');
+        Route::post('cachuelo/usuarios/{id}/suspension', [CachueloController::class, 'adminSuspension'])->whereNumber('id');
     });
 
     Route::any('{resto}', fn () => response()->json(['error' => 'No encontrado'], 404))->where('resto', '.*');

@@ -7,7 +7,8 @@ import { TARIFAS, formatoPrecio } from "../../../../shared/tarifas";
 import { cachuelo } from "../api";
 import { PortadaMarco } from "../Portada";
 import { usarSesion } from "../sesion";
-import { BotonGuardar, Compartir, InsigniaCercania, emojiRubro, hace } from "./comun";
+import { BotonGuardar, Compartir, InsigniaCalificacion, InsigniaCercania, emojiRubro, hace } from "./comun";
+import { BotonReportar } from "./confianza";
 import { perfilProfesionalCompleto, usarCachuelo } from "./contexto";
 import "../perfil.css";
 import "./cachuelo.css";
@@ -75,6 +76,7 @@ function Detalle() {
           {t.esMio ? <span className="cchPastilla azul">Tu publicación</span> : <InsigniaCercania c={c} />}
           {t.estado === "cerrado" && <span className="cchPastilla gris">Cerrado</span>}
           {t.estado === "acordado" && <span className="cchPastilla verde">🤝 Con acuerdo</span>}
+          {t.estado === "completado" && <span className="cchPastilla verde">✅ Completado</span>}
           {t.urgencia === "hoy" && t.estado === "publicado" && <span className="cchPastilla rojo">{u?.icono} Urgente</span>}
           <span className="cchPastilla">{tipo(t.tipo)?.nombre}</span>
           <span className="cchEspacio" />
@@ -99,7 +101,8 @@ function Detalle() {
         <div className="cchCaja">
           <div className="cchProCabeza">
             <Avatar codigo={t.cliente.avatar} inicial={(t.cliente.nombre[0] || "C").toUpperCase()} tam={40} />
-            <div className="cchProTexto"><strong>{t.esMio ? "Tú" : t.cliente.nombre}</strong><div className="cchCliente">Publicado {hace(t.publicadoEn)}</div></div>
+            <div className="cchProTexto"><strong>{t.esMio ? "Tú" : t.cliente.nombre}</strong><div className="cchCliente">Publicado {hace(t.publicadoEn)}</div>
+              {!t.esMio && t.cliente.calificacion && <div className="small" title="Su calificación como cliente">Como cliente: <InsigniaCalificacion c={t.cliente.calificacion} /></div>}</div>
           </div>
           {t.esMio
             ? <>
@@ -114,7 +117,7 @@ function Detalle() {
             : t.conversacionId
               ? <Link className="boton primary" to={`/app/mensajes/${t.conversacionId}`}>💬 Ir a la conversación</Link>
               : t.estado !== "publicado"
-                ? <p className="cchProximamente">Este trabajo ya no recibe postulaciones.</p>
+                ? <p className="cchProximamente">{t.estado === "completado" ? "Este trabajo ya se hizo." : "Este trabajo ya no recibe postulaciones."}</p>
                 : usuario && !usuario.invitado
                   ? <Postular t={t} />
                   : <>
@@ -127,6 +130,9 @@ function Detalle() {
           <h2>Compartir</h2>
           <Compartir ruta={`/t/${t.id}`} texto={`${t.titulo} · ${textoPresupuesto(t.presupuesto, t.formaPago)} · ${t.modalidad === "remoto" ? "Remoto" : t.lugarTexto}`} />
         </div>
+        {!t.esMio && usuario && !usuario.invitado && (
+          <div className="cchReportarPie"><BotonReportar objeto={{ trabajoId: t.id }} que="esta publicación">⚑ Reportar esta publicación</BotonReportar></div>
+        )}
       </aside>
     </div>
   );

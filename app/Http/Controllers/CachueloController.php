@@ -5,26 +5,40 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Servicios\Cachuelo\Acuerdos;
 use App\Servicios\Cachuelo\Conversaciones;
+use App\Servicios\Cachuelo\Notificaciones;
 use App\Servicios\Cachuelo\Perfiles;
 use App\Servicios\Cachuelo\Portafolio;
+use App\Servicios\Cachuelo\Reportes;
+use App\Servicios\Cachuelo\Resenas;
 use App\Servicios\Cachuelo\Trabajos;
 use App\Servicios\ErrorUso;
 use App\Servicios\Imagenes;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * API de Cachuelo (/api/cachuelo): perfil profesional o cliente, requerimientos de trabajo, feed por cercanía,
- * profesionales cercanos, guardados, portafolio, conversaciones, propuestas y acuerdos. Conversar es gratis; solo el
- * profesional paga una comisión al cerrar un acuerdo (ver Cachuelo\Acuerdos).
+ * profesionales cercanos, guardados, portafolio, conversaciones, propuestas, acuerdos y su ciclo, reseñas,
+ * notificaciones y reportes. Conversar es gratis; solo el profesional paga una comisión al cerrar un acuerdo (ver
+ * Cachuelo\Acuerdos).
  */
 class CachueloController extends Controlador
 {
-    /** Las antiguas cuentas de invitado pueden mirar el feed, pero no publicar ni tener perfil. */
+    /**
+     * Quien hace algo en Cachuelo (publicar, escribir, proponer…). Las antiguas cuentas de invitado pueden mirar el feed,
+     * pero no publicar ni tener perfil; una cuenta suspendida por la administración solo puede mirar.
+     */
     private function persona(Request $r): User
     {
         $u = $r->user();
         if (AuthController::esInvitado($u)) {
             throw new ErrorUso('Crea tu cuenta para usar Cachuelo.', 403);
+        }
+        // Se lee de la base (y no del usuario de la sesión): la suspensión vale desde la petición siguiente.
+        $s = DB::table('users')->where('id', $u->id)->first(['cachuelo_suspendido_en', 'cachuelo_suspension']);
+        if ($s?->cachuelo_suspendido_en) {
+            throw new ErrorUso('Tu cuenta no puede usar Cachuelo por ahora'.($s->cachuelo_suspension ? " ({$s->cachuelo_suspension})" : '')
+                .'. Si crees que es un error, escríbenos por el Libro de Reclamaciones.', 403);
         }
         return $u;
     }
@@ -158,9 +172,10 @@ class CachueloController extends Controlador
         return Conversaciones::lista($r->user());
     }
 
+    /** Los dos globos de la página: mensajes sin leer y notificaciones sin leer (se consultan juntos, cada medio minuto). */
     public function noLeidos(Request $r)
     {
-        return ['noLeidos' => Conversaciones::totalNoLeidos($r->user())];
+        return ['noLeidos' => Conversaciones::totalNoLeidos($r->user()), 'notificaciones' => Notificaciones::noLeidas($r->user())];
     }
 
     public function conversacion(Request $r, int $id)
@@ -233,5 +248,74 @@ class CachueloController extends Controlador
     public function cancelarAcuerdo(Request $r, int $id)
     {
         return Acuerdos::cancelar($this->persona($r), $id, $r->input('motivo'));
+    }
+
+    /** «Iniciar» y «Terminado» (el profesional) o «Confirmar» (el cliente). */
+    public function avanzarAcuerdo(Request $r, int $id, string $accion)
+    {
+        return Acuerdos::avanzar($this->persona($r), $id, $accion);
+    }
+
+    // Reseñas
+
+    public function resenar(Request $r, int $id)
+    {
+        return response()->json(Resenas::escribir($this->persona($r), $id, $r->all()), 201);
+    }
+
+    public function responderResena(Request $r, int $id)
+    {
+        return Resenas::responder($this->persona($r), $id, $r->input('texto'));
+    }
+
+    public function misResenas(Request $r)
+    {
+        return Resenas::mias($r->user());
+    }
+
+    /** Las reseñas de un profesional (públicas, de 20 en 20). */
+    public function resenasDe(Request $r, int $id)
+    {
+        Portafolio::perfilPublico($r->user(), $id);
+        return Resenas::publicas($id, 'profesional', max(1, min(1000, (int) $r->query('pagina', 1))), (int) $r->user()?->id);
+    }
+
+    // Notificaciones y reportes
+
+    public function notificaciones(Request $r)
+    {
+        return Notificaciones::lista($r->user(), $r->query());
+    }
+
+    public function marcarNotificaciones(Request $r)
+    {
+        return Notificaciones::marcar($r->user(), $r->input('id'));
+    }
+
+    public function reportar(Request $r)
+    {
+        return response()->json(Reportes::crear($this->persona($r), $r->all()), 201);
+    }
+
+    // Administración (contraseña ADMIN_PASSWORD)
+
+    public function adminReportes(Request $r)
+    {
+        return Reportes::lista($r->query());
+    }
+
+    public function adminReporte(int $id)
+    {
+        return Reportes::detalle($id);
+    }
+
+    public function adminResolver(Request $r, int $id)
+    {
+        return Reportes::resolver($id, $r->all());
+    }
+
+    public function adminSuspension(Request $r, int $id)
+    {
+        return Reportes::cambiarSuspension($id, $r->all());
     }
 }

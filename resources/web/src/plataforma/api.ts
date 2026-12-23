@@ -1,8 +1,9 @@
 import type { DatosGuardarDocumento, DocumentoDetalle, EstadoDocumento, EstadoFirmante, Evidencias, VistaFirmante } from "../../../shared/plataforma";
 import type { EstadoSaldo, Movimiento, PagoFila, Tarifas } from "../../../shared/tarifas";
 import type {
-  Acuerdo, AcuerdoFila, Alcance, AlcanceEstimado, DatosPerfil, DatosPropuesta, DatosTrabajo, DetalleConversacion, FiltrosFeed, FotoPortafolio,
-  IdModalidad, IdRubro, Mensaje, PerfilCachuelo, PerfilPublico, RespuestaFeed, RespuestaProfesionales, ResumenConversacion, Trabajo,
+  Acuerdo, AcuerdoFila, Alcance, AlcanceEstimado, DatosPerfil, DatosPropuesta, DatosReporte, DatosResena, DatosTrabajo, DetalleConversacion,
+  FiltrosFeed, FotoPortafolio, IdModalidad, IdRubro, Mensaje, MisResenas, Notificacion, PaginaResenas, PerfilCachuelo, PerfilPublico, Resena,
+  RespuestaFeed, RespuestaProfesionales, ResumenConversacion, Trabajo,
 } from "../../../shared/cachuelo";
 import { prepararPdf } from "./prepararPdf";
 
@@ -198,7 +199,8 @@ export const cachuelo = {
   invitar: (profesionalId: number, trabajoId: number, texto = "") =>
     pedir<{ id: number; nueva: boolean }>(`/api/cachuelo/profesionales/${profesionalId}/invitar`, json("POST", { trabajoId, texto })),
   conversaciones: () => pedir<{ conversaciones: ResumenConversacion[]; noLeidos: number }>("/api/cachuelo/conversaciones"),
-  noLeidos: () => pedir<{ noLeidos: number }>("/api/cachuelo/conversaciones/no-leidos"),
+  /** Los dos globos: mensajes y notificaciones sin leer. */
+  noLeidos: () => pedir<{ noLeidos: number; notificaciones: number }>("/api/cachuelo/conversaciones/no-leidos"),
   conversacion: (id: number, q: { desde?: number; antes?: number } = {}) => pedir<DetalleConversacion>(`/api/cachuelo/conversaciones/${id}${consulta(q)}`),
   escribir: (id: number, texto: string) => pedir<Mensaje>(`/api/cachuelo/conversaciones/${id}/mensajes`, json("POST", { texto })),
   /** Una foto (ya reducida) o un PDF, como cuerpo de la petición. */
@@ -212,6 +214,18 @@ export const cachuelo = {
   acuerdos: () => pedir<{ acuerdos: AcuerdoFila[] }>("/api/cachuelo/acuerdos"),
   pagarAcuerdo: (id: number) => pedir<Acuerdo>(`/api/cachuelo/acuerdos/${id}/pagar`, json("POST", {})),
   cancelarAcuerdo: (id: number, motivo = "") => pedir<Acuerdo>(`/api/cachuelo/acuerdos/${id}/cancelar`, json("POST", { motivo })),
+  /** «Iniciar» y «Terminado» (el profesional) o «Confirmar» (el cliente). */
+  avanzarAcuerdo: (id: number, accion: "iniciar" | "entregar" | "confirmar") => pedir<Acuerdo>(`/api/cachuelo/acuerdos/${id}/${accion}`, json("POST", {})),
+
+  // Reseñas, notificaciones y reportes
+  resenar: (acuerdoId: number, d: DatosResena) => pedir<Resena>(`/api/cachuelo/acuerdos/${acuerdoId}/resena`, json("POST", d)),
+  responderResena: (id: number, texto: string) => pedir<Resena>(`/api/cachuelo/resenas/${id}/respuesta`, json("POST", { texto })),
+  misResenas: () => pedir<MisResenas>("/api/cachuelo/resenas"),
+  resenasDe: (profesionalId: number, pagina: number) => pedir<PaginaResenas>(`/api/cachuelo/profesionales/${profesionalId}/resenas${consulta({ pagina })}`),
+  notificaciones: (antes?: number) => pedir<{ notificaciones: Notificacion[]; hayMas: boolean; noLeidas: number }>(`/api/cachuelo/notificaciones${consulta({ antes })}`),
+  /** Sin id: todas. */
+  marcarNotificaciones: (id?: number) => pedir<{ noLeidas: number }>("/api/cachuelo/notificaciones/leidas", json("POST", id ? { id } : {})),
+  reportar: (d: DatosReporte) => pedir<{ id: number; estado: string }>("/api/cachuelo/reportes", json("POST", d)),
 };
 
 /** origen: «Celular|id» o «Computadora|id» (tipo de dispositivo y quién lo envió, para no mostrarse sus propios envíos). */

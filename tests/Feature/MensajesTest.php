@@ -370,7 +370,7 @@ class MensajesTest extends TestCase
         $a3 = $this->accion($ana, $c, $p4, 'aceptar')->assertJsonPath('estado', 'esperando_saldo')->json();
 
         $this->travel(25)->hours();
-        $this->artisan('cachuelo:vencer-acuerdos')->assertSuccessful();
+        $this->artisan('cachuelo:mantenimiento')->assertSuccessful();
         $this->assertSame('vencido', DB::table('acuerdos')->where('id', $a3['id'])->value('estado'));
         $this->assertSame('publicado', DB::table('trabajos')->where('id', $t['id'])->value('estado'));
         $vista = $this->ver($ana, $c);

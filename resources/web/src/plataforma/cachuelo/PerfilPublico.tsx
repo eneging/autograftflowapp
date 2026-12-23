@@ -6,7 +6,8 @@ import { Avatar } from "../../componentes/Avatar";
 import { cachuelo } from "../api";
 import { PortadaMarco } from "../Portada";
 import { usarSesion } from "../sesion";
-import { Compartir } from "./comun";
+import { Compartir, InsigniaCalificacion } from "./comun";
+import { BotonReportar, ListaResenas } from "./confianza";
 import "../perfil.css";
 import "./cachuelo.css";
 
@@ -46,6 +47,7 @@ function Contenido() {
           <div>
             <h1>{p.nombre} {p.verificado && <span className="cchVerificado" title="Identidad verificada">✓</span>}</h1>
             <div className="cchCliente">{r?.emoji} {p.oficio}{p.lugarTexto ? ` · ${p.lugarTexto}` : ""}</div>
+            <a className="cchCalificacionEnlace" href="#cchResenas"><InsigniaCalificacion c={p.calificacion} /></a>
             <div className="cchMeta">
               {p.km != null && !p.esMio && <span className={`cchPastilla ${p.km <= 5 ? "verde" : p.km <= 15 ? "azul" : "gris"}`}>📍 A {formatoKm(p.km)} de ti</span>}
               {p.aceptaRemoto && <span className="cchPastilla morado">💻 También remoto</span>}
@@ -82,6 +84,13 @@ function Contenido() {
             ))}
           </div>}
       </section>
+      <section className="card pfSeccion" aria-labelledby="cchResenas">
+        <h2 id="cchResenas">Reseñas de clientes</h2>
+        <ListaResenas proId={p.id} c={p.calificacion} inicial={p.resenas} nombre={p.esMio ? "Tú" : p.nombre.split(" ")[0]} />
+      </section>
+      {!p.esMio && usuario && !usuario.invitado && (
+        <div className="cchReportarPie"><BotonReportar objeto={{ perfilId: p.id }} que="este perfil">⚑ Reportar este perfil</BotonReportar></div>
+      )}
       {abierta !== null && p.portafolio[abierta] && <Visor fotos={p.portafolio} indice={abierta} alCambiar={setAbierta} />}
     </div>
   );
