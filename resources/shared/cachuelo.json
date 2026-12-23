@@ -1,0 +1,58 @@
+{
+  "_nota": "Catálogo de Cachuelo (lo usan Laravel y la página). Los «id» se guardan en la base: no cambiarlos; los nombres sí se pueden cambiar.",
+  "rubros": [
+    { "id": "oficios", "nombre": "Oficios", "emoji": "🛠️" },
+    { "id": "tecnologia", "nombre": "Tecnología", "emoji": "💻" },
+    { "id": "diseno", "nombre": "Diseño", "emoji": "🎨" },
+    { "id": "limpieza", "nombre": "Limpieza", "emoji": "🧹" },
+    { "id": "educacion", "nombre": "Educación", "emoji": "📚" },
+    { "id": "otro", "nombre": "Otro", "emoji": "✦" }
+  ],
+  "tipos": [
+    { "id": "ocasional", "nombre": "Ocasional" },
+    { "id": "mediano", "nombre": "Mediano plazo" },
+    { "id": "largo", "nombre": "Largo plazo" }
+  ],
+  "modalidades": [
+    { "id": "presencial", "nombre": "Presencial" },
+    { "id": "remoto", "nombre": "Remoto" },
+    { "id": "hibrido", "nombre": "Híbrido" }
+  ],
+  "formasPago": [
+    { "id": "fijo", "nombre": "Precio fijo por trabajo", "periodo": "por trabajo" },
+    { "id": "hora", "nombre": "Por hora", "periodo": "por hora" },
+    { "id": "semana", "nombre": "Por semana", "periodo": "por semana" },
+    { "id": "mes", "nombre": "Al mes", "periodo": "al mes" },
+    { "id": "hitos", "nombre": "Por hitos del proyecto", "periodo": "por proyecto" },
+    { "id": "convenir", "nombre": "A convenir", "periodo": "" }
+  ],
+  "urgencias": [
+    { "id": "hoy", "nombre": "Hoy mismo", "icono": "⚡" },
+    { "id": "semana", "nombre": "Esta semana", "icono": "📅" },
+    { "id": "flexible", "nombre": "Fecha flexible", "icono": "🕊️" }
+  ],
+  "alcances": [
+    { "id": "distrito", "nombre": "Solo mi distrito", "icono": "◉" },
+    { "id": "ciudad", "nombre": "Mi ciudad", "icono": "◍" },
+    { "id": "provincia", "nombre": "Mi provincia / ciudad", "icono": "◎" },
+    { "id": "region", "nombre": "Mi departamento", "icono": "◌" },
+    { "id": "pais", "nombre": "Todo el país", "icono": "⊕" }
+  ],
+  "visibilidadDireccion": [
+    { "id": "privada", "icono": "🔒", "nombre": "Solo yo", "detalle": "Nadie más la ve. Útil como recordatorio." },
+    { "id": "acuerdo", "icono": "🤝", "nombre": "Al confirmar un acuerdo", "detalle": "Se comparte con la otra parte cuando ambos aceptan." },
+    { "id": "publica", "icono": "👁", "nombre": "Visible para todos", "detalle": "Aparece en tu perfil o en la publicación." }
+  ],
+  "orden": [
+    { "id": "prioridad", "nombre": "✦ Prioridad (recomendado)" },
+    { "id": "distancia", "nombre": "Más cercanos" },
+    { "id": "recientes", "nombre": "Más recientes" },
+    { "id": "precio-desc", "nombre": "Mayor pago" },
+    { "id": "precio-asc", "nombre": "Menor pago" }
+  ],
+  "radio": { "minimo": 2, "maximo": 50, "defecto": 15 },
+  "limites": {
+    "titulo": 100, "descripcion": 2000, "oficio": 80, "sobreMi": 1000, "habilidades": 10, "habilidad": 40,
+    "direccion": 140, "presupuestoMaximo": 100000, "trabajosAbiertos": 20, "porPagina": 30
+  }
+}

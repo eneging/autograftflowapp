@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CachueloController;
 use App\Http\Controllers\CuentaController;
 use App\Http\Controllers\DocumentosController;
 use App\Http\Controllers\ExTraeController;
@@ -95,6 +96,26 @@ Route::prefix('api')->middleware(CabeceraAutograFlow::class)->group(function () 
         Route::get('pagos/{id}/comprobante', [PerfilController::class, 'comprobante'])->whereNumber('id')->middleware('throttle:30,1');
         Route::get('perfil', [PerfilController::class, 'ver']);
         Route::put('perfil', [PerfilController::class, 'guardar'])->middleware('throttle:30,1');
+    });
+
+    // Cachuelo: el feed y el detalle de un trabajo son públicos; lo demás, con sesión.
+    Route::prefix('cachuelo')->controller(CachueloController::class)->group(function () {
+        Route::get('trabajos', 'feed')->middleware('throttle:60,1');
+        Route::get('trabajos/{id}', 'trabajo')->whereNumber('id')->middleware('throttle:120,1');
+        Route::middleware(ConSesion::class)->group(function () {
+            Route::get('perfil', 'perfil');
+            Route::put('perfil', 'guardarPerfil')->middleware('throttle:30,1');
+            Route::post('trabajos', 'publicar')->middleware('throttle:20,1');
+            Route::put('trabajos/{id}', 'editar')->whereNumber('id')->middleware('throttle:30,1');
+            Route::post('trabajos/{id}/cerrar', 'cerrar')->whereNumber('id');
+            Route::delete('trabajos/{id}', 'eliminar')->whereNumber('id');
+            Route::post('trabajos/{id}/guardado', 'guardar')->whereNumber('id')->middleware('throttle:60,1');
+            Route::delete('trabajos/{id}/guardado', 'quitarGuardado')->whereNumber('id');
+            Route::get('mis-trabajos', 'misTrabajos');
+            Route::get('guardados', 'guardados');
+            Route::get('profesionales', 'profesionales')->middleware('throttle:60,1');
+            Route::get('alcance', 'alcance')->middleware('throttle:60,1');
+        });
     });
 
     // Plantilla «Solicitud de reembolso»

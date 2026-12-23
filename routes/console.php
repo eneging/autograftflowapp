@@ -33,6 +33,16 @@ Artisan::command('saldo:cerrar-suscripciones', function () {
 })->purpose('Cancela en Mercado Pago las suscripciones del antiguo plan Básico');
 
 /*
+ * php artisan cachuelo:lugares
+ * Vuelve a llenar la tabla «lugares» desde resources/shared/geo/lugares.json (lo hace también la migración de Cachuelo).
+ * Úsalo después de regenerar el archivo con scripts/geo-a-json.mjs. Comprueba la huella: si no coincide, no cambia nada.
+ */
+Artisan::command('cachuelo:lugares', function () {
+    $total = \App\Servicios\Geo::cargarCatalogo();
+    $this->info("Catálogo de lugares cargado: {$total} lugares.");
+})->purpose('Recarga el catálogo de lugares de Cachuelo desde resources/shared/geo/lugares.json');
+
+/*
  * php artisan autograflow:probar
  * Comprueba las credenciales del .env contra los servicios reales, sin cobrar ni dejar datos:
  *  - Cloudinary: sube una imagen privada, la descarga, comprueba que no sea pública y la borra.

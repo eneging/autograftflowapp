@@ -110,7 +110,7 @@ Primero, porque es independiente y ya cambia el modelo de cobro.
 - Administración: ajustar saldo en lugar de activar plan.
 - Pruebas (PHPUnit y Vitest): cobro, saldo insuficiente, sin cobro doble, webhook repetido, devolución.
 
-**Estado (22 de diciembre de 2026): hecha** en la rama `fase-1-saldo`, sin commit todavía. Detalles de lo construido:
+**Estado (22 de diciembre de 2026): hecha** en la rama `fase-1-saldo` (commit `3b86d0b`). Detalles de lo construido:
 - Dos bolsillos: `cuentas.saldo` (recargado, no vence) y la tabla `bonos` (bienvenida, referidos, ajustes y conversión; vencen y se gastan primero). Cada cambio queda en `movimientos` con una `clave` única, así que un reintento nunca cobra dos veces.
 - Sin saldo, el servidor responde 402 con `saldo: {costo, disponible, falta}`; la página muestra «Recargar saldo» con el monto que falta (`/app/saldo?falta=…`).
 - La migración convierte los planes de pago vigentes (los días que quedaban, prorrateados desde el último pago) y los créditos comprados (S/ 0.50 cada uno) en saldo, y da el bono de bienvenida a las cuentas existentes. Las suscripciones del Básico se cancelan con `php artisan saldo:cerrar-suscripciones` o desde `/admin`.
@@ -120,6 +120,16 @@ Primero, porque es independiente y ya cambia el modelo de cobro.
 ### Fase 2: base de Cachuelo en el servidor
 - `geo.ts` + catálogo en JSON, tablas de la sección 8, perfil profesional o cliente y ubicación.
 - API: publicar, editar, cerrar o eliminar requerimientos; feed por cercanía con radio, rubro, remoto y prioridad; profesionales cercanos; guardados.
+
+**Estado (22 de diciembre de 2026): hecha** en la rama `fase-2-cachuelo` (commit «Fase 2: base de Cachuelo en el servidor»). Detalles de lo construido:
+- **Catálogo de lugares** (`resources/shared/geo/lugares.json`, 48 282 lugares de 36 países): lo genera `scripts/geo-a-json.mjs` desde `CACHUELO-JOBS/js/geo-data.js`. Los ids son rutas (`PE/lima/lima-metropolitana/miraflores`), así que las áreas que contienen a un lugar son los prefijos de su id. `geo.ts` (página) y `App\Servicios\Geo` (Laravel) leen el mismo archivo; las pruebas de los dos comprueban la misma huella (cantidad y SHA-1 de los ids). En la página el catálogo se carga aparte, solo cuando hace falta.
+- **Tablas**: `lugares` (la llena la migración en unos segundos; se recarga con `php artisan cachuelo:lugares`), `perfiles_cachuelo`, `trabajos` y `trabajos_guardados`. Cada perfil y cada trabajo guardan su ubicación ya resuelta (punto, provincia, región, área del alcance y texto), así que el feed no consulta lugares.
+- **Catálogo de Cachuelo** (`resources/shared/cachuelo.json`): rubros, tipos, modalidades, formas de pago, urgencias, alcances, visibilidad de la dirección, órdenes, radio y límites. Lo usan Laravel y la página.
+- **API** (`/api/cachuelo`): el feed y el detalle de un trabajo son públicos (sin sesión se elige un lugar con `?lugar=`). Con sesión: perfil, publicar, editar, cerrar, eliminar, mis trabajos, guardados, profesionales cercanos y alcance estimado. Máximo 20 trabajos abiertos por persona. Las antiguas cuentas de invitado no publican.
+- **Feed**: recuadro de lat y lng en SQL, más los trabajos cuya área incluye a quien mira y los remotos. Después, en PHP, la distancia exacta, la franja (distrito, ≤ 5 km, ≤ 15 km, provincia, región, país, remoto, lejos), la prioridad con sus razones y cuántos quedan fuera del radio.
+- **Privacidad**: el GPS se guarda redondeado (~110 m) y solo sirve para medir las distancias de su dueño. Los trabajos no guardan GPS, y la distancia a un trabajo o a un profesional se mide hasta el centro de su lugar: pedir el feed desde varios puntos no revela dónde vive nadie. A los demás se les muestra el nombre corto («Ana P.»), nunca el teléfono ni las coordenadas, y la dirección solo si es pública.
+- **Pendiente para las fases siguientes**: las tablas de conversaciones, mensajes y acuerdos (Fase 4), reseñas, notificaciones y reportes (Fase 5) y el portafolio (Fase 3) se crean con el código que las usa. Las pantallas de Cachuelo llegan en la Fase 3.
+- **Atribución obligatoria**: los lugares fuera del Perú vienen de countries-states-cities-database (licencia ODbL) y los del Perú del INEI. La página debe mencionarlo donde se elige la ubicación o en los créditos (Fase 3).
 
 ### Fase 3: la app con Cachuelo al frente
 - **Portada nueva**: «Encuentra cachuelos cerca de ti / Encuentra quién lo haga», con búsqueda por lugar y rubro. Las herramientas aparecen como «Incluido en tu cuenta».

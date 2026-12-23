@@ -1,5 +1,8 @@
 import type { DatosGuardarDocumento, DocumentoDetalle, EstadoDocumento, EstadoFirmante, Evidencias, VistaFirmante } from "../../../shared/plataforma";
 import type { EstadoSaldo, Movimiento, PagoFila, Tarifas } from "../../../shared/tarifas";
+import type {
+  Alcance, AlcanceEstimado, DatosPerfil, DatosTrabajo, FiltrosFeed, IdModalidad, IdRubro, PerfilCachuelo, RespuestaFeed, RespuestaProfesionales, Trabajo,
+} from "../../../shared/cachuelo";
 import { prepararPdf } from "./prepararPdf";
 
 export class ErrorApi extends Error {
@@ -151,6 +154,36 @@ export const plataforma = {
   firmar: (token: string, valores: Record<string, string | boolean>, evidencias: Evidencias = {}, calculos: Record<string, string> = {}, libres: TextoLibre[] = [], versionLegal = "") =>
     pedir<{ completo: boolean }>(`/api/firmar/${encodeURIComponent(token)}`, json("POST", { valores, evidencias, calculos, libres, acepto: true, versionLegal })),
   rechazar: (token: string, motivo: string) => pedir(`/api/firmar/${encodeURIComponent(token)}/rechazar`, json("POST", { motivo })),
+};
+
+/** «?radio=15&remotos=1»: sin los vacíos; los sí/no como 1 y 0. */
+function consulta(p: object) {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(p)) {
+    if (v === undefined || v === null || v === "") continue;
+    q.set(k, typeof v === "boolean" ? (v ? "1" : "0") : String(v));
+  }
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
+/** API de Cachuelo (/api/cachuelo). El feed y el detalle de un trabajo funcionan sin sesión. */
+export const cachuelo = {
+  feed: (f: FiltrosFeed = {}) => pedir<RespuestaFeed>(`/api/cachuelo/trabajos${consulta(f)}`),
+  trabajo: (id: number, lugar?: string) => pedir<Trabajo>(`/api/cachuelo/trabajos/${id}${consulta({ lugar })}`),
+  perfil: () => pedir<PerfilCachuelo>("/api/cachuelo/perfil"),
+  guardarPerfil: (d: DatosPerfil) => pedir<PerfilCachuelo>("/api/cachuelo/perfil", json("PUT", d)),
+  publicar: (d: DatosTrabajo) => pedir<Trabajo>("/api/cachuelo/trabajos", json("POST", d)),
+  editar: (id: number, d: Partial<DatosTrabajo>) => pedir<Trabajo>(`/api/cachuelo/trabajos/${id}`, json("PUT", d)),
+  cerrar: (id: number) => pedir<Trabajo>(`/api/cachuelo/trabajos/${id}/cerrar`, json("POST", {})),
+  eliminar: (id: number) => pedir<{ ok: true }>(`/api/cachuelo/trabajos/${id}`, { method: "DELETE" }),
+  misTrabajos: () => pedir<{ trabajos: Trabajo[] }>("/api/cachuelo/mis-trabajos"),
+  guardados: () => pedir<{ trabajos: Trabajo[] }>("/api/cachuelo/guardados"),
+  guardar: (id: number, si: boolean) => pedir<{ guardado: boolean }>(`/api/cachuelo/trabajos/${id}/guardado`, { method: si ? "POST" : "DELETE" }),
+  profesionales: (f: { lugar?: string; radio?: number; rubro?: IdRubro; q?: string; pagina?: number } = {}) =>
+    pedir<RespuestaProfesionales>(`/api/cachuelo/profesionales${consulta(f)}`),
+  alcance: (d: { placeId: string; alcance?: Alcance; rubro?: IdRubro; modalidad?: IdModalidad }) =>
+    pedir<AlcanceEstimado>(`/api/cachuelo/alcance${consulta(d)}`),
 };
 
 /** origen: «Celular|id» o «Computadora|id» (tipo de dispositivo y quién lo envió, para no mostrarse sus propios envíos). */
