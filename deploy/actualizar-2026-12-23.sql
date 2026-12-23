@@ -520,11 +520,93 @@ DROP TABLE IF EXISTS `consumos`;
 INSERT INTO `migrations` (`migration`, `batch`) SELECT '2026_12_23_000001_quitar_columnas_de_los_planes', @af_lote FROM DUAL
   WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE `migration` = '2026_12_23_000001_quitar_columnas_de_los_planes');
 
+-- ====================================================================================================
+-- 2026_12_23_000002_servicios_de_cachuelo
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'perfiles_cachuelo' AND COLUMN_NAME = 'tipo'),
+  'alter table `perfiles_cachuelo` add `tipo` varchar(10) not null default ''persona''',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'perfiles_cachuelo' AND COLUMN_NAME = 'nombre_negocio'),
+  'alter table `perfiles_cachuelo` add `nombre_negocio` varchar(100) null',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'perfiles_cachuelo' AND COLUMN_NAME = 'ruc'),
+  'alter table `perfiles_cachuelo` add `ruc` varchar(11) null',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'perfiles_cachuelo' AND COLUMN_NAME = 'horario'),
+  'alter table `perfiles_cachuelo` add `horario` varchar(200) null',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'perfiles_cachuelo' AND COLUMN_NAME = 'verificacion'),
+  'alter table `perfiles_cachuelo` add `verificacion` varchar(10) null',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'perfiles_cachuelo' AND COLUMN_NAME = 'verificacion_detalle'),
+  'alter table `perfiles_cachuelo` add `verificacion_detalle` text null',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'perfiles_cachuelo' AND COLUMN_NAME = 'verificacion_nota'),
+  'alter table `perfiles_cachuelo` add `verificacion_nota` varchar(300) null',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'perfiles_cachuelo' AND COLUMN_NAME = 'verificacion_pedida_en'),
+  'alter table `perfiles_cachuelo` add `verificacion_pedida_en` timestamp null',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'perfiles_cachuelo' AND COLUMN_NAME = 'verificado_en'),
+  'alter table `perfiles_cachuelo` add `verificado_en` timestamp null',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'perfiles_cachuelo' AND INDEX_NAME = 'perfiles_cachuelo_verificacion_index'),
+  'alter table `perfiles_cachuelo` add index `perfiles_cachuelo_verificacion_index`(`verificacion`)',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+CREATE TABLE IF NOT EXISTS `servicios` (`id` bigint unsigned not null auto_increment primary key, `user_id` bigint unsigned not null, `titulo` varchar(100) not null, `descripcion` text not null, `rubro` varchar(20) not null, `precio` decimal(10, 2) null, `precio_desde` tinyint(1) not null default '0', `unidad` varchar(12) not null default 'servicio', `a_distancia` tinyint(1) not null default '0', `a_domicilio` tinyint(1) not null default '0', `en_local` tinyint(1) not null default '0', `tiempo` varchar(80) null, `requisitos` text null, `estado` varchar(10) not null default 'activo', `orden` smallint unsigned not null default '0', `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'servicios' AND CONSTRAINT_NAME = 'servicios_user_id_foreign' AND CONSTRAINT_TYPE = 'FOREIGN KEY'),
+  'alter table `servicios` add constraint `servicios_user_id_foreign` foreign key (`user_id`) references `users` (`id`) on delete cascade',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'servicios' AND INDEX_NAME = 'servicios_user_id_estado_index'),
+  'alter table `servicios` add index `servicios_user_id_estado_index`(`user_id`, `estado`)',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'servicios' AND INDEX_NAME = 'servicios_estado_rubro_index'),
+  'alter table `servicios` add index `servicios_estado_rubro_index`(`estado`, `rubro`)',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'trabajos' AND COLUMN_NAME = 'privado'),
+  'alter table `trabajos` add `privado` tinyint(1) not null default ''0''',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'trabajos' AND COLUMN_NAME = 'servicio_id'),
+  'alter table `trabajos` add `servicio_id` bigint unsigned null',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'trabajos' AND CONSTRAINT_NAME = 'trabajos_servicio_id_foreign' AND CONSTRAINT_TYPE = 'FOREIGN KEY'),
+  'alter table `trabajos` add constraint `trabajos_servicio_id_foreign` foreign key (`servicio_id`) references `servicios` (`id`) on delete set null',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'trabajos' AND COLUMN_NAME = 'dirigido_a'),
+  'alter table `trabajos` add `dirigido_a` bigint unsigned null',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'trabajos' AND CONSTRAINT_NAME = 'trabajos_dirigido_a_foreign' AND CONSTRAINT_TYPE = 'FOREIGN KEY'),
+  'alter table `trabajos` add constraint `trabajos_dirigido_a_foreign` foreign key (`dirigido_a`) references `users` (`id`) on delete set null',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'trabajos' AND INDEX_NAME = 'trabajos_user_id_servicio_id_index'),
+  'alter table `trabajos` add index `trabajos_user_id_servicio_id_index`(`user_id`, `servicio_id`)',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+INSERT INTO `migrations` (`migration`, `batch`) SELECT '2026_12_23_000002_servicios_de_cachuelo', @af_lote FROM DUAL
+  WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE `migration` = '2026_12_23_000002_servicios_de_cachuelo');
+
 SET SESSION sql_mode = @af_modo;
 
 -- Resultado: «migraciones_que_faltan» debe ser 0. «lugares» llega a 48282 al importar el archivo de lugares.
 SELECT
-  10 - (SELECT COUNT(*) FROM `migrations` WHERE `migration` IN ('2026_10_26_000001_textos_de_ex_trae', '2026_10_28_000001_perfil_y_comprobantes', '2026_11_13_000001_suscripcion_basico', '2026_11_13_000002_foto_de_rostro', '2026_12_22_000001_saldo_en_lugar_de_planes', '2026_12_22_000002_base_de_cachuelo', '2026_12_22_000003_portafolio_de_cachuelo', '2026_12_22_000004_mensajes_y_acuerdos_de_cachuelo', '2026_12_22_000005_ciclo_resenas_notificaciones_y_reportes', '2026_12_23_000001_quitar_columnas_de_los_planes')) AS migraciones_que_faltan,
+  11 - (SELECT COUNT(*) FROM `migrations` WHERE `migration` IN ('2026_10_26_000001_textos_de_ex_trae', '2026_10_28_000001_perfil_y_comprobantes', '2026_11_13_000001_suscripcion_basico', '2026_11_13_000002_foto_de_rostro', '2026_12_22_000001_saldo_en_lugar_de_planes', '2026_12_22_000002_base_de_cachuelo', '2026_12_22_000003_portafolio_de_cachuelo', '2026_12_22_000004_mensajes_y_acuerdos_de_cachuelo', '2026_12_22_000005_ciclo_resenas_notificaciones_y_reportes', '2026_12_23_000001_quitar_columnas_de_los_planes', '2026_12_23_000002_servicios_de_cachuelo')) AS migraciones_que_faltan,
   (SELECT COUNT(*) FROM `movimientos` WHERE `tipo` = 'conversion') AS cuentas_convertidas_a_saldo,
   (SELECT COUNT(*) FROM `bonos` WHERE `origen` = 'bienvenida') AS bonos_de_bienvenida,
   (SELECT COUNT(*) FROM `lugares`) AS lugares;

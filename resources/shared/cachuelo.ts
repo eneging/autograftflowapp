@@ -24,6 +24,9 @@ export const formaPago = (id: string | null | undefined) => porId(catalogo.forma
 export const urgencia = (id: string | null | undefined) => porId(catalogo.urgencias, id);
 export const modalidad = (id: string | null | undefined) => porId(catalogo.modalidades, id);
 export const tipo = (id: string | null | undefined) => porId(catalogo.tipos, id);
+export const tipoPerfil = (id: string | null | undefined) => porId(catalogo.tiposPerfil, id);
+export const modalidadServicio = (id: string | null | undefined) => porId(catalogo.modalidadesServicio, id);
+export const unidadServicio = (id: string | null | undefined) => porId(catalogo.unidadesServicio, id);
 
 /** «S/ 280 por trabajo» · «S/ 40 por hora» · «A convenir». */
 export function textoPresupuesto(monto: number | null, forma: string, simbolo = "S/") {
@@ -33,14 +36,38 @@ export function textoPresupuesto(monto: number | null, forma: string, simbolo = 
   return `${simbolo} ${cifra}${p ? ` ${p}` : ""}`;
 }
 
+/**
+ * Precio de un servicio: «S/ 30 por servicio», «Desde S/ 150 por servicio», «S/ 25 por hora», «Gratis» o «A cotizar»
+ * (sin precio: se cotiza en la conversación).
+ */
+export function textoPrecioServicio(precio: number | null, unidad: string, desde = false, simbolo = "S/") {
+  if (precio == null) return "A cotizar";
+  if (precio === 0 && !desde) return "Gratis";
+  const cifra = Number.isInteger(precio) ? String(precio) : precio.toFixed(2);
+  const u = unidadServicio(unidad)?.nombre;
+  return `${desde ? "Desde " : ""}${simbolo} ${cifra}${u ? ` ${u}` : ""}`;
+}
+
 /** Ubicación que se envía al servidor al guardar el perfil o publicar un trabajo. */
 export type UbicacionEntrada = Ubicacion;
+
+/** Profesional por su cuenta o negocio (notaría, taller, empresa…): el negocio se muestra cuando se verifica. */
+export type TipoPerfil = "persona" | "negocio";
+
+/** El pedido de verificación del perfil: estado null si nunca la pidió. */
+export interface VerificacionPerfil {
+  estado: "pendiente" | "aprobada" | "rechazada" | null; detalle: string | null;
+  /** Lo que respondió la administración (al rechazar, qué falta). */
+  nota: string | null; pedidaEn: string | null; verificadoEn: string | null;
+}
 
 /** Perfil de Cachuelo de la persona (el propio, con todos sus datos). */
 export interface PerfilCachuelo {
   modo: Modo; oficio: string | null; rubro: IdRubro | null; tarifaDesde: number | null; sobreMi: string | null; habilidades: string[];
   telefono: string | null; ubicacion: Ubicacion | null; lugarTexto: string | null; direccion: string | null; direccionVisible: VisibilidadDireccion;
+  /** radioKm: hasta dónde ve trabajos y, si atiende a domicilio, hasta dónde va (0: sin límite). */
   radioKm: number; aceptaRemoto: boolean; alertas: boolean; verificado: boolean;
+  tipo: TipoPerfil; nombreNegocio: string | null; ruc: string | null; horario: string | null; verificacion: VerificacionPerfil;
 }
 
 /**
@@ -54,6 +81,8 @@ export interface ProfesionalCercano {
   id: number; nombre: string; avatar: string | null; oficio: string | null; rubro: IdRubro | null; tarifaDesde: number | null;
   sobreMi: string | null; habilidades: string[]; lugarTexto: string | null; verificado: boolean; km: number | null;
   calificacion?: Calificacion;
+  /** Un negocio aparece con su nombre comercial. */
+  tipo?: TipoPerfil;
 }
 
 /** Foto del portafolio de un profesional. */
@@ -65,6 +94,12 @@ export interface PerfilPublico {
   sobreMi: string | null; habilidades: string[]; lugarTexto: string | null; aceptaRemoto: boolean; verificado: boolean;
   miembroDesde: string | null; km: number | null; esMio: boolean; portafolio: FotoPortafolio[];
   calificacion: Calificacion; resenas: PaginaResenas;
+  tipo: TipoPerfil; horario: string | null;
+  /** Solo si la hizo pública (un local u oficina al que van los clientes). */
+  direccion: string | null;
+  servicios: Servicio[];
+  /** Para quien mira su propio perfil: por qué sus servicios no se muestran (null si se muestran). */
+  aviso: string | null;
 }
 
 /** rumbo: grados desde el norte hacia el centro del lugar del trabajo (para el radar); null si es remoto o el mismo lugar. */
@@ -89,7 +124,12 @@ export interface Trabajo {
   interesados?: number;
   /** null en «mis trabajos» y si no se sabe desde dónde mira la persona. */
   cercania: Cercania | null; razones: string[];
+  /** La solicitud de un servicio (un trabajo privado, fuera del feed): a quién va. null si es un trabajo publicado. */
+  solicitud: SolicitudTrabajo | null;
 }
+
+/** servicioId null si quien lo ofrecía eliminó el servicio (la conversación sigue). */
+export interface SolicitudTrabajo { servicioId: number | null; proveedorId: number | null; proveedor: string }
 
 /** Desde dónde se calculó la cercanía (sin coordenadas). placeId null: sin ubicación, se muestra todo. */
 export interface OrigenFeed { placeId: string | null; lugarTexto: string | null; radioKm: number; remotos: boolean | null }
@@ -155,7 +195,7 @@ export interface OtraPersona { id: number; nombre: string; avatar: string | null
 
 export interface ResumenConversacion {
   id: number; rol: Rol;
-  trabajo: { id: number; titulo: string; estado: EstadoTrabajo };
+  trabajo: { id: number; titulo: string; estado: EstadoTrabajo; solicitud: boolean };
   otro: OtraPersona;
   ultimo: { tipo: TipoMensaje; texto: string; mio: boolean; en: string | null } | null;
   noLeidos: number;
@@ -182,8 +222,12 @@ export interface Contacto { nombre: string; telefono: string | null; direccion: 
 export interface DetalleConversacion {
   conversacion: {
     id: number; rol: Rol;
-    trabajo: { id: number; titulo: string; estado: EstadoTrabajo; presupuesto: number | null; formaPago: IdFormaPago; lugarTexto: string; modalidad: IdModalidad };
-    otro: OtraPersona & { verificado: boolean; esProfesional: boolean; calificacion: Calificacion };
+    trabajo: {
+      id: number; titulo: string; estado: EstadoTrabajo; presupuesto: number | null; formaPago: IdFormaPago; lugarTexto: string; modalidad: IdModalidad;
+      /** La solicitud de un servicio (servicioId null si se eliminó). */
+      solicitud: boolean; servicioId: number | null;
+    };
+    otro: OtraPersona & { verificado: boolean; esProfesional: boolean; calificacion: Calificacion; tipo: TipoPerfil };
     puedeProponer: boolean;
     /** Por qué no se pueden enviar propuestas. */
     motivo: string | null;
@@ -264,4 +308,83 @@ export interface DatosReporte {
 }
 
 /** Lo que se envía al guardar el perfil (solo lo que cambia). */
-export type DatosPerfil = Partial<Omit<PerfilCachuelo, "lugarTexto" | "verificado">>;
+export type DatosPerfil = Partial<Omit<PerfilCachuelo, "lugarTexto" | "verificado" | "verificacion">>;
+
+// ------------------------------------------------------------------ servicios especializados (docs/plan-servicios.md)
+
+/** A distancia (videollamada, chat), a domicilio (dentro del radio de atención) o en su local. */
+export type IdModalidadServicio = "aDistancia" | "aDomicilio" | "enLocal";
+export const MODALIDADES_SERVICIO: readonly IdModalidadServicio[] = ["aDistancia", "aDomicilio", "enLocal"];
+export type IdUnidadServicio = (typeof catalogo.unidadesServicio)[number]["id"];
+export type OrdenServicios = "distancia" | "calificacion" | "precio-asc" | "precio-desc" | "recientes";
+export type EstadoServicio = "activo" | "pausado";
+
+/** Un servicio como lo ve quien lo ofrece («Mis servicios»). */
+export interface ServicioPropio {
+  id: number; titulo: string; descripcion: string; rubro: IdRubro;
+  /** null: a cotizar. precioDesde: es el precio mínimo. */
+  precio: number | null; precioDesde: boolean; unidad: IdUnidadServicio;
+  modalidades: Record<IdModalidadServicio, boolean>;
+  /** Cuánto tarda («2 días hábiles») y qué debe llevar o tener el cliente. */
+  tiempo: string | null; requisitos: string | null; estado: EstadoServicio; creadoEn: string | null;
+}
+
+/** La cercanía hasta el centro del lugar de quien lo ofrece y por qué modalidades le sirve a quien busca. */
+export interface CercaniaServicio { franja: Franja; km: number | null; minutos: number | null; texto: string; como: IdModalidadServicio[] }
+
+export interface ProveedorServicio {
+  id: number;
+  /** El nombre del negocio verificado o el nombre corto de la persona. */
+  nombre: string; avatar: string | null; tipo: TipoPerfil; verificado: boolean; oficio: string | null; lugarTexto: string | null;
+  calificacion: Calificacion | null;
+}
+
+/** Un servicio en la búsqueda, en un perfil público o en «otros servicios». */
+export interface Servicio extends ServicioPropio { proveedor: ProveedorServicio; cercania: CercaniaServicio | null; esMio: boolean }
+
+/** La página de un servicio («/s/:id»). */
+export interface DetalleServicio extends Servicio {
+  proveedor: ProveedorServicio & {
+    horario: string | null;
+    /** Hasta dónde atiende a domicilio (0: todo el país). */
+    radioKm: number; miembroDesde: string | null;
+    /** Solo si atiende en su local y la hizo pública. */
+    direccion: string | null;
+  };
+  otros: Servicio[];
+  /** Mi solicitud abierta de este servicio (para volver a la conversación). */
+  conversacionId: number | null;
+  /** Para quien lo ofrece: por qué no aparece en las búsquedas (null si aparece). */
+  aviso: string | null;
+}
+
+export interface RespuestaServicios { origen: OrigenFeed; servicios: Servicio[]; total: number; pagina: number; porPagina: number }
+
+export interface FiltrosServicios {
+  lugar?: string; radio?: number; rubro?: IdRubro; modalidad?: IdModalidadServicio; q?: string; orden?: OrdenServicios; pagina?: number;
+}
+
+/** Lo que se envía al crear o editar un servicio (al editar, solo lo que cambia: con el estado basta para pausarlo). */
+export interface DatosServicio {
+  titulo?: string; descripcion?: string; rubro?: IdRubro; precio?: number | null; precioDesde?: boolean; unidad?: IdUnidadServicio;
+  aDistancia?: boolean; aDomicilio?: boolean; enLocal?: boolean; tiempo?: string | null; requisitos?: string | null; estado?: EstadoServicio;
+}
+
+/** Solicitar un servicio: abre una conversación con quien lo ofrece. */
+export interface DatosSolicitud {
+  modalidad: IdModalidadServicio; texto: string; urgencia?: IdUrgencia; fecha?: string | null;
+  /** A domicilio: dónde (si falta, el lugar del perfil). */
+  ubicacion?: Ubicacion; direccion?: string;
+  /** Un documento de la cuenta de AutograFlow: se adjunta su PDF (el firmado, si ya se completó). */
+  documentoId?: number;
+  /** Proponer de una vez el precio publicado (solo si es un precio fijo por servicio). */
+  proponer?: boolean;
+}
+
+/** Un pedido de verificación en la administración. */
+export interface VerificacionAdmin {
+  id: number; nombre: string; email: string; tipo: TipoPerfil; nombreNegocio: string | null; ruc: string | null; oficio: string | null;
+  rubro: IdRubro | null; lugarTexto: string | null; direccion: string | null; direccionVisible: VisibilidadDireccion; telefono: string | null;
+  horario: string | null; detalle: string | null; estado: VerificacionPerfil["estado"]; nota: string | null; verificado: boolean;
+  pedidaEn: string | null; verificadoEn: string | null; servicios: number; suspendido: boolean;
+}

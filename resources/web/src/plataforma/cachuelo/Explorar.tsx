@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
-import { CACHUELO, type FiltrosFeed, type IdRubro, type OrdenFeed, type RespuestaFeed, type RespuestaProfesionales, type Trabajo } from "../../../../shared/cachuelo";
+import {
+  CACHUELO, MODALIDADES_SERVICIO, type FiltrosFeed, type FiltrosServicios, type IdModalidadServicio, type IdRubro, type OrdenFeed, type OrdenServicios,
+  type RespuestaFeed, type RespuestaProfesionales, type RespuestaServicios, type Servicio, type Trabajo,
+} from "../../../../shared/cachuelo";
 import { FRANJAS, ordenFranja, type Franja } from "../../../../shared/geo";
 import { cachuelo } from "../api";
 import { PortadaMarco } from "../Portada";
 import { usarSesion } from "../sesion";
-import { ChipsRubro, TarjetaProfesional, TarjetaTrabajo, Vacio } from "./comun";
+import { AvisoRubro, ChipsRubro, TarjetaProfesional, TarjetaServicio, TarjetaTrabajo, Vacio } from "./comun";
 import { SelectorLugar } from "./lugar";
 import { RADIOS } from "./PerfilCachuelo";
 import "../perfil.css";
 import "./cachuelo.css";
 
 const ORDENES = CACHUELO.orden.map((o) => o.id) as OrdenFeed[];
+const ORDENES_SERVICIOS = CACHUELO.ordenServicios.map((o) => o.id) as OrdenServicios[];
+type Ver = "trabajos" | "profesionales" | "servicios";
 
 /** Filtros guardados en la dirección (?lugar=…&radio=…): se pueden compartir y sobreviven al volver atrás. */
 function usarFiltros() {
@@ -32,10 +37,16 @@ function usarFiltros() {
     }
     setP(n, { replace: true });
   };
-  return { filtros, ver: p.get("ver") === "profesionales" ? "profesionales" as const : "trabajos" as const, cambiar, clave: p.toString() };
+  const modalidad = MODALIDADES_SERVICIO.includes(p.get("modalidad") as IdModalidadServicio) ? (p.get("modalidad") as IdModalidadServicio) : undefined;
+  const servicios: FiltrosServicios = {
+    lugar: filtros.lugar, radio: filtros.radio, rubro, q: filtros.q, modalidad,
+    orden: ORDENES_SERVICIOS.includes(p.get("orden") as OrdenServicios) ? (p.get("orden") as OrdenServicios) : undefined,
+  };
+  const ver: Ver = p.get("ver") === "profesionales" ? "profesionales" : p.get("ver") === "servicios" ? "servicios" : "trabajos";
+  return { filtros, servicios, ver, cambiar, clave: p.toString() };
 }
 
-/** «/app/explorar» (con sesión) y «/cachuelos» (para todos): trabajos cerca y profesionales. */
+/** «/app/explorar» (con sesión) y «/cachuelos» (para todos): trabajos cerca, servicios y profesionales (con sesión). */
 export function Explorar({ publico = false }: { publico?: boolean }) {
   const { usuario } = usarSesion();
   const { search } = useLocation();
@@ -45,25 +56,41 @@ export function Explorar({ publico = false }: { publico?: boolean }) {
   return publico ? <PortadaMarco libre>{pagina}</PortadaMarco> : pagina;
 }
 
+const CABEZAS: Record<Ver, [string, string]> = {
+  trabajos: ["Cachuelos cerca de ti", "Trabajos publicados por personas de tu zona, del más cercano al más lejano."],
+  servicios: ["Servicios cerca de ti", "Notarías, talleres, limpieza, belleza y más: personas y negocios verificados que atienden en su local, a domicilio o a distancia."],
+  profesionales: ["Profesionales cerca", "Personas que ofrecen sus servicios en tu zona."],
+};
+
 function ExplorarPagina({ conSesion }: { conSesion: boolean }) {
-  const { filtros, ver, cambiar } = usarFiltros();
+  const { filtros, servicios, ver: pedido, cambiar } = usarFiltros();
+  // «Profesionales cerca» necesita sesión; sin ella, esa pestaña no está.
+  const ver: Ver = pedido === "profesionales" && !conSesion ? "trabajos" : pedido;
+  const pestana = (v: Ver, texto: string) => (
+    <button type="button" role="tab" aria-selected={ver === v} className={ver === v ? "activo" : ""}
+      onClick={() => cambiar({ ver: v === "trabajos" ? undefined : v, guardados: undefined, orden: undefined, remotos: undefined, modalidad: undefined, pagina: undefined })}>
+      {texto}
+    </button>
+  );
   return (
     <div className="cchPagina">
       <div className="cchCabeza">
         <div>
-          <h1>{ver === "profesionales" ? "Profesionales cerca" : "Cachuelos cerca de ti"}</h1>
-          <p>{ver === "profesionales" ? "Personas que ofrecen sus servicios en tu zona." : "Trabajos publicados por personas de tu zona, del más cercano al más lejano."}</p>
+          <h1>{CABEZAS[ver][0]}</h1>
+          <p>{CABEZAS[ver][1]}</p>
         </div>
-        {conSesion ? <Link className="boton primary" to="/app/publicar">＋ Publicar un trabajo</Link>
-          : <Link className="boton primary" to="/registro?volver=/app">Crear mi cuenta gratis</Link>}
+        {!conSesion ? <Link className="boton primary" to="/registro?volver=/app">Crear mi cuenta gratis</Link>
+          : ver === "servicios" ? <Link className="boton primary" to="/app/mis-servicios">＋ Ofrecer mis servicios</Link>
+          : <Link className="boton primary" to="/app/publicar">＋ Publicar un trabajo</Link>}
       </div>
-      {conSesion && (
-        <div className="cchPestanas" role="tablist">
-          <button type="button" role="tab" aria-selected={ver === "trabajos"} className={ver === "trabajos" ? "activo" : ""} onClick={() => cambiar({ ver: undefined, guardados: undefined })}>💼 Trabajos</button>
-          <button type="button" role="tab" aria-selected={ver === "profesionales"} className={ver === "profesionales" ? "activo" : ""} onClick={() => cambiar({ ver: "profesionales", guardados: undefined, orden: undefined, remotos: undefined })}>👷 Profesionales</button>
-        </div>
-      )}
-      {ver === "profesionales" && conSesion ? <ListaProfesionales filtros={filtros} cambiar={cambiar} /> : <ListaTrabajos filtros={filtros} cambiar={cambiar} conSesion={conSesion} />}
+      <div className="cchPestanas" role="tablist">
+        {pestana("trabajos", "💼 Trabajos")}
+        {pestana("servicios", "🏪 Servicios")}
+        {conSesion && pestana("profesionales", "👷 Profesionales")}
+      </div>
+      {ver === "profesionales" ? <ListaProfesionales filtros={filtros} cambiar={cambiar} />
+        : ver === "servicios" ? <ListaServicios filtros={servicios} cambiar={cambiar} conSesion={conSesion} />
+        : <ListaTrabajos filtros={filtros} cambiar={cambiar} conSesion={conSesion} />}
     </div>
   );
 }
@@ -249,6 +276,97 @@ function ListaProfesionales({ filtros, cambiar }: { filtros: FiltrosFeed; cambia
           : <div className="cchLista dos">{lista.map((p) => <TarjetaProfesional key={p.id} p={p} />)}</div>}
       {res && lista.length < res.total && (
         <div className="cchMas"><button type="button" disabled={cargando} onClick={masPagina}>{cargando ? "Cargando…" : "Cargar más"}</button></div>
+      )}
+    </>
+  );
+}
+
+/** Servicios: a distancia (todo el país), a domicilio (si llegan a tu zona) y en su local (dentro de la distancia elegida). */
+function ListaServicios({ filtros, cambiar, conSesion }: { filtros: FiltrosServicios; cambiar: Cambiar; conSesion: boolean }) {
+  const [res, setRes] = useState<RespuestaServicios | null>(null);
+  const [lista, setLista] = useState<Servicio[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState("");
+  const clave = JSON.stringify(filtros);
+  useEffect(() => {
+    let vivo = true;
+    setCargando(true); setError("");
+    cachuelo.servicios(filtros).then((r) => { if (vivo) { setRes(r); setLista(r.servicios); } })
+      .catch((e) => vivo && setError((e as Error).message)).finally(() => vivo && setCargando(false));
+    return () => { vivo = false; };
+  }, [clave]);
+  async function masPagina() {
+    if (!res) return;
+    setCargando(true);
+    try {
+      const r = await cachuelo.servicios({ ...filtros, pagina: res.pagina + 1 });
+      setRes(r);
+      setLista((x) => [...x, ...r.servicios.filter((s) => !x.some((y) => y.id === s.id))]);
+    } catch (e) { setError((e as Error).message); }
+    finally { setCargando(false); }
+  }
+  const origen = res?.origen ?? null;
+  const placeId = filtros.lugar ?? origen?.placeId ?? null;
+  const radio = filtros.radio ?? origen?.radioKm ?? CACHUELO.radio.defecto;
+  return (
+    <>
+      <div className="cchFiltros">
+        <div className="cchFiltrosFila">
+          <SelectorLugar valor={placeId ? { placeId } : null} texto={placeId === origen?.placeId ? origen?.lugarTexto : undefined}
+            alCambiar={(u) => cambiar({ lugar: u?.placeId, pagina: undefined })} etiqueta="Cerca de" permitirManual={false}
+            placeholder="Distrito, ciudad o provincia…" />
+        </div>
+        <div className="cchFiltrosFila">
+          <Buscar valor={filtros.q ?? ""} alCambiar={(q) => cambiar({ q })} placeholder="Buscar: legalización, cambio de aceite, limpieza…" />
+          <select value={filtros.orden ?? "distancia"} onChange={(e) => cambiar({ orden: e.target.value === "distancia" ? undefined : e.target.value })} aria-label="Ordenar">
+            {CACHUELO.ordenServicios.map((o) => <option key={o.id} value={o.id}>{o.nombre}</option>)}
+          </select>
+        </div>
+        <div className="cchFiltrosFila">
+          <span className="cchFiltrosEtiqueta">Cómo</span>
+          <div className="cchChips" role="radiogroup" aria-label="Modalidad">
+            <button type="button" role="radio" aria-checked={!filtros.modalidad} className={!filtros.modalidad ? "activo" : ""} onClick={() => cambiar({ modalidad: undefined })}>Todas</button>
+            {CACHUELO.modalidadesServicio.map((m) => (
+              <button type="button" key={m.id} role="radio" aria-checked={filtros.modalidad === m.id} className={filtros.modalidad === m.id ? "activo" : ""}
+                title={m.detalle} onClick={() => cambiar({ modalidad: m.id })}>{m.icono} {m.id === "enLocal" ? "En su local" : m.nombre}</button>
+            ))}
+          </div>
+        </div>
+        {placeId && filtros.modalidad !== "aDistancia" && (
+          <div className="cchFiltrosFila">
+            <span className="cchFiltrosEtiqueta">Locales hasta</span>
+            <div className="cchChips" role="radiogroup" aria-label="Distancia máxima de los locales">
+              {RADIOS.map(([km, texto]) => (
+                <button type="button" key={km} role="radio" aria-checked={radio === km} className={radio === km ? "activo" : ""} onClick={() => cambiar({ radio: km })}>{texto}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        <ChipsRubro valor={filtros.rubro ?? ""} alCambiar={(r) => cambiar({ rubro: r || undefined })} />
+      </div>
+      <AvisoRubro rubro={filtros.rubro} />
+      {error && <div className="afAlerta" role="alert">{error}</div>}
+      {res && (
+        <div className="cchResumen" aria-live="polite">
+          <span>{res.total === 0 ? "Sin resultados" : `${res.total} ${res.total === 1 ? "servicio" : "servicios"}`}{res.origen.lugarTexto ? ` para ${res.origen.lugarTexto}` : ""}</span>
+          {!res.origen.placeId && <span>· Elige un lugar para ver lo que atiende en tu zona.</span>}
+        </div>
+      )}
+      {!res && cargando ? <p id="loading">Buscando servicios…</p>
+        : res && !lista.length
+          ? <Vacio icono="🏪" gesto="piensa" titulo="No hay servicios con estos filtros"
+            texto="Prueba con otra distancia, otra modalidad o quita la búsqueda. También puedes publicar lo que necesitas: lo verán los profesionales de tu zona.">
+            {conSesion && <Link className="boton" to="/app/publicar">Publicar lo que necesito</Link>}
+          </Vacio>
+          : <div className="cchLista dos">{lista.map((x) => <TarjetaServicio key={x.id} s={x} />)}</div>}
+      {res && lista.length < res.total && (
+        <div className="cchMas"><button type="button" disabled={cargando} onClick={masPagina}>{cargando ? "Cargando…" : `Cargar más (${res.total - lista.length})`}</button></div>
+      )}
+      {res && (
+        <div className="cchOcultos">
+          <span>¿Tienes un negocio o un oficio? Ofrece tus servicios gratis: pagas una comisión solo cuando cierras un acuerdo.</span>
+          <Link className="boton botonChico primary" to={conSesion ? "/app/mis-servicios" : "/registro?volver=/app/mis-servicios"}>Ofrecer mis servicios</Link>
+        </div>
       )}
     </>
   );

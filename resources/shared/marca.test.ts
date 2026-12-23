@@ -10,9 +10,9 @@ describe("marca por ruta", () => {
   });
 
   it("la portada, los cachuelos y todo lo compartido son de Cachuelo", () => {
-    for (const r of ["/", "/cachuelos", "/t/5", "/p/9", "/tarifas", "/ingresar", "/registro", "/olvide", "/restablecer", "/referidos",
+    for (const r of ["/", "/cachuelos", "/t/5", "/s/7", "/p/9", "/tarifas", "/ingresar", "/registro", "/olvide", "/restablecer", "/referidos",
       "/libro-de-reclamaciones", "/app", "/app/explorar", "/app/publicar", "/app/publicar/3", "/app/mensajes", "/app/mensajes/4",
-      "/app/mis-trabajos", "/app/resenas", "/app/perfil", "/app/saldo", "/app/referidos", "/app/pago", "/admin/cachuelo",
+      "/app/mis-trabajos", "/app/mis-servicios", "/app/resenas", "/app/perfil", "/app/saldo", "/app/referidos", "/app/pago", "/admin/cachuelo",
       "/admin/reclamaciones", "/no-existe"]) {
       expect(marcaDeRuta(r), r).toBe("cachuelo");
     }
@@ -40,13 +40,13 @@ describe("marca por ruta", () => {
 
 describe("símbolo de Cachuelo según la ocasión", () => {
   it("pin al buscar cerca", () => {
-    for (const r of ["/cachuelos", "/t/5", "/app/explorar", "/app/publicar", "/app/publicar/7"]) expect(simboloDeRuta(r), r).toBe("pin");
+    for (const r of ["/cachuelos", "/t/5", "/s/7", "/app/explorar", "/app/publicar", "/app/publicar/7"]) expect(simboloDeRuta(r), r).toBe("pin");
   });
   it("trato hecho al conversar y acordar", () => {
     for (const r of ["/app/mensajes", "/app/mensajes/3", "/app/mis-trabajos"]) expect(simboloDeRuta(r), r).toBe("trato");
   });
   it("conexión en lo demás y en las páginas de AutograFlow", () => {
-    for (const r of ["/", "/app", "/app/saldo", "/app/perfil", "/p/2", "/ingresar", "/app/documentos", "/f/x"]) expect(simboloDeRuta(r), r).toBe("conexion");
+    for (const r of ["/", "/app", "/app/saldo", "/app/perfil", "/app/mis-servicios", "/p/2", "/ingresar", "/app/documentos", "/f/x"]) expect(simboloDeRuta(r), r).toBe("conexion");
   });
 });
 

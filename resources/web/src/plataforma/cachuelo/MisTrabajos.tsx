@@ -59,7 +59,7 @@ export function MisTrabajos() {
   return (
     <div className="cchPagina">
       <div className="cchCabeza">
-        <div><h1>Mis trabajos</h1><p>Lo que publicaste, tus acuerdos y los trabajos que guardaste para ver después.</p></div>
+        <div><h1>Mis trabajos</h1><p>Lo que publicaste, los servicios que solicitaste, tus acuerdos y los trabajos que guardaste para ver después.</p></div>
         <Link className="boton primary" to="/app/publicar">＋ Publicar un trabajo</Link>
       </div>
       <div className="cchPestanas" role="tablist">
@@ -95,11 +95,13 @@ export function MisTrabajos() {
                   alGuardar={pestana === "guardados" ? (si) => { if (!si) setGuardados((x) => x?.filter((y) => y.id !== t.id) ?? null); } : undefined}
                   pie={t.esMio && (
                     <>
-                      {t.interesados
+                      {t.solicitud
+                        ? <Link className="cchPastilla azul" to="/app/mensajes">💬 Conversación con {t.solicitud.proveedor}</Link>
+                        : t.interesados
                         ? <Link className="cchPastilla azul" to="/app/mensajes">💬 {t.interesados} {t.interesados === 1 ? "interesado" : "interesados"}</Link>
                         : <span className="cchTenue small" style={{ alignSelf: "center" }}>{t.alcanceTexto}</span>}
                       <span className="cchEspacio" />
-                      {t.estado === "publicado" && <Link className="boton botonChico" to={`/app/publicar/${t.id}`}>✏️ Editar</Link>}
+                      {t.estado === "publicado" && !t.solicitud && <Link className="boton botonChico" to={`/app/publicar/${t.id}`}>✏️ Editar</Link>}
                       {t.estado === "publicado" && <button type="button" className="botonChico" disabled={ocupado === t.id} onClick={() => cerrar(t)}>✓ Cerrar</button>}
                       {!t.interesados && <button type="button" className="botonChico danger" disabled={ocupado === t.id} onClick={() => eliminar(t)}>Eliminar</button>}
                     </>

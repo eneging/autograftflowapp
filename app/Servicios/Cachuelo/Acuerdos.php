@@ -499,8 +499,13 @@ class Acuerdos
         $direccion = $soyCliente
             ? ($perfil && $comparte($perfil->direccion_visible) ? $perfil->direccion : null)
             : ($comparte($t->direccion_visible) ? $t->direccion : null);
+        $nombre = DB::table('users')->where('id', $otroId)->value('name');
+        // Un negocio verificado: su nombre comercial y, al lado, el de la persona que atiende.
+        if ($soyCliente && $perfil && $perfil->tipo === 'negocio' && $perfil->verificado && $perfil->nombre_negocio) {
+            $nombre = "{$perfil->nombre_negocio} · {$nombre}";
+        }
         return [
-            'nombre' => DB::table('users')->where('id', $otroId)->value('name'),
+            'nombre' => $nombre,
             'telefono' => $perfil->telefono ?? null,
             'direccion' => $direccion,
             'lugarTexto' => $soyCliente ? ($perfil->lugar_texto ?? null) : $t->lugar_texto,

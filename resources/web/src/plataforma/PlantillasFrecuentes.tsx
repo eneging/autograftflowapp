@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { PLANTILLAS_DOCS, generarPlantilla, type PlantillaDoc } from "../../../shared/plantillasDocs";
 import { CargaLogoPantalla } from "../componentes/CargaLogo";
 import { KusiGlobo } from "../componentes/Kusi";
 import { plataforma } from "./api";
 import { usarGuia } from "./GuiaProceso";
+import { RUTA_NOTARIAS, elegirParaLegalizar } from "./cachuelo/legalizar";
 import "./plantillas-frecuentes.css";
 
 /**
@@ -80,6 +81,7 @@ export function PlantillasFrecuentes() {
             <p className="dpDato"><strong>Firma:</strong> {p.firma}</p>
             <p className="dpDato"><strong>Base:</strong> {p.base}</p>
             {p.aviso && <p className="dpAviso">{p.aviso}</p>}
+            {p.notaria && <Link className="dpNotaria" to={RUTA_NOTARIAS} onClick={() => elegirParaLegalizar(null)}>⚖️ ¿Lo harás ante notario? Busca una notaría cerca →</Link>}
             <div className="dpAcciones">
               <button type="button" className="primary" disabled={!!usando} onClick={() => usar(p)}>Usar esta plantilla</button>
               <button type="button" disabled={!!usando} onClick={() => ver(p)}>Ver modelo</button>

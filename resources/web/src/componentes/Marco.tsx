@@ -90,6 +90,7 @@ const ICONOS: Record<string, ReactNode> = {
   pin: <><path d="M10 17s5-4.6 5-8.7A5 5 0 0 0 5 8.3C5 12.4 10 17 10 17z" {...trazo} /><circle cx="10" cy="8.3" r="1.8" {...trazo} /></>,
   chat: <><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v6a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3h0A1.5 1.5 0 0 1 4 11.5z" {...trazo} /><path d="M7 7.6h6M7 10h4" {...trazo} /></>,
   megafono: <><path d="M4 8.2v3.6h2.5L13 15V5L6.5 8.2z" {...trazo} /><path d="M15.5 8a3 3 0 0 1 0 4M6.5 11.8 7.6 16" {...trazo} /></>,
+  tienda: <><path d="M3.5 8 4.8 4h10.4l1.3 4" {...trazo} /><path d="M3.5 8a2.2 2.2 0 0 0 4.3 0 2.2 2.2 0 0 0 4.4 0 2.2 2.2 0 0 0 4.3 0" {...trazo} /><path d="M4.5 9.8V16h11V9.8M8.5 16v-3.5h3V16" {...trazo} /></>,
 };
 export const Icono = ({ n, tam = 18 }: { n: keyof typeof ICONOS; tam?: number }) => (
   <svg className="icono" viewBox="0 0 20 20" width={tam} height={tam} aria-hidden>{ICONOS[n]}</svg>
@@ -192,9 +193,11 @@ function tituloRuta(pathname: string) {
   if (pathname === "/app/explorar") return "Explorar";
   if (pathname.startsWith("/app/publicar")) return pathname === "/app/publicar" ? "Publicar un trabajo" : "Editar publicación";
   if (pathname === "/app/mis-trabajos") return "Mis trabajos";
+  if (pathname === "/app/mis-servicios") return "Mis servicios";
   if (pathname.startsWith("/app/mensajes")) return "Mensajes";
   if (pathname === "/app/resenas") return "Reseñas";
   if (pathname.startsWith("/t/")) return "Trabajo";
+  if (pathname.startsWith("/s/")) return "Servicio";
   if (pathname.startsWith("/p/")) return "Perfil público";
   if (pathname.startsWith("/app/pdf")) return "Organizar PDF";
   if (pathname.startsWith("/app/flow-tools")) return "Flow Tools";
@@ -426,6 +429,7 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
         {!usuario.invitado && item("megafono", "Publicar", "/app/publicar", pathname.startsWith("/app/publicar"))}
         {!usuario.invitado && item("chat", "Mensajes", "/app/mensajes", pathname.startsWith("/app/mensajes"), noLeidos)}
         {!usuario.invitado && item("maletin", "Mis trabajos", "/app/mis-trabajos")}
+        {!usuario.invitado && item("tienda", "Mis servicios", "/app/mis-servicios")}
         {!usuario.invitado && item("estrella", "Reseñas", "/app/resenas")}
         {!usuario.invitado && item("usuario", "Mi perfil", "/app/perfil")}
       </nav>

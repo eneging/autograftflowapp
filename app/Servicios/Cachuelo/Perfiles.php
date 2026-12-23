@@ -4,7 +4,10 @@ namespace App\Servicios\Cachuelo;
 
 use App\Models\User;
 use App\Servicios\Buscar;
+use App\Servicios\ErrorUso;
+use App\Servicios\Fechas;
 use App\Servicios\Geo;
+use App\Servicios\Perfiles as PerfilesCuenta;
 use App\Servicios\Texto;
 use Illuminate\Support\Facades\DB;
 
@@ -12,12 +15,15 @@ use Illuminate\Support\Facades\DB;
  * Perfil de Cachuelo de cada persona: trabaja como profesional o busca quién lo haga (cliente), su oficio, rubro,
  * tarifa, ubicación y cómo quiere ver el feed (radio, remotos, alertas). Es aparte del perfil de AutograFlow
  * (App\Servicios\Perfiles: avatar, nombre y facturación).
+ *
+ * Quien trabaja como profesional lo hace por su cuenta («persona») o como negocio (nombre comercial, RUC y horario).
+ * Un negocio no aparece ante los demás hasta que la administración lo verifica (Cachuelo\Verificaciones).
  */
 class Perfiles
 {
     /** Lo que la persona puede cambiar (verificado lo decide la administración). */
     private const EDITABLES = ['modo', 'oficio', 'rubro', 'tarifaDesde', 'sobreMi', 'habilidades', 'telefono', 'ubicacion',
-        'direccion', 'direccionVisible', 'radioKm', 'aceptaRemoto', 'alertas'];
+        'direccion', 'direccionVisible', 'radioKm', 'aceptaRemoto', 'alertas', 'tipo', 'nombreNegocio', 'ruc', 'horario'];
 
     /** Profesionales que se leen como máximo para el alcance estimado. */
     private const MAX_ALCANCE = 5000;
@@ -46,7 +52,29 @@ class Perfiles
             'aceptaRemoto' => (bool) ($p->acepta_remoto ?? true),
             'alertas' => (bool) ($p->alertas ?? true),
             'verificado' => (bool) ($p->verificado ?? false),
+            'tipo' => $p->tipo ?? 'persona',
+            'nombreNegocio' => $p->nombre_negocio ?? null,
+            'ruc' => $p->ruc ?? null,
+            'horario' => $p->horario ?? null,
+            'verificacion' => [
+                'estado' => $p->verificacion ?? null, 'detalle' => $p->verificacion_detalle ?? null, 'nota' => $p->verificacion_nota ?? null,
+                'pedidaEn' => Fechas::iso($p->verificacion_pedida_en ?? null), 'verificadoEn' => Fechas::iso($p->verificado_en ?? null),
+            ],
         ];
+    }
+
+    /**
+     * Cómo se muestra a los demás: el nombre del negocio, si ya está verificado; si no, el nombre corto de la persona
+     * («Ana P.»). $propio: la misma persona, que ve su nombre completo (o el de su negocio, aunque esté en revisión).
+     * $p: una fila con tipo, nombre_negocio y verificado (de perfiles_cachuelo o de una consulta que los incluya).
+     */
+    public static function nombrePublico(?object $p, ?string $nombre, bool $propio = false): string
+    {
+        $negocio = ($p->tipo ?? null) === 'negocio' && ($p->nombre_negocio ?? null);
+        if ($negocio && ($propio || ($p->verificado ?? false))) {
+            return $p->nombre_negocio;
+        }
+        return $propio ? (string) $nombre : Validar::nombreCorto($nombre);
     }
 
     /** Guarda el perfil. Lo que no viene en $e se conserva, así la página puede cambiar solo el modo o solo el radio. */
@@ -59,6 +87,9 @@ class Perfiles
         $d['sobreMi'] = Texto::parrafo($d['sobreMi'], 5000) ?: null;
         $d['direccion'] = Texto::linea($d['direccion'], 500) ?: null;
         $d['telefono'] = Texto::linea($d['telefono'], 40) ?: null;
+        $d['nombreNegocio'] = Texto::linea($d['nombreNegocio'], 200) ?: null;
+        $d['ruc'] = preg_replace('/\D+/', '', Texto::linea($d['ruc'], 30)) ?: null;
+        $d['horario'] = Texto::linea($d['horario'], 300) ?: null;
         if (is_array($d['habilidades'])) {
             $vistas = [];
             foreach ($d['habilidades'] as $h) {
@@ -88,6 +119,14 @@ class Perfiles
             }],
             'aceptaRemoto' => 'required|boolean',
             'alertas' => 'required|boolean',
+            'tipo' => ['required', Catalogo::regla('tiposPerfil')],
+            'nombreNegocio' => 'nullable|string|min:2|max:'.Catalogo::limite('nombreNegocio'),
+            'ruc' => ['nullable', 'string', function ($campo, $valor, $falla) {
+                if (! PerfilesCuenta::rucValido((string) $valor)) {
+                    $falla('El RUC no es válido: son 11 dígitos y empieza con 10, 15, 16, 17 o 20.');
+                }
+            }],
+            'horario' => 'nullable|string|max:'.Catalogo::limite('horario'),
         ], [
             'oficio.required_if' => 'Escribe tu oficio o lo que haces',
             'oficio.*' => 'Escribe tu oficio (máximo '.Catalogo::limite('oficio').' caracteres)',
@@ -101,7 +140,13 @@ class Perfiles
             'direccion.*' => 'Máximo '.Catalogo::limite('direccion').' caracteres',
             'direccionVisible.*' => 'Elige quién ve tu dirección',
             'radioKm.*' => "El radio va de {$r['minimo']} a {$r['maximo']} km (0: sin límite)",
+            'tipo.*' => 'Elige si trabajas por tu cuenta o como negocio',
+            'nombreNegocio.*' => 'El nombre del negocio va de 2 a '.Catalogo::limite('nombreNegocio').' caracteres',
+            'horario.*' => 'Máximo '.Catalogo::limite('horario').' caracteres',
         ]);
+        if ($v['modo'] === 'profesional' && $v['tipo'] === 'negocio' && ! $v['nombreNegocio']) {
+            throw new ErrorUso('Revisa los datos', 400, ['nombreNegocio' => 'Escribe el nombre de tu negocio']);
+        }
 
         // Ubicación: solo se vuelve a resolver si cambió (si no, se conservan las columnas guardadas).
         $columnasUbicacion = [];
@@ -111,7 +156,20 @@ class Perfiles
                 : Geo::columnas(Geo::ubicacion($e['ubicacion']));
         }
         if ($v['modo'] === 'profesional' && ! ($columnasUbicacion['place_id'] ?? $fila->place_id ?? null)) {
-            throw new \App\Servicios\ErrorUso('Revisa los datos', 400, ['ubicacion' => 'Elige dónde trabajas para aparecer cerca de tus clientes']);
+            throw new ErrorUso('Revisa los datos', 400, ['ubicacion' => 'Elige dónde trabajas para aparecer cerca de tus clientes']);
+        }
+
+        // La verificación revisó un tipo, un nombre y un RUC: si cambia el tipo, vuelve a empezar; si un negocio ya
+        // aprobado cambia su nombre o su RUC, vuelve a revisión (y deja de mostrarse hasta que se apruebe otra vez).
+        $verificacion = [];
+        if ($fila && ($fila->verificacion || $fila->verificado)) {
+            if ($v['tipo'] !== ($fila->tipo ?? 'persona')) {
+                $verificacion = ['verificado' => false, 'verificacion' => null, 'verificacion_nota' => null, 'verificado_en' => null];
+            } elseif ($v['tipo'] === 'negocio' && $fila->verificacion === 'aprobada'
+                && ($v['nombreNegocio'] !== $fila->nombre_negocio || $v['ruc'] !== $fila->ruc)) {
+                $verificacion = ['verificado' => false, 'verificacion' => 'pendiente', 'verificacion_pedida_en' => now(), 'verificado_en' => null,
+                    'verificacion_nota' => 'Cambiaste el nombre o el RUC del negocio: lo revisamos de nuevo.'];
+            }
         }
 
         $columnas = [
@@ -120,7 +178,8 @@ class Perfiles
             'sobre_mi' => $v['sobreMi'], 'habilidades' => json_encode($v['habilidades'], JSON_UNESCAPED_UNICODE), 'telefono' => $v['telefono'],
             'direccion' => $v['direccion'], 'direccion_visible' => $v['direccionVisible'], 'radio_km' => (int) $v['radioKm'],
             'acepta_remoto' => (bool) $v['aceptaRemoto'], 'alertas' => (bool) $v['alertas'],
-            ...$columnasUbicacion, 'updated_at' => now(),
+            'tipo' => $v['tipo'], 'nombre_negocio' => $v['nombreNegocio'], 'ruc' => $v['ruc'], 'horario' => $v['horario'],
+            ...$verificacion, ...$columnasUbicacion, 'updated_at' => now(),
         ];
         if ($fila) {
             DB::table('perfiles_cachuelo')->where('user_id', $u->id)->update($columnas);
@@ -130,11 +189,15 @@ class Perfiles
         return self::formato(self::fila($u->id));
     }
 
-    /** Profesionales con perfil completo (oficio y lugar), sin contar a quien pregunta ni a los suspendidos. */
+    /**
+     * Profesionales con perfil completo (oficio y lugar), sin contar a quien pregunta, a los suspendidos ni a los
+     * negocios que todavía no se verificaron.
+     */
     private static function profesionales(?int $menos)
     {
         return DB::table('perfiles_cachuelo as p')
             ->where('p.modo', 'profesional')->whereNotNull('p.oficio')->whereNotNull('p.place_id')
+            ->where(fn ($w) => $w->where('p.tipo', '!=', 'negocio')->orWhere('p.verificado', true))
             ->whereNotIn('p.user_id', fn ($s) => $s->select('id')->from('users')->whereNotNull('cachuelo_suspendido_en'))
             ->when($menos, fn ($q) => $q->where('p.user_id', '!=', $menos));
     }
@@ -158,7 +221,7 @@ class Perfiles
             ->join('lugares as l', 'l.id', '=', 'p.place_id')
             ->when($q['rubro'] ?? null, fn ($c, $rubro) => $c->where('p.rubro', $rubro));
         if ($texto = Texto::linea($q['q'] ?? '', 80)) {
-            Buscar::contiene($consulta, ['p.oficio', 'p.sobre_mi', 'p.habilidades', 'p.lugar_texto', 'u.name'], $texto);
+            Buscar::contiene($consulta, ['p.oficio', 'p.sobre_mi', 'p.habilidades', 'p.lugar_texto', 'u.name', 'p.nombre_negocio'], $texto);
         }
         if ($o && $radio > 0) {
             $caja = Geo::recuadro($o, $radio);
@@ -182,7 +245,7 @@ class Perfiles
         return [
             'origen' => self::origenPublico($o, $radio, null),
             'profesionales' => array_map(fn ($x) => [
-                'id' => (int) $x[0]->user_id, 'nombre' => Validar::nombreCorto($x[0]->name), 'avatar' => $x[0]->avatar,
+                'id' => (int) $x[0]->user_id, 'nombre' => self::nombrePublico($x[0], $x[0]->name), 'avatar' => $x[0]->avatar, 'tipo' => $x[0]->tipo ?? 'persona',
                 'oficio' => $x[0]->oficio, 'rubro' => $x[0]->rubro, 'tarifaDesde' => $x[0]->tarifa_desde === null ? null : (float) $x[0]->tarifa_desde,
                 'sobreMi' => $x[0]->sobre_mi, 'habilidades' => json_decode($x[0]->habilidades ?? '[]', true) ?: [],
                 'lugarTexto' => $x[0]->lugar_texto, 'verificado' => (bool) $x[0]->verificado, 'km' => $x[1] === null ? null : round($x[1], 1),

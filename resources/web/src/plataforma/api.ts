@@ -1,9 +1,10 @@
 import type { DatosGuardarDocumento, DocumentoDetalle, EstadoDocumento, EstadoFirmante, Evidencias, VistaFirmante } from "../../../shared/plataforma";
 import type { EstadoSaldo, Movimiento, PagoFila, Tarifas } from "../../../shared/tarifas";
 import type {
-  Acuerdo, AcuerdoFila, Alcance, AlcanceEstimado, DatosPerfil, DatosPropuesta, DatosReporte, DatosResena, DatosTrabajo, DetalleConversacion,
-  FiltrosFeed, FotoPortafolio, IdModalidad, IdRubro, Mensaje, MisResenas, Notificacion, PaginaResenas, PerfilCachuelo, PerfilPublico, Resena,
-  RespuestaFeed, RespuestaProfesionales, ResumenConversacion, Trabajo,
+  Acuerdo, AcuerdoFila, Alcance, AlcanceEstimado, DatosPerfil, DatosPropuesta, DatosReporte, DatosResena, DatosServicio, DatosSolicitud, DatosTrabajo,
+  DetalleConversacion, DetalleServicio, FiltrosFeed, FiltrosServicios, FotoPortafolio, IdModalidad, IdRubro, Mensaje, MisResenas, Notificacion,
+  PaginaResenas, PerfilCachuelo, PerfilPublico, Resena, RespuestaFeed, RespuestaProfesionales, RespuestaServicios, ResumenConversacion, ServicioPropio,
+  Trabajo,
 } from "../../../shared/cachuelo";
 import type { CampoPlantilla } from "../../../shared/plantillasDocs";
 import { prepararPdf } from "./prepararPdf";
@@ -184,7 +185,7 @@ function consulta(p: object) {
   return s ? `?${s}` : "";
 }
 
-/** API de Cachuelo (/api/cachuelo). El feed y el detalle de un trabajo funcionan sin sesión. */
+/** API de Cachuelo (/api/cachuelo). El feed, el detalle de un trabajo, la búsqueda de servicios y un servicio funcionan sin sesión. */
 export const cachuelo = {
   feed: (f: FiltrosFeed = {}) => pedir<RespuestaFeed>(`/api/cachuelo/trabajos${consulta(f)}`),
   trabajo: (id: number, lugar?: string) => pedir<Trabajo>(`/api/cachuelo/trabajos/${id}${consulta({ lugar })}`),
@@ -208,6 +209,18 @@ export const cachuelo = {
     pedir<FotoPortafolio>(`/api/cachuelo/portafolio${consulta({ titulo })}`, { method: "POST", body: foto, headers: { "Content-Type": foto.type || "image/jpeg" } }),
   titularFoto: (id: number, titulo: string) => pedir<FotoPortafolio>(`/api/cachuelo/portafolio/${id}`, json("PUT", { titulo })),
   quitarFoto: (id: number) => pedir<{ ok: true }>(`/api/cachuelo/portafolio/${id}`, { method: "DELETE" }),
+
+  // Servicios especializados y verificación del perfil
+  servicios: (f: FiltrosServicios = {}) => pedir<RespuestaServicios>(`/api/cachuelo/servicios${consulta(f)}`),
+  servicio: (id: number, lugar?: string) => pedir<DetalleServicio>(`/api/cachuelo/servicios/${id}${consulta({ lugar })}`),
+  misServicios: () => pedir<{ servicios: ServicioPropio[]; aviso: string | null }>("/api/cachuelo/mis-servicios"),
+  crearServicio: (d: DatosServicio) => pedir<ServicioPropio>("/api/cachuelo/servicios", json("POST", d)),
+  editarServicio: (id: number, d: DatosServicio) => pedir<ServicioPropio>(`/api/cachuelo/servicios/${id}`, json("PUT", d)),
+  eliminarServicio: (id: number) => pedir<{ ok: true }>(`/api/cachuelo/servicios/${id}`, { method: "DELETE" }),
+  /** Abre la conversación con quien lo ofrece (o devuelve la que ya estaba abierta). */
+  solicitarServicio: (id: number, d: DatosSolicitud) =>
+    pedir<{ id: number; nueva: boolean; propuesta: boolean }>(`/api/cachuelo/servicios/${id}/solicitar`, json("POST", d)),
+  pedirVerificacion: (detalle: string) => pedir<PerfilCachuelo>("/api/cachuelo/verificacion", json("POST", { detalle })),
 
   // Conversaciones, propuestas y acuerdos
   postular: (trabajoId: number, texto = "") => pedir<{ id: number; nueva: boolean }>(`/api/cachuelo/trabajos/${trabajoId}/conversacion`, json("POST", { texto })),

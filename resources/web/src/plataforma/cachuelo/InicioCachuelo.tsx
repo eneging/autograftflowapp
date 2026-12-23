@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CACHUELO, type IdRubro, type Modo, type PerfilCachuelo, type ProfesionalCercano, type RespuestaFeed, type Trabajo } from "../../../../shared/cachuelo";
+import {
+  CACHUELO, type IdRubro, type Modo, type PerfilCachuelo, type ProfesionalCercano, type RespuestaFeed, type Servicio, type Trabajo,
+} from "../../../../shared/cachuelo";
 import type { Ubicacion } from "../../../../shared/geo";
 import { formatoPrecio, TARIFAS } from "../../../../shared/tarifas";
 import { LogoMarca } from "../../componentes/CargaLogo";
@@ -12,11 +14,11 @@ import { perfilProfesionalCompleto, usarCachuelo } from "./contexto";
 import { SelectorLugar } from "./lugar";
 import { ElegirModo } from "./PerfilCachuelo";
 import { Radar } from "./Radar";
-import { TarjetaProfesional, TarjetaTrabajo, Vacio, saludo } from "./comun";
+import { TarjetaProfesional, TarjetaServicio, TarjetaTrabajo, Vacio, saludo } from "./comun";
 import "../perfil.css";
 import "./cachuelo.css";
 
-/** «/app»: inicio de la cuenta. Primero Cachuelo (trabajos o profesionales cerca); las herramientas, al costado. */
+/** «/app»: inicio de la cuenta. Primero Cachuelo (trabajos, servicios o profesionales cerca); las herramientas, al costado. */
 export function InicioCachuelo() {
   const { usuario } = usarSesion();
   const { perfil } = usarCachuelo();
@@ -144,6 +146,13 @@ function InicioProfesional({ perfil }: { perfil: PerfilCachuelo }) {
             <div className="cchCajaCabeza"><h2>Radar</h2><span className="cchTenue small">{radio} km</span></div>
             <Radar trabajos={feed?.trabajos ?? []} maxKm={radio} />
           </div>
+          <div className="cchCaja">
+            <div className="cchCajaCabeza"><h2>Tus servicios</h2><Link to="/app/mis-servicios">Administrar</Link></div>
+            <p className="small cchTenue">{perfil.tipo === "negocio"
+              ? "Publica los servicios de tu negocio con su precio: los clientes de tu zona te encuentran en «Servicios»."
+              : "Además de postular, publica lo que ofreces con su precio: los clientes te encuentran en «Servicios»."}</p>
+            <Link className="boton botonChico" to="/app/mis-servicios">＋ Ofrecer un servicio</Link>
+          </div>
           <CajaSaldo profesional />
           <Herramientas />
         </aside>
@@ -156,9 +165,11 @@ function InicioCliente({ perfil }: { perfil: PerfilCachuelo }) {
   const { usuario } = usarSesion();
   const [mios, setMios] = useState<Trabajo[] | null>(null);
   const [pros, setPros] = useState<ProfesionalCercano[] | null>(null);
+  const [servicios, setServicios] = useState<Servicio[] | null>(null);
   useEffect(() => {
     cachuelo.misTrabajos().then((r) => setMios(r.trabajos.filter((t) => t.estado === "publicado"))).catch(() => setMios([]));
     cachuelo.profesionales({}).then((r) => setPros(r.profesionales)).catch(() => setPros([]));
+    cachuelo.servicios({}).then((r) => setServicios(r.servicios)).catch(() => setServicios([]));
   }, [perfil.ubicacion?.placeId]);
   return (
     <div className="cchPagina">
@@ -172,11 +183,21 @@ function InicioCliente({ perfil }: { perfil: PerfilCachuelo }) {
             <span aria-hidden>📣</span>
             <span><strong>Publicar lo que necesito</strong><small>Gasfitería, clases, limpieza, diseño… Gratis y en 2 minutos.</small></span>
           </Link>
+          <Link to="/app/explorar?ver=servicios" className="cchAccionGrande">
+            <span aria-hidden>🏪</span>
+            <span><strong>Buscar un servicio</strong><small>Notarías, talleres, limpieza, belleza… en tu zona, a domicilio o a distancia.</small></span>
+          </Link>
           <section className="cchLista" aria-labelledby="cchMios">
             <div className="cchCajaCabeza"><h2 id="cchMios" className="cchSubtitulo">Mis publicaciones abiertas</h2><Link to="/app/mis-trabajos">Ver todas</Link></div>
             {!mios ? <p id="loading">Cargando…</p>
               : !mios.length ? <p className="cchTenue">No tienes publicaciones abiertas.</p>
               : mios.slice(0, 3).map((t) => <TarjetaTrabajo key={t.id} t={t} compacta razones={false} />)}
+          </section>
+          <section className="cchLista" aria-labelledby="cchServiciosCerca">
+            <div className="cchCajaCabeza"><h2 id="cchServiciosCerca" className="cchSubtitulo">Servicios para ti</h2><Link to="/app/explorar?ver=servicios">Ver todos</Link></div>
+            {!servicios ? <p id="loading">Cargando…</p>
+              : !servicios.length ? <p className="cchTenue">Aún no hay servicios que atiendan en tu zona. Mientras, publica lo que necesitas: lo verán los profesionales cercanos.</p>
+              : <div className="cchLista dos">{servicios.slice(0, 4).map((x) => <TarjetaServicio key={x.id} s={x} />)}</div>}
           </section>
           <section className="cchLista" aria-labelledby="cchPros">
             <div className="cchCajaCabeza"><h2 id="cchPros" className="cchSubtitulo">Profesionales cerca de ti</h2><Link to="/app/explorar?ver=profesionales">Ver todos</Link></div>

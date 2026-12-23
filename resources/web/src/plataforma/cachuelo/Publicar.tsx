@@ -52,8 +52,11 @@ export function Publicar() {
   const [error, setError] = useState("");
   useEffect(() => {
     if (!id) { setOriginal(null); return; }
-    cachuelo.trabajo(Number(id)).then((t) => { if (!t.esMio) throw new Error("Solo puedes editar tus propias publicaciones."); setOriginal(t); })
-      .catch((e) => setError((e as Error).message));
+    cachuelo.trabajo(Number(id)).then((t) => {
+      if (!t.esMio) throw new Error("Solo puedes editar tus propias publicaciones.");
+      if (t.solicitud) throw new Error("Esta es una solicitud de servicio: los cambios se conversan en el chat.");
+      setOriginal(t);
+    }).catch((e) => setError((e as Error).message));
   }, [id]);
   if (error) return <div className="cchAsistente"><div className="afAlerta">{error}</div><Link to="/app/mis-trabajos">← Mis trabajos</Link></div>;
   if (perfil === undefined || original === undefined) return <div className="card"><p id="loading">Cargando…</p></div>;
@@ -150,7 +153,7 @@ function Asistente({ inicial, original }: { inicial: Borrador; original: Trabajo
     lugarTexto: (geo && d.ubicacion ? geo.corto(d.ubicacion) : "") || "Tu zona", alcance: remoto ? "pais" : d.alcance,
     alcanceTexto: geo && d.ubicacion ? geo.textoAlcance({ modalidad: d.modalidad, ubicacion: { ...d.ubicacion, alcance: d.alcance } }) : "",
     estado: "publicado", publicadoEn: new Date().toISOString(), cerradoEn: null, cliente: { nombre: "Tú", avatar: null },
-    esMio: true, guardado: false, cercania: null, razones: [],
+    esMio: true, guardado: false, cercania: null, razones: [], solicitud: null,
   };
 
   return (

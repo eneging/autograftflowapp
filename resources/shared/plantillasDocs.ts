@@ -78,6 +78,8 @@ export interface PlantillaDoc {
   base: string;
   /** Lo que conviene saber antes de usarla. */
   aviso?: string;
+  /** Suele hacerse ante notario: la tarjeta lleva a las notarías de Cachuelo. */
+  notaria?: boolean;
   icono: string;
   bloques: Bloque[];
 }
@@ -246,6 +248,7 @@ export const PLANTILLAS_DOCS: PlantillaDoc[] = [
   },
   {
     id: "permiso-viaje-menor",
+    notaria: true,
     titulo: "Permiso de viaje para menores de edad",
     nombre: "Autorización de viaje de menor de edad",
     resumen: "Autorización del padre, la madre o quien tenga la tutela para el viaje de un(a) menor, con los datos del viaje y del acompañante.",
@@ -292,6 +295,7 @@ export const PLANTILLAS_DOCS: PlantillaDoc[] = [
   },
   {
     id: "carta-poder-simple",
+    notaria: true,
     titulo: "Carta poder simple",
     nombre: "Carta poder simple",
     resumen: "Para que otra persona haga un trámite en tu nombre ante una entidad pública.",

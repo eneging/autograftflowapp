@@ -20,3 +20,4 @@
 .dpAcciones .primary { flex: 1 1 auto; }
 @media (max-width: 640px) { .dpMarca { width: 44px; height: 44px; font-size: 22px; } }
 @media (prefers-reduced-motion: reduce) { .dpTarjeta { transition: none; } }
+.dpTarjeta .dpNotaria { font-size: 13px; font-weight: 600; }

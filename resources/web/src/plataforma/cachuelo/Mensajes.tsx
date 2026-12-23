@@ -101,7 +101,7 @@ function FilaConversacion({ c, activa }: { c: ResumenConversacion; activa: boole
             <strong>{c.otro.nombre}</strong>
             <span className="cchTenue small">{c.ultimo?.en ? hace(c.ultimo.en) : ""}</span>
           </span>
-          <span className="cchConversacionTrabajo">{c.rol === "cliente" ? "Tu trabajo" : "Trabajo"}: {c.trabajo.titulo}</span>
+          <span className="cchConversacionTrabajo">{c.trabajo.solicitud ? (c.rol === "cliente" ? "🛎️ Tu solicitud" : "🛎️ Te solicitaron") : c.rol === "cliente" ? "Tu trabajo" : "Trabajo"}: {c.trabajo.titulo}</span>
           <span className="cchConversacionFila">
             <span className="cchConversacionUltimo">{c.ultimo ? `${c.ultimo.mio ? "Tú: " : ""}${c.ultimo.texto}` : ""}</span>
             {c.acuerdo && PASTILLAS[c.acuerdo] && <span className={`cchPastilla ${PASTILLAS[c.acuerdo]![1]}`} title={PASTILLAS[c.acuerdo]![2]}>{PASTILLAS[c.acuerdo]![0]}</span>}
@@ -211,11 +211,11 @@ function Chat({ id, alCambiar }: { id: number; alCambiar: () => void }) {
         <div className="cchChatQuien">
           <strong>
             {cv.otro.esProfesional ? <Link to={`/p/${cv.otro.id}`}>{cv.otro.nombre}</Link> : cv.otro.nombre}
-            {cv.otro.verificado && <span className="cchVerificado" title="Identidad verificada"> ✓</span>}
+            {cv.otro.verificado && <span className="cchVerificado" title={cv.otro.tipo === "negocio" ? "Negocio verificado" : "Identidad verificada"}> ✓</span>}
             {" "}<InsigniaCalificacion c={cv.otro.calificacion} compacta />
           </strong>
           <span className="cchTenue small">
-            {cv.otro.oficio ? `${cv.otro.oficio} · ` : ""}<Link to={`/t/${cv.trabajo.id}`}>{cv.trabajo.titulo}</Link>
+            {cv.otro.oficio ? `${cv.otro.oficio} · ` : ""}{cv.trabajo.solicitud && "🛎️ "}<Link to={cv.trabajo.solicitud && cv.trabajo.servicioId ? `/s/${cv.trabajo.servicioId}` : `/t/${cv.trabajo.id}`}>{cv.trabajo.titulo}</Link>
             {" · "}{textoPresupuesto(cv.trabajo.presupuesto, cv.trabajo.formaPago)}
           </span>
         </div>

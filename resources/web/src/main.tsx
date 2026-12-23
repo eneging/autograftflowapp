@@ -31,6 +31,9 @@ const Publicar = lazy(() => import("./plataforma/cachuelo/Publicar").then((m) =>
 const MisTrabajos = lazy(() => import("./plataforma/cachuelo/MisTrabajos").then((m) => ({ default: m.MisTrabajos })));
 const DetalleTrabajo = lazy(() => import("./plataforma/cachuelo/DetalleTrabajo").then((m) => ({ default: m.DetalleTrabajo })));
 const PerfilPublico = lazy(() => import("./plataforma/cachuelo/PerfilPublico").then((m) => ({ default: m.PerfilPublico })));
+// Servicios especializados (notarías, talleres, limpieza…): la página de un servicio y «Mis servicios».
+const DetalleServicio = lazy(() => import("./plataforma/cachuelo/DetalleServicio").then((m) => ({ default: m.DetalleServicio })));
+const MisServicios = lazy(() => import("./plataforma/cachuelo/MisServicios").then((m) => ({ default: m.MisServicios })));
 const Mensajes = lazy(() => import("./plataforma/cachuelo/Mensajes").then((m) => ({ default: m.Mensajes })));
 const Resenas = lazy(() => import("./plataforma/cachuelo/Resenas").then((m) => ({ default: m.Resenas })));
 const Admin = lazy(() => import("./paginas/Admin").then((m) => ({ default: m.Admin })));
@@ -50,15 +53,17 @@ createRoot(document.getElementById("root")!).render(
         <Marco>
           <Suspense fallback={cargando}>
           <Routes>
-            {/* Cachuelo: trabajos cerca. Trabajos y perfiles se abren sin sesión (se comparten por WhatsApp). */}
+            {/* Cachuelo: trabajos y servicios cerca. Trabajos, servicios y perfiles se abren sin sesión (se comparten por WhatsApp). */}
             <Route path="/" element={<PortadaCachuelo />} />
             <Route path="/cachuelos" element={<Explorar publico />} />
             <Route path="/t/:id" element={<DetalleTrabajo />} />
+            <Route path="/s/:id" element={<DetalleServicio />} />
             <Route path="/p/:id" element={<PerfilPublico />} />
             <Route path="/app" element={<ConSesion><InicioCachuelo /></ConSesion>} />
             <Route path="/app/explorar" element={<ConSesion><Explorar /></ConSesion>} />
             <Route path="/app/publicar/:id?" element={<ConSesion><Publicar /></ConSesion>} />
             <Route path="/app/mis-trabajos" element={<ConSesion><MisTrabajos /></ConSesion>} />
+            <Route path="/app/mis-servicios" element={<ConSesion><MisServicios /></ConSesion>} />
             <Route path="/app/mensajes/:id?" element={<ConSesion><Mensajes /></ConSesion>} />
             <Route path="/app/resenas" element={<ConSesion><Resenas /></ConSesion>} />
             {/* Herramientas de AutograFlow (incluidas en la cuenta): firma de cualquier PDF */}

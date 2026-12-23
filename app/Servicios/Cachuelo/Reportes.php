@@ -80,9 +80,9 @@ class Reportes
         }
         switch ($campo) {
             case 'trabajoId':
-                $t = DB::table('trabajos')->where('id', $id)->first(['id', 'user_id', 'estado']);
+                $t = DB::table('trabajos')->where('id', $id)->first(['id', 'user_id', 'estado', 'privado']);
                 $participa = $t && DB::table('conversaciones')->where('trabajo_id', $id)->where('profesional_id', $yo)->exists();
-                if (! $t || ($t->estado !== 'publicado' && ! $participa)) {
+                if (! $t || (($t->estado !== 'publicado' || $t->privado) && ! $participa)) {
                     throw $noEncontrado;
                 }
                 if ((int) $t->user_id === $yo) {

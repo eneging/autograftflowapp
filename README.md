@@ -1,8 +1,8 @@
 # AutograFlow + Cachuelo (Laravel + React)
 
-**Cachuelo** es lo principal: quien necesita un servicio publica lo que busca y los profesionales cercanos le escriben, conversan, cierran un acuerdo y se califican. Las **herramientas de AutograFlow** (firma electrónica, plantillas de documentos frecuentes, PDF, EX-Trae y pizarra) vienen incluidas en la misma cuenta.
+**Cachuelo** es lo principal: quien necesita un servicio publica lo que busca y los profesionales cercanos le escriben, conversan, cierran un acuerdo y se califican. También al revés: personas y negocios verificados (notarías, talleres, empresas de limpieza…) publican los servicios que ofrecen, a distancia, a domicilio o en su local, y el cliente los solicita. Las **herramientas de AutograFlow** (firma electrónica, plantillas de documentos frecuentes, PDF, EX-Trae y pizarra) vienen incluidas en la misma cuenta.
 
-No hay planes: cada cuenta **recarga saldo** cuando quiere. Del saldo salen la comisión del profesional al cerrar un acuerdo y las funciones que usan el servidor. Publicar, postular, conversar y las herramientas que funcionan en el dispositivo son gratis.
+No hay planes: cada cuenta **recarga saldo** cuando quiere. Del saldo salen la comisión del profesional al cerrar un acuerdo y las funciones que usan el servidor. Publicar, postular, ofrecer y solicitar servicios, conversar y las herramientas que funcionan en el dispositivo son gratis.
 
 El proyecto está pensado para un **hosting compartido**:
 - **Laravel 12 (PHP 8.2):** API, sesiones, MySQL o MariaDB, Mercado Pago, correo y PDF final.
@@ -15,6 +15,9 @@ El proyecto está pensado para un **hosting compartido**:
   - Publicar un requerimiento en 3 pasos, con su alcance (distrito, provincia, región, país o remoto) y una estimación de cuántos lo verán.
   - Feed por cercanía con radio, rubro, remotos y prioridad; radar; profesionales cercanos; trabajos guardados.
   - Perfil de profesional con portafolio y perfil público para compartir (`/p/:id`); cada trabajo también tiene su enlace (`/t/:id`).
+  - Servicios especializados (`docs/plan-servicios.md`): quien trabaja por su cuenta o como negocio publica sus servicios en «Mis servicios» (`/app/mis-servicios`), con precio o «a cotizar» y modalidades (a distancia, a domicilio dentro de su radio, en su local). Se buscan en la pestaña 🏪 Servicios y cada uno tiene su página (`/s/:id`), desde donde el cliente lo solicita: eso abre una conversación privada y, si hay acuerdo, se cobra la misma comisión al proveedor.
+  - Verificación: un negocio (nombre comercial y RUC) no aparece hasta que la administración lo aprueba en `/admin/cachuelo#verificaciones`; una persona puede pedirla para mostrar el ✓.
+  - Nexo con AutograFlow: un documento ya firmado ofrece «Buscar una notaría» y deja su PDF elegido para adjuntarlo a la solicitud; las plantillas de carta poder y de autorización de viaje de menores también llevan a las notarías.
   - Mensajes con fotos, PDF, llamada y videollamada (Jitsi Meet). Propuestas y contraofertas.
   - Acuerdo con cobro de la comisión, datos de contacto compartidos y ciclo del trabajo (iniciar, terminado, confirmar).
   - Reseñas mutuas y ciegas con respuesta, campana de notificaciones, reportes y moderación en `/admin/cachuelo`.
@@ -32,7 +35,7 @@ El proyecto está pensado para un **hosting compartido**:
 
 ```
 app/Servicios/            Saldo (monedero), MercadoPago, Documentos, PdfFinal, Imagenes, Avisos, Geo, Referidos…
-app/Servicios/Cachuelo/   Perfiles, Trabajos, Cercania, Portafolio, Conversaciones, Acuerdos, Resenas, Notificaciones, Reportes
+app/Servicios/Cachuelo/   Perfiles, Trabajos, Servicios, Verificaciones, Cercania, Portafolio, Conversaciones, Acuerdos, Resenas, Notificaciones, Reportes
 app/Http/Controllers/     API JSON (routes/web.php, prefijo /api)
 database/migrations/      tablas (la de Cachuelo carga el catálogo de lugares)
 routes/console.php        tareas programadas y comandos (cachuelo:mantenimiento, saldo:cerrar-suscripciones…)

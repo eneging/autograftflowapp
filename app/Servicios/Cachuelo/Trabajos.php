@@ -19,6 +19,10 @@ use Illuminate\Support\Facades\DB;
  * la prioridad. Así funciona en el hosting compartido sin extensiones de MySQL.
  *
  * Los trabajos no guardan GPS: se ubican por el centro de su lugar (ver Cachuelo\Cercania).
+ *
+ * Un trabajo «privado» es la solicitud de un servicio (Cachuelo\Servicios::solicitar): está dirigido a quien lo ofrece,
+ * no sale en el feed, ni en las alertas, ni en los guardados, no cuenta para el límite de publicaciones abiertas y solo
+ * lo ven las dos partes. No se edita: los cambios se conversan en el chat.
  */
 class Trabajos
 {
@@ -33,7 +37,7 @@ class Trabajos
 
     public static function publicar(User $u, array $e): array
     {
-        $abiertos = DB::table('trabajos')->where('user_id', $u->id)->where('estado', 'publicado')->count();
+        $abiertos = DB::table('trabajos')->where('user_id', $u->id)->where('estado', 'publicado')->where('privado', false)->count();
         if ($abiertos >= Catalogo::limite('trabajosAbiertos')) {
             throw new ErrorUso('Tienes '.Catalogo::limite('trabajosAbiertos').' trabajos publicados: cierra alguno para publicar otro.', 409);
         }
@@ -47,6 +51,9 @@ class Trabajos
     public static function editar(User $u, int $id, array $e): array
     {
         $t = self::propio($u, $id);
+        if ($t->privado) {
+            throw new ErrorUso('Esta es una solicitud de servicio: los cambios se conversan en el chat.', 409);
+        }
         if ($t->estado !== 'publicado') {
             throw new ErrorUso(match ($t->estado) {
                 'acordado' => 'Este trabajo ya tiene un acuerdo: no se puede editar',
@@ -159,8 +166,8 @@ class Trabajos
     // ------------------------------------------------------------------ leer
 
     /**
-     * Un trabajo. Los que no están publicados (acordados, completados o cerrados) solo los ven quien los publicó y los
-     * profesionales que conversaron por él. El profesional con un acuerdo (comisión pagada) ve también la dirección «al
+     * Un trabajo. Los que no están publicados (acordados, completados o cerrados) y las solicitudes de servicios solo los
+     * ven quien los publicó y los profesionales que conversaron por él. El profesional con un acuerdo (comisión pagada) ve también la dirección «al
      * confirmar un acuerdo». Los demás ven la calificación del cliente.
      */
     public static function detalle(?User $u, int $id, ?string $lugar = null): array
@@ -168,7 +175,7 @@ class Trabajos
         $t = DB::table('trabajos as t')->join('users as u', 'u.id', '=', 't.user_id')->where('t.id', $id)->first(self::COLUMNAS);
         $mio = $t && $u && (int) $t->user_id === (int) $u->id;
         $conversacion = $t && $u && ! $mio ? Conversaciones::delProfesional($t->id, $u->id) : null;
-        if (! $t || ($t->estado !== 'publicado' && ! $mio && ! $conversacion)) {
+        if (! $t || (($t->estado !== 'publicado' || $t->privado) && ! $mio && ! $conversacion)) {
             throw new ErrorUso('Este trabajo ya no está disponible', 404);
         }
         $o = $mio ? null : Cercania::origen($u ? Perfiles::fila($u->id) : null, $lugar);
@@ -202,7 +209,7 @@ class Trabajos
     {
         $o = Cercania::origen(Perfiles::fila($u->id), null);
         $filas = DB::table('trabajos_guardados as g')->join('trabajos as t', 't.id', '=', 'g.trabajo_id')->join('users as u', 'u.id', '=', 't.user_id')
-            ->where('g.user_id', $u->id)->where('t.estado', 'publicado')->orderByDesc('g.created_at')->orderByDesc('t.id')
+            ->where('g.user_id', $u->id)->where('t.estado', 'publicado')->where('t.privado', false)->orderByDesc('g.created_at')->orderByDesc('t.id')
             ->limit(self::MAX_GUARDADOS)->get(self::COLUMNAS);
         $ids = $filas->pluck('id')->all();
         return ['trabajos' => $filas->map(fn ($t) => self::formato($t, $u, $o, array_flip($ids), (int) $t->user_id !== (int) $u->id))->all()];
@@ -211,8 +218,8 @@ class Trabajos
     public static function guardar(User $u, int $id, bool $guardar): array
     {
         if ($guardar) {
-            $t = DB::table('trabajos')->where('id', $id)->first(['id', 'estado', 'user_id']);
-            if (! $t || ($t->estado !== 'publicado' && (int) $t->user_id !== (int) $u->id)) {
+            $t = DB::table('trabajos')->where('id', $id)->first(['id', 'estado', 'user_id', 'privado']);
+            if (! $t || (($t->estado !== 'publicado' || $t->privado) && (int) $t->user_id !== (int) $u->id)) {
                 throw new ErrorUso('Este trabajo ya no está disponible', 404);
             }
             if (DB::table('trabajos_guardados')->where('user_id', $u->id)->count() >= self::MAX_GUARDADOS) {
@@ -254,7 +261,7 @@ class Trabajos
         $remotos = Validar::booleano($q['remotos'] ?? null, (bool) ($perfil->acepta_remoto ?? true));
         $orden = $q['orden'] ?? 'prioridad';
 
-        $base = DB::table('trabajos as t')->join('users as u', 'u.id', '=', 't.user_id')->where('t.estado', 'publicado')
+        $base = DB::table('trabajos as t')->join('users as u', 'u.id', '=', 't.user_id')->where('t.estado', 'publicado')->where('t.privado', false)
             ->when($u, fn ($c) => $c->where('t.user_id', '!=', $u->id))
             ->when($q['rubro'] ?? null, fn ($c, $rubro) => $c->where('t.rubro', $rubro))
             ->when(! $remotos, fn ($c) => $c->where('t.modalidad', '!=', 'remoto'));
@@ -327,6 +334,21 @@ class Trabajos
             ...($mio || $publica ? ['direccion' => $t->direccion, 'direccionVisible' => $t->direccion_visible] : []),
             'cercania' => $c,
             'razones' => $mio || ! $conCercania ? [] : Cercania::razones($t, $c, $o, $ahora),
+            'solicitud' => self::solicitud($t),
+        ];
+    }
+
+    /** Solicitud de un servicio (trabajo privado): el servicio y a quién va dirigida, con su nombre público. null si no lo es. */
+    private static function solicitud(object $t): ?array
+    {
+        if (! ($t->privado ?? false)) {
+            return null;
+        }
+        $p = $t->dirigido_a ? DB::table('users as u')->leftJoin('perfiles_cachuelo as p', 'p.user_id', '=', 'u.id')->where('u.id', $t->dirigido_a)
+            ->first(['u.name', 'p.tipo', 'p.nombre_negocio', 'p.verificado']) : null;
+        return [
+            'servicioId' => $t->servicio_id ? (int) $t->servicio_id : null, 'proveedorId' => $t->dirigido_a ? (int) $t->dirigido_a : null,
+            'proveedor' => $p ? Perfiles::nombrePublico($p, $p->name) : 'quien ofrecía el servicio',
         ];
     }
 }

@@ -84,7 +84,8 @@ class Notificaciones
     public static function alertarTrabajo(int $trabajoId): int
     {
         $t = DB::table('trabajos')->where('id', $trabajoId)->first();
-        if (! $t || $t->estado !== 'publicado') {
+        // Una solicitud de servicio es privada: solo le llega a quien ofrece el servicio (con su conversación).
+        if (! $t || $t->estado !== 'publicado' || $t->privado) {
             return 0;
         }
         $ids = Perfiles::quienesVen($t, Catalogo::limite('alertasPorTrabajo'));

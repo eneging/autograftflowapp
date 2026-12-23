@@ -40,6 +40,7 @@ export function Admin() {
         <h1>Administración</h1>
         <Link to="/admin/reclamaciones">Atender Libro de Reclamaciones →</Link>
         <Link to="/admin/cachuelo">Moderar Cachuelo (reportes) →</Link>
+        <Link to="/admin/cachuelo#verificaciones">Verificar negocios de Cachuelo →</Link>
         <button type="button" className="boton-texto" onClick={() => salir()}>Salir</button>
       </div>
       <CuentasAdmin clave={clave} alRechazarClave={salir} />

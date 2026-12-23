@@ -166,3 +166,8 @@ header { display: flex; align-items: center; justify-content: space-between; gap
   .editorCabecera .row { margin-left: 0; width: 100%; }
   .editorCabecera .row button { flex: 1; }
 }
+
+/* Documento completado: llevarlo a una notaría de Cachuelo (cachuelo/legalizar.ts). */
+.nexoNotaria { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 4px; padding: 10px 12px; border-radius: 10px; background: var(--gris); font-size: 14px; line-height: 1.45; }
+.nexoNotaria > span:nth-child(2) { flex: 1 1 260px; min-width: 0; }
+.nexoNotaria > span[aria-hidden] { font-size: 22px; }

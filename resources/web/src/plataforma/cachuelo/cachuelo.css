@@ -614,3 +614,37 @@
   .cchElegirEstrellas button:hover { transform: none; }
 }
 .cchSuspendida { padding: 6px 8px; border-radius: 6px; background: var(--rojoBg); color: var(--rojoInk); overflow-wrap: anywhere; }
+
+/* ------------------------------------------------------------------ servicios especializados (docs/plan-servicios.md) */
+.cchServicioProveedor { display: flex; align-items: center; gap: 8px; font-size: 14px; min-width: 0; }
+.cchServicioProveedor > span { min-width: 0; overflow-wrap: anywhere; }
+.cchAvisoRubro { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--amarilloBg, var(--gris)); color: var(--amarilloInk, var(--ink)); font-size: 13.5px; line-height: 1.5; }
+.cchModalidades, .cchModalidadesEditor { display: grid; gap: 8px; }
+.cchModalidadesEditor { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cchModalidad { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--fondo); }
+.cchModalidad.sirve { border-color: var(--ink); background: var(--cchLimaSuave); }
+.cchModalidad strong { display: block; font-size: 14.5px; }
+.cchModalidad small { display: block; color: var(--muted); font-size: 13px; line-height: 1.4; margin-top: 2px; }
+.cchModalidadesEditor .cchModalidad { cursor: pointer; font-weight: 400; }
+.cchModalidadesEditor .cchModalidad input { width: auto; height: auto; min-height: 0; margin: 3px 0 0; flex: 0 0 auto; }
+.cchModalidadIcono { font-size: 22px; line-height: 1; }
+.cchSolicitar { scroll-margin-top: 72px; }
+.cchFormulario { display: grid; gap: 14px; }
+.cchFormulario p { margin: 0; }
+.cchFormulario .cchModos { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-top: 6px; }
+.cchFormulario .cchCasilla input[type="date"] { width: auto; }
+.cchOtros { display: grid; gap: 10px; }
+.cchOtros h2 { margin: 0; font-size: 17px; }
+.cchEnlaceLimpio { color: inherit; text-decoration: none; }
+.cchEnlaceLimpio:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.cchSugeridos { margin-top: 6px; justify-content: center; }
+.pfCampo .cchSugeridos { justify-content: flex-start; }
+.cchFilaCampos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.cchEditorServicio .cchAvisoRubro { margin-top: 4px; }
+.cchEnlaceServicios .pfSeccionCabecera { align-items: center; }
+.cchRubrosServicios { justify-content: center; }
+@media (max-width: 640px) {
+  .cchModalidadesEditor, .cchFilaCampos { grid-template-columns: minmax(0, 1fr); }
+  .cchHeroPestanas { flex-wrap: wrap; justify-self: stretch; }
+  .cchHeroPestanas button { flex: 1 1 auto; padding: 6px 10px; font-size: 13px; }
+}

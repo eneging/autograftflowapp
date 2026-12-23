@@ -1,7 +1,8 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  CACHUELO, formaPago, rubro, textoPresupuesto, tipo, urgencia, type Calificacion, type Cercania, type IdRubro, type ProfesionalCercano, type Trabajo,
+  CACHUELO, MODALIDADES_SERVICIO, formaPago, modalidadServicio, rubro, textoPrecioServicio, textoPresupuesto, tipo, urgencia, type Calificacion,
+  type Cercania, type CercaniaServicio, type IdModalidadServicio, type IdRubro, type ProfesionalCercano, type Servicio, type Trabajo,
 } from "../../../../shared/cachuelo";
 import { FRANJAS, formatoKm, formatoMinutos } from "../../../../shared/geo";
 import { Avatar } from "../../componentes/Avatar";
@@ -99,7 +100,8 @@ export function TarjetaTrabajo({ t, compacta = false, razones = true, pie, alGua
   return (
     <article className={`cchTrabajo ${t.estado === "cerrado" || t.estado === "completado" ? "cerrado" : ""}`}>
       <div className="cchTrabajoInsignias">
-        {t.esMio ? <span className="cchPastilla azul">Tu publicación</span> : <InsigniaCercania c={t.cercania} />}
+        {t.solicitud ? <span className="cchPastilla lima">🛎️ {t.esMio ? "Tu solicitud" : "Solicitud de servicio"}</span>
+          : t.esMio ? <span className="cchPastilla azul">Tu publicación</span> : <InsigniaCercania c={t.cercania} />}
         {t.estado === "cerrado" && <span className="cchPastilla gris">Cerrado</span>}
         {t.estado === "completado" && <span className="cchPastilla verde">✅ Completado</span>}
         {t.estado === "acordado" && <span className="cchPastilla verde">🤝 Con acuerdo</span>}
@@ -112,10 +114,10 @@ export function TarjetaTrabajo({ t, compacta = false, razones = true, pie, alGua
           <h3><span aria-hidden>{emojiRubro(t.rubro)}</span> {t.titulo}</h3>
           <div className="cchPrecio">{textoPresupuesto(t.presupuesto, t.formaPago)}</div>
         </div>
-        <div className="cchCliente">{t.cliente.nombre} · {hace(t.publicadoEn)}</div>
+        <div className="cchCliente">{t.solicitud ? `🛎️ Solicitud a ${t.solicitud.proveedor}` : t.cliente.nombre} · {hace(t.publicadoEn)}</div>
         <div className="cchMeta">
           <span className="cchPastilla">{t.modalidad === "remoto" ? "💻" : "⌖"} {lugar}</span>
-          {t.modalidad !== "remoto" && t.alcance !== "distrito" && <span className="cchPastilla" title={t.alcanceTexto}>◎ {t.alcanceTexto}</span>}
+          {t.modalidad !== "remoto" && t.alcance !== "distrito" && !t.solicitud && <span className="cchPastilla" title={t.alcanceTexto}>◎ {t.alcanceTexto}</span>}
           <span className="cchPastilla">{tipo(t.tipo)?.nombre}</span>
           {t.modalidad === "hibrido" && <span className="cchPastilla">⇄ Híbrido</span>}
         </div>
@@ -160,6 +162,76 @@ export function TarjetaProfesional({ p }: { p: ProfesionalCercano }) {
       {p.sobreMi && <p className="cchDescripcion">{p.sobreMi}</p>}
       <div className="cchCliente">{p.tarifaDesde != null ? <>Desde <strong>{textoPresupuesto(p.tarifaDesde, "fijo").replace(" por trabajo", "")}</strong></> : "Tarifa a convenir"}</div>
     </Link>
+  );
+}
+
+/** Nombre de quien ofrece, con el ✓ si está verificado (un negocio solo aparece verificado). */
+export function NombreProveedor({ p }: { p: Pick<Servicio["proveedor"], "nombre" | "tipo" | "verificado"> }) {
+  return (
+    <>
+      {p.nombre}{" "}
+      {p.verificado && <span className="cchVerificado" title={p.tipo === "negocio" ? "Negocio verificado" : "Identidad verificada"}>✓</span>}
+    </>
+  );
+}
+
+/** Por qué le sirve el servicio a quien busca: el local a cierta distancia, que va a su zona o que es a distancia. */
+export function InsigniaCercaniaServicio({ c }: { c: CercaniaServicio | null }) {
+  if (!c) return null;
+  if (c.como.includes("enLocal")) return <InsigniaCercania c={{ ...c, rumbo: null, enArea: false }} />;
+  if (c.como.includes("aDomicilio")) return <span className="cchPastilla verde" title="Atiende a domicilio en tu zona">🛵 Va a tu zona</span>;
+  return <span className="cchPastilla morado" title="Lo atiende por videollamada, chat o correo">💻 A distancia</span>;
+}
+
+/** Las modalidades que ofrece: «💻 A distancia», «🛵 A domicilio», «🏪 En su local». */
+export function PastillasModalidad({ m }: { m: Record<IdModalidadServicio, boolean> }) {
+  return (
+    <>
+      {MODALIDADES_SERVICIO.filter((id) => m[id]).map((id) => {
+        const x = modalidadServicio(id);
+        return <span key={id} className="cchPastilla" title={x?.detalle}>{x?.icono} {id === "enLocal" ? "En su local" : x?.nombre}</span>;
+      })}
+    </>
+  );
+}
+
+/** Lo que conviene saber de un rubro antes de pedir (las notarías: qué se puede hacer a distancia y qué no). */
+export function AvisoRubro({ rubro: id }: { rubro: string | null | undefined }) {
+  const avisos: Record<string, string> = CACHUELO.avisosRubro;
+  const texto = id ? avisos[id] : undefined;
+  return texto ? <p className="cchAvisoRubro" role="note"><span aria-hidden>{emojiRubro(id)}</span> {texto}</p> : null;
+}
+
+/** Tarjeta de un servicio (búsqueda, perfil público, otros servicios del mismo proveedor). */
+export function TarjetaServicio({ s, conProveedor = true, pie }: { s: Servicio; conProveedor?: boolean; pie?: ReactNode }) {
+  const p = s.proveedor;
+  return (
+    <article className="cchTrabajo cchServicio">
+      <div className="cchTrabajoInsignias">
+        {s.esMio ? <span className="cchPastilla azul">Tu servicio</span> : <InsigniaCercaniaServicio c={s.cercania} />}
+        {p.tipo === "negocio" && <span className="cchPastilla lima">🏪 Negocio</span>}
+        {s.estado === "pausado" && <span className="cchPastilla gris">Pausado</span>}
+      </div>
+      <Link to={`/s/${s.id}`} className="cchTrabajoEnlace">
+        <div className="cchTrabajoCabeza">
+          <h3><span aria-hidden>{emojiRubro(s.rubro)}</span> {s.titulo}</h3>
+          <div className="cchPrecio">{textoPrecioServicio(s.precio, s.unidad, s.precioDesde)}</div>
+        </div>
+        {conProveedor && (
+          <div className="cchServicioProveedor">
+            <Avatar codigo={p.avatar} inicial={(p.nombre[0] || "S").toUpperCase()} tam={28} />
+            <span><strong><NombreProveedor p={p} /></strong><span className="cchTenue"> · {p.oficio}{p.lugarTexto ? ` · ${p.lugarTexto}` : ""}</span></span>
+          </div>
+        )}
+        {conProveedor && p.calificacion && <InsigniaCalificacion c={p.calificacion} compacta />}
+        <div className="cchMeta">
+          <PastillasModalidad m={s.modalidades} />
+          {s.tiempo && <span className="cchPastilla gris">⏱ {s.tiempo}</span>}
+        </div>
+        {s.descripcion && <p className="cchDescripcion">{s.descripcion}</p>}
+      </Link>
+      {pie && <div className="cchTrabajoPie">{pie}</div>}
+    </article>
   );
 }
 

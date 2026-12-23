@@ -97,12 +97,14 @@ Route::prefix('api')->middleware(CabeceraAutograFlow::class)->group(function () 
         Route::put('perfil', [PerfilController::class, 'guardar'])->middleware('throttle:30,1');
     });
 
-    // Cachuelo: el feed y el detalle de un trabajo son públicos; lo demás, con sesión.
+    // Cachuelo: el feed, el detalle de un trabajo y los servicios son públicos; lo demás, con sesión.
     // Cada límite lleva su propio prefijo: sin él, Laravel suma en un solo contador por persona todas las rutas con
     // «throttle», y la consulta del chat cada pocos segundos agotaría el límite de las demás.
     Route::prefix('cachuelo')->controller(CachueloController::class)->group(function () {
         Route::get('trabajos', 'feed')->middleware('throttle:60,1,cch-feed');
         Route::get('trabajos/{id}', 'trabajo')->whereNumber('id')->middleware('throttle:120,1,cch-ver');
+        Route::get('servicios', 'servicios')->middleware('throttle:60,1,cch-servicios');
+        Route::get('servicios/{id}', 'servicio')->whereNumber('id')->middleware('throttle:120,1,cch-ver');
         Route::get('profesionales/{id}', 'profesional')->whereNumber('id')->middleware('throttle:120,1,cch-ver');
         Route::get('portafolio/{id}/imagen', 'foto')->whereNumber('id')->middleware('throttle:240,1,cch-fotos');
         Route::get('profesionales/{id}/resenas', 'resenasDe')->whereNumber('id')->middleware('throttle:60,1,cch-resenas');
@@ -123,6 +125,13 @@ Route::prefix('api')->middleware(CabeceraAutograFlow::class)->group(function () 
             Route::get('guardados', 'guardados');
             Route::get('profesionales', 'profesionales')->middleware('throttle:60,1,cch-profesionales');
             Route::get('alcance', 'alcance')->middleware('throttle:60,1,cch-alcance');
+            // Servicios y verificación (docs/plan-servicios.md)
+            Route::get('mis-servicios', 'misServicios');
+            Route::post('servicios', 'crearServicio')->middleware('throttle:30,1,cch-servicio');
+            Route::put('servicios/{id}', 'editarServicio')->whereNumber('id')->middleware('throttle:60,1,cch-servicio');
+            Route::delete('servicios/{id}', 'eliminarServicio')->whereNumber('id');
+            Route::post('servicios/{id}/solicitar', 'solicitarServicio')->whereNumber('id')->middleware('throttle:20,1,cch-empezar');
+            Route::post('verificacion', 'pedirVerificacion')->middleware('throttle:10,1,cch-verificacion');
 
             // Conversaciones (el antispam de conversaciones nuevas por día está en Cachuelo\Conversaciones)
             Route::post('trabajos/{id}/conversacion', 'postular')->whereNumber('id')->middleware('throttle:20,1,cch-empezar');
@@ -167,6 +176,8 @@ Route::prefix('api')->middleware(CabeceraAutograFlow::class)->group(function () 
         Route::get('cachuelo/reportes/{id}', [CachueloController::class, 'adminReporte'])->whereNumber('id');
         Route::post('cachuelo/reportes/{id}/resolver', [CachueloController::class, 'adminResolver'])->whereNumber('id');
         Route::post('cachuelo/usuarios/{id}/suspension', [CachueloController::class, 'adminSuspension'])->whereNumber('id');
+        Route::get('cachuelo/verificaciones', [CachueloController::class, 'adminVerificaciones']);
+        Route::post('cachuelo/verificaciones/{id}', [CachueloController::class, 'adminVerificar'])->whereNumber('id');
     });
 
     Route::any('{resto}', fn () => response()->json(['error' => 'No encontrado'], 404))->where('resto', '.*');

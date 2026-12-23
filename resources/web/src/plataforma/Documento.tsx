@@ -10,6 +10,7 @@ import { usarSesion } from "./sesion";
 import { NavPaginas, PaginaPdf, posicion, usarPdf } from "./VisorPdf";
 import { GuiaProceso, usarGuia } from "./GuiaProceso";
 import { KusiGlobo } from "../componentes/Kusi";
+import { RUTA_NOTARIAS, elegirParaLegalizar } from "./cachuelo/legalizar";
 
 /** Página de un documento: editor si es borrador, seguimiento si ya se envió. */
 export function DocumentoPagina() {
@@ -161,6 +162,13 @@ function Seguimiento({ d, recargar }: { d: DocumentoDetalle; recargar: () => voi
 
         {(completo || pdfPendiente) && (
           <BotonesPdfFirmado url={urls.final(d.id)} urlDescarga={urls.final(d.id, true)} nombre={nombreArchivo} texto={`Documento firmado: ${d.nombre}`} disponible={completo} />
+        )}
+        {completo && (
+          <div className="nexoNotaria">
+            <span aria-hidden>⚖️</span>
+            <span><strong>¿Necesitas legalizar las firmas o hacer el trámite ante notario?</strong> Busca una notaría cerca en Cachuelo: al solicitar el servicio le envías este PDF para que lo revise y te diga qué llevar.</span>
+            <Link className="boton botonChico" to={RUTA_NOTARIAS} onClick={() => elegirParaLegalizar(d.id)}>Buscar una notaría →</Link>
+          </div>
         )}
 
         <h2>Firmantes {d.orden === "secuencial" ? "(en orden)" : "(todos a la vez)"}</h2>

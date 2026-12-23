@@ -11,7 +11,7 @@ class MarcaTest extends TestCase
 {
     public function test_marca_por_ruta(): void
     {
-        foreach (['/', '', 't/5', '/p/9', '/cachuelos', '/tarifas', '/ingresar', '/registro', '/referidos', '/app', '/app/explorar',
+        foreach (['/', '', 't/5', '/s/7', '/p/9', '/cachuelos', '/tarifas', '/ingresar', '/registro', '/referidos', '/app', '/app/explorar',
             '/app/mensajes/3', '/app/mis-trabajos', '/app/saldo', '/app/perfil', '/admin/cachuelo', '/herramientasx', '/f/'] as $ruta) {
             $this->assertSame('cachuelo', Marca::deRuta($ruta), $ruta);
         }

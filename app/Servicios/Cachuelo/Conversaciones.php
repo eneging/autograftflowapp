@@ -16,7 +16,8 @@ use Illuminate\Support\Str;
 
 /**
  * Conversaciones de Cachuelo: una por trabajo y profesional. La empieza el profesional al postular a un trabajo
- * publicado o el cliente al invitar a un profesional a uno de sus trabajos. Conversar es gratis.
+ * publicado, el cliente al invitar a un profesional a uno de sus trabajos o al solicitar un servicio (Cachuelo\Servicios:
+ * un trabajo privado que solo ven las dos partes). Conversar es gratis.
  *
  * La página consulta cada pocos segundos (?desde=último id): el hosting compartido no tiene WebSockets.
  * Las propuestas y los acuerdos están en Cachuelo\Acuerdos.
@@ -52,10 +53,15 @@ class Conversaciones
         if ($ya = DB::table('conversaciones')->where('trabajo_id', $t->id)->where('profesional_id', $u->id)->value('id')) {
             return ['id' => (int) $ya, 'nueva' => false];
         }
-        if ($t->estado !== 'publicado') {
+        // Una solicitud de servicio ya tiene su conversación con quien lo ofrece: nadie más puede postular.
+        if ($t->estado !== 'publicado' || $t->privado) {
             throw new ErrorUso('Este trabajo ya no está disponible', 404);
         }
         if (! self::esProfesional($u->id)) {
+            $p = Perfiles::fila($u->id);
+            if ($p && $p->modo === 'profesional' && $p->oficio && $p->rubro && $p->place_id && $p->tipo === 'negocio' && ! $p->verificado) {
+                throw new ErrorUso('Tu negocio todavía no está verificado: podrás escribir a los clientes cuando lo aprobemos.', 409);
+            }
             throw new ErrorUso('Completa tu perfil de profesional (oficio, rubro y lugar) para escribirle al cliente.', 409, [], ['perfil' => 'profesional']);
         }
         $texto = self::textoMensaje($texto, false);
@@ -75,7 +81,7 @@ class Conversaciones
         if (! $pro || ! self::esProfesional($profesionalId)) {
             throw new ErrorUso('Profesional no encontrado', 404);
         }
-        $t = is_numeric($trabajoId) ? DB::table('trabajos')->where('id', (int) $trabajoId)->where('user_id', $u->id)->first() : null;
+        $t = is_numeric($trabajoId) ? DB::table('trabajos')->where('id', (int) $trabajoId)->where('user_id', $u->id)->where('privado', false)->first() : null;
         if (! $t || $t->estado !== 'publicado') {
             throw new ErrorUso('Revisa los datos', 400, ['trabajoId' => 'Elige uno de tus trabajos publicados']);
         }
@@ -87,6 +93,12 @@ class Conversaciones
         return self::crear($t, $u->id, $profesionalId, 'cliente',
             Validar::nombreCorto($u->name).' invitó a '.Validar::nombreCorto($pro->name).' a su trabajo «'.$t->titulo.'».', $u->id, $texto,
             '✉️ '.Validar::nombreCorto($u->name).' te invitó a su trabajo «'.$t->titulo.'»');
+    }
+
+    /** La conversación de una solicitud de servicio (Servicios::solicitar), dentro de su transacción. */
+    public static function abrirSolicitud(object $t, User $cliente, int $proveedorId, string $aviso, string $texto, string $titulo): array
+    {
+        return self::crear($t, (int) $cliente->id, $proveedorId, 'cliente', $aviso, (int) $cliente->id, $texto, $titulo);
     }
 
     /** Crea la conversación con su aviso y el primer mensaje, y le avisa a la otra persona en la campana ($titulo). */
@@ -112,16 +124,17 @@ class Conversaciones
 
     /**
      * Perfil de profesional completo: oficio, rubro y lugar (lo mismo que pide la página para aparecer en «cerca de ti»).
-     * Un profesional suspendido no recibe invitaciones.
+     * Un profesional suspendido no recibe invitaciones, y un negocio necesita estar verificado para postular o recibirlas.
      */
     private static function esProfesional(int $userId): bool
     {
         return DB::table('perfiles_cachuelo as p')->join('users as u', 'u.id', '=', 'p.user_id')->where('p.user_id', $userId)->where('p.modo', 'profesional')
-            ->whereNotNull('p.oficio')->whereNotNull('p.rubro')->whereNotNull('p.place_id')->whereNull('u.cachuelo_suspendido_en')->exists();
+            ->whereNotNull('p.oficio')->whereNotNull('p.rubro')->whereNotNull('p.place_id')->whereNull('u.cachuelo_suspendido_en')
+            ->where(fn ($w) => $w->where('p.tipo', '!=', 'negocio')->orWhere('p.verificado', true))->exists();
     }
 
-    /** Antispam: cuántas conversaciones nuevas puede empezar una persona en 24 horas. */
-    private static function limiteDiario(User $u): void
+    /** Antispam: cuántas conversaciones nuevas puede empezar una persona en 24 horas (también las solicitudes de servicios). */
+    public static function limiteDiario(User $u): void
     {
         $max = Catalogo::limite('conversacionesPorDia');
         $hoy = DB::table('conversaciones')->where('created_at', '>=', now()->subDay())
@@ -265,8 +278,8 @@ class Conversaciones
             ->leftJoin('mensajes as m', 'm.id', '=', 'c.ultimo_mensaje_id')
             ->where(fn ($w) => $w->where('c.cliente_id', $u->id)->orWhere('c.profesional_id', $u->id))
             ->orderByDesc('c.ultimo_en')->orderByDesc('c.id')->limit(200)
-            ->get(['c.*', 't.titulo', 't.estado as trabajo_estado', 'cu.name as cliente_nombre', 'cu.avatar as cliente_avatar',
-                'pu.name as profesional_nombre', 'pu.avatar as profesional_avatar', 'pp.oficio',
+            ->get(['c.*', 't.titulo', 't.estado as trabajo_estado', 't.privado as trabajo_privado', 'cu.name as cliente_nombre', 'cu.avatar as cliente_avatar',
+                'pu.name as profesional_nombre', 'pu.avatar as profesional_avatar', 'pp.oficio', 'pp.tipo', 'pp.nombre_negocio', 'pp.verificado',
                 'm.tipo as m_tipo', 'm.texto as m_texto', 'm.user_id as m_user', 'm.total as m_total', 'm.forma_pago as m_forma', 'm.archivo_nombre as m_archivo', 'm.created_at as m_en']);
         $ids = $filas->pluck('id')->all();
         $noLeidos = $ids ? self::noLeidos($u, $ids) : [];
@@ -277,12 +290,14 @@ class Conversaciones
             $soyCliente = (int) $c->cliente_id === (int) $u->id;
             $acuerdo = $acuerdos[$c->id] ?? null;
             $nombre = $soyCliente ? $c->profesional_nombre : $c->cliente_nombre;
+            // Un negocio verificado se muestra siempre con su nombre comercial.
+            $negocio = $soyCliente && $c->tipo === 'negocio' && $c->verificado && $c->nombre_negocio;
             return [
                 'id' => (int) $c->id, 'rol' => $soyCliente ? 'cliente' : 'profesional',
-                'trabajo' => ['id' => (int) $c->trabajo_id, 'titulo' => $c->titulo, 'estado' => $c->trabajo_estado],
+                'trabajo' => ['id' => (int) $c->trabajo_id, 'titulo' => $c->titulo, 'estado' => $c->trabajo_estado, 'solicitud' => (bool) $c->trabajo_privado],
                 'otro' => [
                     'id' => (int) ($soyCliente ? $c->profesional_id : $c->cliente_id),
-                    'nombre' => in_array($acuerdo, Acuerdos::CON_CONTACTO, true) ? $nombre : Validar::nombreCorto($nombre),
+                    'nombre' => $negocio ? $c->nombre_negocio : (in_array($acuerdo, Acuerdos::CON_CONTACTO, true) ? $nombre : Validar::nombreCorto($nombre)),
                     'avatar' => $soyCliente ? $c->profesional_avatar : $c->cliente_avatar,
                     'oficio' => $soyCliente ? $c->oficio : null,
                 ],
@@ -376,7 +391,7 @@ class Conversaciones
         $otro = DB::table('users')->where('id', $otroId)->first(['id', 'name', 'avatar']);
         $perfil = $c->rol === 'cliente' ? Perfiles::fila($otroId) : null;
         $motivo = match (true) {
-            $t->estado === 'cerrado' => 'El cliente cerró este trabajo.',
+            $t->estado === 'cerrado' => $t->privado ? 'El cliente cerró esta solicitud.' : 'El cliente cerró este trabajo.',
             in_array($t->estado, ['acordado', 'completado'], true) && $acuerdoActivo => null,
             $t->estado === 'completado' => 'Este trabajo ya lo hizo otro profesional.',
             $t->estado === 'acordado' => (int) Acuerdos::vigenteDelTrabajo($t->id)?->conversacion_id === (int) $c->id
@@ -388,9 +403,14 @@ class Conversaciones
             'trabajo' => [
                 'id' => (int) $t->id, 'titulo' => $t->titulo, 'estado' => $t->estado, 'presupuesto' => $t->presupuesto === null ? null : (float) $t->presupuesto,
                 'formaPago' => $t->forma_pago, 'lugarTexto' => $t->lugar_texto, 'modalidad' => $t->modalidad,
+                // Solicitud de un servicio: un trabajo privado (servicioId null si quien lo ofrecía lo eliminó).
+                'solicitud' => (bool) $t->privado, 'servicioId' => $t->servicio_id ? (int) $t->servicio_id : null,
             ],
             'otro' => [
-                'id' => $otroId, 'nombre' => $acuerdoActivo ? $otro->name : Validar::nombreCorto($otro->name), 'avatar' => $otro->avatar,
+                'id' => $otroId,
+                'nombre' => $perfil && $perfil->tipo === 'negocio' && $perfil->verificado && $perfil->nombre_negocio
+                    ? $perfil->nombre_negocio : ($acuerdoActivo ? $otro->name : Validar::nombreCorto($otro->name)),
+                'avatar' => $otro->avatar, 'tipo' => $perfil->tipo ?? 'persona',
                 'oficio' => $perfil->oficio ?? null, 'verificado' => (bool) ($perfil->verificado ?? false),
                 'esProfesional' => $c->rol === 'cliente',
                 // Su calificación en el papel que tiene en esta conversación.

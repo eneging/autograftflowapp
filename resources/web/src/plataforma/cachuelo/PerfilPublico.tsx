@@ -6,12 +6,12 @@ import { Avatar } from "../../componentes/Avatar";
 import { cachuelo } from "../api";
 import { PortadaMarco } from "../Portada";
 import { usarSesion } from "../sesion";
-import { Compartir, InsigniaCalificacion } from "./comun";
+import { Compartir, InsigniaCalificacion, TarjetaServicio } from "./comun";
 import { BotonReportar, ListaResenas } from "./confianza";
 import "../perfil.css";
 import "./cachuelo.css";
 
-/** «/p/:id»: perfil público de un profesional, con su portafolio. Lo puede abrir cualquiera. */
+/** «/p/:id»: perfil público de un profesional o un negocio verificado, con sus servicios y su portafolio. Lo puede abrir cualquiera. */
 export function PerfilPublico() {
   const { usuario } = usarSesion();
   if (usuario === undefined) return <div className="card"><p id="loading">Cargando…</p></div>;
@@ -37,8 +37,14 @@ function Contenido() {
     <div className="cchPerfil">
       {p.esMio && (
         <div className="cchOcultos">
-          <span>Así ven tu perfil los demás. Tu teléfono y tu dirección no se muestran.</span>
+          <span>Así ven tu perfil los demás. Tu teléfono no se muestra{p.direccion ? "" : ", y tu dirección tampoco"}.</span>
           <Link className="boton botonChico" to="/app/perfil#cachuelo">Editar mi perfil</Link>
+        </div>
+      )}
+      {p.esMio && p.aviso && (
+        <div className="cchOcultos" role="status">
+          <span>{p.aviso}</span>
+          <Link className="boton botonChico" to={p.tipo === "negocio" ? "/app/perfil#verificacion" : "/app/perfil#cachuelo"}>{p.tipo === "negocio" ? "Ver la verificación" : "Completar mi perfil"}</Link>
         </div>
       )}
       <section className="card pfSeccion">
@@ -49,6 +55,7 @@ function Contenido() {
             <div className="cchCliente">{r?.emoji} {p.oficio}{p.lugarTexto ? ` · ${p.lugarTexto}` : ""}</div>
             <a className="cchCalificacionEnlace" href="#cchResenas"><InsigniaCalificacion c={p.calificacion} /></a>
             <div className="cchMeta">
+              {p.tipo === "negocio" && p.verificado && <span className="cchPastilla lima">🏪 Negocio verificado</span>}
               {p.km != null && !p.esMio && <span className={`cchPastilla ${p.km <= 5 ? "verde" : p.km <= 15 ? "azul" : "gris"}`}>📍 A {formatoKm(p.km)} de ti</span>}
               {p.aceptaRemoto && <span className="cchPastilla morado">💻 También remoto</span>}
               {desde && <span className="cchPastilla gris">En Cachuelo desde {desde}</span>}
@@ -59,6 +66,12 @@ function Contenido() {
             <div className="cchDetallePrecio">{p.tarifaDesde != null ? `Desde ${textoPresupuesto(p.tarifaDesde, "convenir")}` : "A convenir"}</div>
           </div>
         </div>
+        {(p.horario || p.direccion) && (
+          <dl className="cchDatos">
+            {p.horario && <div><dt>Horario</dt><dd>🕘 {p.horario}</dd></div>}
+            {p.direccion && <div><dt>Dirección</dt><dd>🏪 {p.direccion}{p.lugarTexto ? `, ${p.lugarTexto}` : ""}</dd></div>}
+          </dl>
+        )}
         {p.sobreMi && <p className="cchDetalleTexto">{p.sobreMi}</p>}
         {p.habilidades.length > 0 && <div className="cchMeta">{p.habilidades.map((h) => <span key={h} className="cchPastilla">{h}</span>)}</div>}
         <div className="pfBotones">
@@ -69,6 +82,17 @@ function Contenido() {
         </div>
         {invitando && <Invitar p={p} alCerrar={() => setInvitando(false)} />}
       </section>
+
+      {(p.servicios.length > 0 || p.esMio) && (
+        <section className="card pfSeccion" aria-labelledby="cchServicios">
+          <div className="cchCajaCabeza">
+            <h2 id="cchServicios">Servicios</h2>
+            {p.esMio && <Link to="/app/mis-servicios">Administrar mis servicios</Link>}
+          </div>
+          {!p.servicios.length ? <p className="cchTenue">Aún no ofreces servicios (o están pausados). <Link to="/app/mis-servicios">Agrega el primero</Link>.</p>
+            : <div className="cchLista dos">{p.servicios.map((x) => <TarjetaServicio key={x.id} s={{ ...x, esMio: p.esMio }} conProveedor={false} />)}</div>}
+        </section>
+      )}
 
       <section className="card pfSeccion" aria-labelledby="cchPortafolio">
         <h2 id="cchPortafolio">Trabajos realizados</h2>
@@ -106,7 +130,8 @@ function Invitar({ p, alCerrar }: { p: Perfil; alCerrar: () => void }) {
   const [error, setError] = useState("");
   useEffect(() => {
     cachuelo.misTrabajos().then((r) => {
-      const abiertos = r.trabajos.filter((t) => t.estado === "publicado");
+      // Las solicitudes de servicios van a una sola persona: no se invita a nadie más.
+      const abiertos = r.trabajos.filter((t) => t.estado === "publicado" && !t.solicitud);
       setTrabajos(abiertos);
       if (abiertos.length) setTrabajo(String(abiertos[0].id));
     }).catch((e) => setError((e as Error).message));

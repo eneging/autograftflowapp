@@ -6,8 +6,55 @@
     { "id": "diseno", "nombre": "Diseño", "emoji": "🎨" },
     { "id": "limpieza", "nombre": "Limpieza", "emoji": "🧹" },
     { "id": "educacion", "nombre": "Educación", "emoji": "📚" },
+    { "id": "tramites", "nombre": "Notarías y trámites", "emoji": "⚖️" },
+    { "id": "talleres", "nombre": "Talleres y vehículos", "emoji": "🚗" },
+    { "id": "belleza", "nombre": "Belleza y cuidado", "emoji": "💇" },
+    { "id": "mudanzas", "nombre": "Mudanzas y transporte", "emoji": "🚚" },
+    { "id": "eventos", "nombre": "Eventos y fiestas", "emoji": "🎉" },
+    { "id": "mascotas", "nombre": "Mascotas", "emoji": "🐾" },
     { "id": "otro", "nombre": "Otro", "emoji": "✦" }
   ],
+  "tiposPerfil": [
+    { "id": "persona", "nombre": "Por mi cuenta", "icono": "🙋", "detalle": "Trabajas como persona: tu nombre y tu oficio." },
+    { "id": "negocio", "nombre": "Como negocio", "icono": "🏪", "detalle": "Notaría, taller, empresa de limpieza… Se revisa antes de mostrarse." }
+  ],
+  "modalidadesServicio": [
+    { "id": "aDistancia", "nombre": "A distancia", "icono": "💻", "detalle": "Por videollamada, chat o correo, desde cualquier lugar del país." },
+    { "id": "aDomicilio", "nombre": "A domicilio", "icono": "🛵", "detalle": "Vas a donde está el cliente, dentro de tu radio de atención." },
+    { "id": "enLocal", "nombre": "En tu local", "icono": "🏪", "detalle": "El cliente va a tu local u oficina." }
+  ],
+  "unidadesServicio": [
+    { "id": "servicio", "nombre": "por servicio", "forma": "fijo" },
+    { "id": "hora", "nombre": "por hora", "forma": "hora" },
+    { "id": "dia", "nombre": "por día", "forma": "fijo" },
+    { "id": "m2", "nombre": "por m²", "forma": "fijo" },
+    { "id": "unidad", "nombre": "por unidad", "forma": "fijo" },
+    { "id": "persona", "nombre": "por persona", "forma": "fijo" },
+    { "id": "mes", "nombre": "al mes", "forma": "mes" }
+  ],
+  "ordenServicios": [
+    { "id": "distancia", "nombre": "Más cercanos" },
+    { "id": "calificacion", "nombre": "Mejor calificados" },
+    { "id": "precio-asc", "nombre": "Menor precio" },
+    { "id": "precio-desc", "nombre": "Mayor precio" },
+    { "id": "recientes", "nombre": "Más recientes" }
+  ],
+  "serviciosSugeridos": {
+    "tramites": ["Legalización de firmas", "Copia legalizada", "Carta notarial", "Autorización de viaje de menores", "Poder fuera de registro", "Escritura pública", "Constitución de empresa", "Testamento", "Consulta y cotización en línea", "Revisión y redacción de minutas"],
+    "talleres": ["Cambio de aceite y filtros", "Afinamiento", "Frenos", "Alineamiento y balanceo", "Planchado y pintura", "Electricidad automotriz", "Revisión antes de viaje", "Auxilio mecánico a domicilio"],
+    "limpieza": ["Limpieza profunda de casa", "Limpieza de muebles y alfombras", "Limpieza de oficinas", "Limpieza post obra", "Desinfección y fumigación", "Limpieza de tanques de agua", "Lavado de cortinas"],
+    "belleza": ["Corte de cabello", "Manicure y pedicure", "Maquillaje para eventos", "Peinado", "Barbería", "Masajes", "Depilación"],
+    "mudanzas": ["Mudanza dentro de la ciudad", "Mudanza a otra provincia", "Flete pequeño", "Embalaje", "Armado y desarmado de muebles", "Transporte de carga"],
+    "eventos": ["Catering", "Decoración", "Animación infantil", "DJ y sonido", "Fotografía y video", "Alquiler de toldos y mobiliario", "Tortas y bocaditos"],
+    "mascotas": ["Baño y corte", "Paseo de perros", "Cuidado en casa", "Consulta veterinaria a domicilio", "Vacunas", "Adiestramiento"],
+    "oficios": ["Gasfitería", "Electricidad", "Carpintería", "Pintura", "Cerrajería", "Instalación de termas", "Drywall"],
+    "tecnologia": ["Reparación de computadoras", "Formateo e instalación", "Redes y wifi", "Páginas web", "Reparación de celulares", "Cámaras de seguridad"],
+    "diseno": ["Logo e identidad", "Diseño para redes", "Tarjetas e invitaciones", "Edición de video", "Fotografía de producto"],
+    "educacion": ["Clases de matemática", "Clases de inglés", "Reforzamiento escolar", "Preparación preuniversitaria", "Clases de música", "Clases virtuales"]
+  },
+  "avisosRubro": {
+    "tramites": "En el Perú, la legalización de firmas, los poderes y las escrituras públicas se firman ante el notario (en su oficio o a domicilio) y dentro de su provincia. A distancia se pueden hacer consultas, cotizaciones, la revisión y redacción de minutas, citas y, según la notaría, cartas notariales."
+  },
   "tipos": [
     { "id": "ocasional", "nombre": "Ocasional" },
     { "id": "mediano", "nombre": "Mediano plazo" },
@@ -57,7 +104,8 @@
     "mensaje": 2000, "notaPropuesta": 500, "cantidadMaxima": 1000, "conversacionesPorDia": 20, "archivosPorConversacion": 40,
     "horasEsperaSaldo": 24,
     "diasConfirmarEntrega": 7, "diasParaResenar": 14, "resena": 500, "respuestaResena": 500, "etiquetasPorResena": 4,
-    "reportesPorDia": 10, "detalleReporte": 1000, "motivoCancelar": 200, "alertasPorTrabajo": 100
+    "reportesPorDia": 10, "detalleReporte": 1000, "motivoCancelar": 200, "alertasPorTrabajo": 100,
+    "servicios": 30, "requisitos": 1000, "tiempo": 80, "horario": 200, "nombreNegocio": 100, "detalleVerificacion": 1000
   },
   "llamadas": { "servidor": "https://meet.jit.si", "prefijo": "cachuelo" },
   "etiquetasResena": {

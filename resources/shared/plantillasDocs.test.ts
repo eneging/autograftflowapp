@@ -15,6 +15,10 @@ describe("Docs Plantillas frecuentes", () => {
     expect(fechaLarga(HOY)).toBe("23 de diciembre de 2026");
   });
 
+  it("las que suelen hacerse ante notario llevan a las notarías de Cachuelo", () => {
+    expect(PLANTILLAS_DOCS.filter((p) => p.notaria).map((p) => p.id).sort()).toEqual(["carta-poder-simple", "permiso-viaje-menor"]);
+  });
+
   it("cada plantilla tiene un id único y los datos de su tarjeta", () => {
     expect(new Set(IDS.flat()).size).toBe(PLANTILLAS_DOCS.length);
     for (const p of PLANTILLAS_DOCS) {

@@ -56,15 +56,16 @@ function Detalle() {
     try { await cachuelo.eliminar(t.id); navegar("/app/mis-trabajos"); } catch (e) { alert((e as Error).message); setOcupado(false); }
   }
 
-  const u = urgencia(t.urgencia), r = rubro(t.rubro), c = t.cercania;
+  const u = urgencia(t.urgencia), r = rubro(t.rubro), c = t.cercania, sol = t.solicitud;
+  const explorar = `${usuario ? "/app/explorar" : "/cachuelos"}${sol ? "?ver=servicios" : ""}`;
   const fecha = t.fecha ? new Date(`${t.fecha}T12:00:00`).toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" }) : null;
   const visibilidad = CACHUELO.visibilidadDireccion.find((v) => v.id === t.direccionVisible);
   return (
     <div className="cchDetalle">
       <article className="cchDetalleCuerpo">
         <nav className="cchMigas" aria-label="Ruta">
-          <Link to={usuario ? "/app/explorar" : "/cachuelos"}>Cachuelos</Link><span>/</span>
-          <Link to={`${usuario ? "/app/explorar" : "/cachuelos"}?rubro=${t.rubro}`}>{r?.emoji} {r?.nombre}</Link>
+          <Link to={explorar}>{sol ? "Servicios" : "Cachuelos"}</Link><span>/</span>
+          <Link to={`${explorar}${sol ? "&" : "?"}rubro=${t.rubro}`}>{r?.emoji} {r?.nombre}</Link>
         </nav>
         {aviso && t.esMio && (
           <div className={`cchBanner${conKusi ? " cchBannerKusi" : ""}`} role="status">
@@ -77,14 +78,15 @@ function Detalle() {
           </div>
         )}
         <div className="cchTrabajoInsignias">
-          {t.esMio ? <span className="cchPastilla azul">Tu publicación</span> : <InsigniaCercania c={c} />}
+          {sol ? <span className="cchPastilla lima">🛎️ {t.esMio ? "Tu solicitud de servicio" : "Solicitud de servicio"}</span>
+            : t.esMio ? <span className="cchPastilla azul">Tu publicación</span> : <InsigniaCercania c={c} />}
           {t.estado === "cerrado" && <span className="cchPastilla gris">Cerrado</span>}
           {t.estado === "acordado" && <span className="cchPastilla verde">🤝 Con acuerdo</span>}
           {t.estado === "completado" && <span className="cchPastilla verde">✅ Completado</span>}
           {t.urgencia === "hoy" && t.estado === "publicado" && <span className="cchPastilla rojo">{u?.icono} Urgente</span>}
           <span className="cchPastilla">{tipo(t.tipo)?.nombre}</span>
           <span className="cchEspacio" />
-          <BotonGuardar t={t} />
+          {!sol && <BotonGuardar t={t} />}
         </div>
         <h1><span aria-hidden>{emojiRubro(t.rubro)}</span> {t.titulo}</h1>
         <div className="cchDetallePrecio">{textoPresupuesto(t.presupuesto, t.formaPago)}</div>
@@ -92,7 +94,9 @@ function Detalle() {
         <dl className="cchDatos">
           <div><dt>Modalidad</dt><dd>{modalidad(t.modalidad)?.nombre}</dd></div>
           <div><dt>Lugar</dt><dd>{t.modalidad === "remoto" ? "Remoto" : t.lugarTexto}</dd></div>
-          {t.modalidad !== "remoto" && <div><dt>Busca en</dt><dd>{t.alcanceTexto}</dd></div>}
+          {sol
+            ? <div><dt>Solicitud a</dt><dd>{sol.servicioId ? <Link to={`/s/${sol.servicioId}`}>{sol.proveedor}</Link> : sol.proveedor}</dd></div>
+            : t.modalidad !== "remoto" && <div><dt>Busca en</dt><dd>{t.alcanceTexto}</dd></div>}
           {c?.km != null && <div><dt>Distancia aproximada</dt><dd>{c.texto}{c.minutos ? ` · ${formatoMinutos(c.minutos)} en movilidad` : ""}</dd></div>}
           <div><dt>Para cuándo</dt><dd>{u?.icono} {u?.nombre}{fecha ? ` · ${fecha}` : ""}</dd></div>
           <div><dt>Pago</dt><dd>{formaPago(t.formaPago)?.nombre}</dd></div>
@@ -110,10 +114,12 @@ function Detalle() {
           </div>
           {t.esMio
             ? <>
-              {t.interesados ? <Link className="boton primary" to="/app/mensajes">💬 {t.interesados} {t.interesados === 1 ? "profesional te escribió" : "profesionales te escribieron"}</Link>
+              {sol ? <Link className="boton primary" to="/app/mensajes">💬 Tu conversación con {sol.proveedor}</Link>
+                : t.interesados ? <Link className="boton primary" to="/app/mensajes">💬 {t.interesados} {t.interesados === 1 ? "profesional te escribió" : "profesionales te escribieron"}</Link>
                 : t.estado === "publicado" && <p className="small cchTenue">Cuando un profesional te escriba, lo verás en «Mensajes». También puedes invitar a uno desde su perfil.</p>}
+              {sol && <p className="small cchTenue">Es una solicitud privada: solo la ve {sol.proveedor}. Los cambios se conversan en el chat.</p>}
               <div className="pfBotones">
-                {t.estado === "publicado" && <Link className="boton botonChico" to={`/app/publicar/${t.id}`}>✏️ Editar</Link>}
+                {t.estado === "publicado" && !sol && <Link className="boton botonChico" to={`/app/publicar/${t.id}`}>✏️ Editar</Link>}
                 {t.estado === "publicado" && <button type="button" className="botonChico" disabled={ocupado} onClick={cerrar}>✓ Cerrar</button>}
                 {!t.interesados && <button type="button" className="botonChico danger" disabled={ocupado} onClick={eliminar}>Eliminar</button>}
               </div>
@@ -130,10 +136,10 @@ function Detalle() {
                   <Link className="boton botonChico" to={`/ingresar?volver=${encodeURIComponent(`/t/${t.id}`)}`}>Ya tengo cuenta</Link>
                 </>}
         </div>
-        <div className="cchCaja">
+        {!sol && <div className="cchCaja">
           <h2>Compartir</h2>
           <Compartir ruta={`/t/${t.id}`} texto={`${t.titulo} · ${textoPresupuesto(t.presupuesto, t.formaPago)} · ${t.modalidad === "remoto" ? "Remoto" : t.lugarTexto}`} />
-        </div>
+        </div>}
         {!t.esMio && usuario && !usuario.invitado && (
           <div className="cchReportarPie"><BotonReportar objeto={{ trabajoId: t.id }} que="esta publicación">⚑ Reportar esta publicación</BotonReportar></div>
         )}

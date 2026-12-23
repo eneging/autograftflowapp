@@ -83,22 +83,27 @@ class Portafolio
     }
 
     /**
-     * Perfil público de un profesional: lo que muestra su página («/p/:id»). Sin teléfono, dirección ni coordenadas.
-     * Con sesión y ubicación, la distancia hasta el centro de su lugar.
+     * Perfil público de un profesional o negocio: lo que muestra su página («/p/:id»). Sin teléfono ni coordenadas; la
+     * dirección, solo si la hizo pública. Con sesión y ubicación, la distancia hasta el centro de su lugar. Un negocio
+     * sin verificar solo lo ve su dueño (con el aviso de por qué los demás no lo ven).
      */
     public static function perfilPublico(?User $quien, int $id): array
     {
         $p = DB::table('perfiles_cachuelo as p')->join('users as u', 'u.id', '=', 'p.user_id')->leftJoin('lugares as l', 'l.id', '=', 'p.place_id')
             ->where('p.user_id', $id)->where('p.modo', 'profesional')->whereNotNull('p.oficio')
             ->first(['p.*', 'u.name', 'u.avatar', 'u.created_at as miembro_desde', 'u.cachuelo_suspendido_en', 'l.lat as centro_lat', 'l.lng as centro_lng']);
-        if (! $p || ($p->cachuelo_suspendido_en && ! ($quien && (int) $quien->id === $id))) {
+        $mio = $quien && (int) $quien->id === $id;
+        if (! $p || (($p->cachuelo_suspendido_en || ($p->tipo === 'negocio' && ! $p->verificado)) && ! $mio)) {
             throw new ErrorUso('Este perfil no está disponible', 404);
         }
-        $mio = $quien && (int) $quien->id === $id;
         $o = $quien && ! $mio ? Cercania::origen(Perfiles::fila($quien->id), null) : null;
         $km = $o && $p->centro_lat !== null ? Geo::haversine($o, ['lat' => (float) $p->centro_lat, 'lng' => (float) $p->centro_lng]) : null;
         return [
-            'id' => (int) $p->user_id, 'nombre' => $mio ? $p->name : Validar::nombreCorto($p->name), 'avatar' => $p->avatar,
+            'id' => (int) $p->user_id, 'nombre' => Perfiles::nombrePublico($p, $p->name, $mio), 'avatar' => $p->avatar,
+            'tipo' => $p->tipo ?? 'persona', 'horario' => $p->horario,
+            'direccion' => $p->direccion_visible === 'publica' ? $p->direccion : null,
+            'servicios' => Servicios::delProveedor($id),
+            'aviso' => $mio ? Servicios::porQueNoSeVen($quien) : null,
             'oficio' => $p->oficio, 'rubro' => $p->rubro, 'tarifaDesde' => $p->tarifa_desde === null ? null : (float) $p->tarifa_desde,
             'sobreMi' => $p->sobre_mi, 'habilidades' => json_decode($p->habilidades ?? '[]', true) ?: [], 'lugarTexto' => $p->lugar_texto,
             'aceptaRemoto' => (bool) $p->acepta_remoto, 'verificado' => (bool) $p->verificado, 'miembroDesde' => Fechas::iso($p->miembro_desde),

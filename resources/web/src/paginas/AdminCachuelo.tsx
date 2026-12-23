@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { CACHUELO, type Acuerdo, type Calificacion, type Resena } from "../../../shared/cachuelo";
+import { CACHUELO, rubro, type Acuerdo, type Calificacion, type Resena, type VerificacionAdmin } from "../../../shared/cachuelo";
 import { InsigniaCalificacion } from "../plataforma/cachuelo/comun";
 import { TarjetaResena } from "../plataforma/cachuelo/confianza";
 import { CLAVE, accionAdmin, leerClave } from "./Admin";
@@ -11,6 +11,7 @@ import "../plataforma/cachuelo/cachuelo.css";
  * «/admin/cachuelo»: moderación de Cachuelo con la contraseña de administración. Los reportes llegan con su contexto
  * (la publicación, la conversación, el acuerdo, la reseña y las personas) y se resuelven con una respuesta para quien
  * reportó y, si corresponde, acciones: retirar la publicación, devolver la comisión, ocultar la reseña o suspender.
+ * En «Verificaciones» se aprueban los negocios (y las personas que piden el ✓) antes de mostrarse en las búsquedas.
  */
 
 type EstadoReporte = "recibido" | "resuelto" | "descartado";
@@ -44,6 +45,7 @@ const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleString("es", 
 const API = "/api/admin/cachuelo";
 
 export function AdminCachuelo() {
+  const [vista, setVista] = useState<"reportes" | "verificaciones">(() => (location.hash === "#verificaciones" ? "verificaciones" : "reportes"));
   const [clave, setClave] = useState(leerClave);
   const [entrada, setEntrada] = useState("");
   const [estado, setEstado] = useState<EstadoReporte | "todos">("recibido");
@@ -87,17 +89,23 @@ export function AdminCachuelo() {
           <p>{lista ? `${lista.pendientes} ${lista.pendientes === 1 ? "reporte espera" : "reportes esperan"} revisión.` : "Cargando…"} <Link to="/admin">← Administración</Link></p>
         </div>
         <div className="pfBotones">
-          <select value={estado} onChange={(e) => { setEstado(e.target.value as EstadoReporte | "todos"); setPagina(1); setAbierto(null); }} aria-label="Estado">
+          {vista === "reportes" && <select value={estado} onChange={(e) => { setEstado(e.target.value as EstadoReporte | "todos"); setPagina(1); setAbierto(null); }} aria-label="Estado">
             <option value="recibido">Por revisar</option>
             <option value="resuelto">Resueltos</option>
             <option value="descartado">Descartados</option>
             <option value="todos">Todos</option>
-          </select>
+          </select>}
           <button type="button" className="botonChico" onClick={() => { setClave(""); try { sessionStorage.removeItem(CLAVE); } catch { /* */ } }}>Salir</button>
         </div>
       </div>
+      <div className="cchPestanas" role="tablist">
+        <button type="button" role="tab" aria-selected={vista === "reportes"} className={vista === "reportes" ? "activo" : ""}
+          onClick={() => { setVista("reportes"); history.replaceState(null, "", "#reportes"); }}>🛡️ Reportes</button>
+        <button type="button" role="tab" aria-selected={vista === "verificaciones"} className={vista === "verificaciones" ? "activo" : ""}
+          onClick={() => { setVista("verificaciones"); history.replaceState(null, "", "#verificaciones"); }}>✓ Verificaciones</button>
+      </div>
       {error && <div className="afAlerta">{error}</div>}
-      <div className="cchModeracionRejilla">
+      {vista === "verificaciones" ? <Verificaciones clave={clave} /> : <div className="cchModeracionRejilla">
         <section className="cchCaja cchModeracionLista" aria-label="Reportes">
           {!lista ? <p id="loading">Cargando…</p>
             : !lista.reportes.length ? <p className="cchTenue">No hay reportes {estado === "recibido" ? "por revisar" : "aquí"}. 🎉</p>
@@ -125,8 +133,94 @@ export function AdminCachuelo() {
             ? <DetalleReporte key={abierto} clave={clave} id={abierto} alCambiar={cargar} />
             : <div className="cchChatVacio"><span aria-hidden>🛡️</span><p>Elige un reporte para revisarlo.</p></div>}
         </section>
-      </div>
+      </div>}
     </div>
+  );
+}
+
+type EstadoVerificacion = "pendiente" | "aprobada" | "rechazada" | "todas";
+interface ListaVerificaciones { perfiles: VerificacionAdmin[]; hayMas: boolean; pagina: number; pendientes: number }
+const ESTADOS_VERIFICACION: Record<string, [string, string]> = { pendiente: ["⏳ Por revisar", "azul"], aprobada: ["✓ Aprobada", "verde"], rechazada: ["Rechazada", "rojo"] };
+
+/** Pedidos de verificación: un negocio no aparece en las búsquedas hasta que se aprueba. */
+function Verificaciones({ clave }: { clave: string }) {
+  const [estado, setEstado] = useState<EstadoVerificacion>("pendiente");
+  const [pagina, setPagina] = useState(1);
+  const [lista, setLista] = useState<ListaVerificaciones | null>(null);
+  const [error, setError] = useState("");
+  const cargar = useCallback(async () => {
+    try { setLista(await accionAdmin<ListaVerificaciones>(clave, `${API}/verificaciones?estado=${estado}&pagina=${pagina}`)); setError(""); }
+    catch (e) { setError((e as Error).message); }
+  }, [clave, estado, pagina]);
+  useEffect(() => { cargar(); }, [cargar]);
+  return (
+    <div className="cchLista">
+      <div className="pfBotones">
+        <select value={estado} onChange={(e) => { setEstado(e.target.value as EstadoVerificacion); setPagina(1); }} aria-label="Estado de la verificación">
+          <option value="pendiente">Por revisar</option>
+          <option value="aprobada">Aprobadas</option>
+          <option value="rechazada">Rechazadas</option>
+          <option value="todas">Todas</option>
+        </select>
+        {lista && <span className="small cchTenue">{lista.pendientes} {lista.pendientes === 1 ? "pedido espera" : "pedidos esperan"} revisión.</span>}
+      </div>
+      {error && <div className="afAlerta">{error}</div>}
+      {!lista ? <p id="loading">Cargando…</p>
+        : !lista.perfiles.length ? <p className="cchTenue">No hay pedidos {estado === "pendiente" ? "por revisar" : "aquí"}. 🎉</p>
+        : lista.perfiles.map((p) => <FilaVerificacion key={`${p.id}-${p.estado}`} clave={clave} p={p} alResolver={cargar} />)}
+      {lista && (lista.pagina > 1 || lista.hayMas) && (
+        <div className="pfBotones">
+          <button type="button" className="botonChico" disabled={lista.pagina <= 1} onClick={() => setPagina((x) => x - 1)}>← Anteriores</button>
+          <button type="button" className="botonChico" disabled={!lista.hayMas} onClick={() => setPagina((x) => x + 1)}>Siguientes →</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FilaVerificacion({ clave, p, alResolver }: { clave: string; p: VerificacionAdmin; alResolver: () => void }) {
+  const [nota, setNota] = useState(p.nota ?? "");
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState("");
+  const [texto, tono] = ESTADOS_VERIFICACION[p.estado ?? ""] ?? ["Sin pedir", "gris"];
+  const r = rubro(p.rubro);
+  async function resolver(aprobar: boolean) {
+    setOcupado(true); setError("");
+    try { await accionAdmin(clave, `${API}/verificaciones/${p.id}`, { aprobar, nota: nota.trim() }); alResolver(); }
+    catch (e) { setError((e as Error).message); setOcupado(false); }
+  }
+  return (
+    <article className="cchCaja">
+      <div className="cchCajaCabeza">
+        <h2>{p.tipo === "negocio" ? "🏪" : "🙋"} {p.nombreNegocio ?? p.nombre}{p.verificado ? " ✓" : ""}</h2>
+        <span className={`cchPastilla ${tono}`}>{texto}</span>
+      </div>
+      <dl className="cchDatos">
+        <div><dt>Persona</dt><dd>{p.nombre}{p.email ? ` · ${p.email}` : ""}</dd></div>
+        {p.tipo === "negocio" && (
+          <div><dt>RUC</dt><dd>{p.ruc ?? "—"}{p.ruc && <> · <a href="https://e-consultaruc.sunat.gob.pe/cl-ti-itmrconsruc/FrameCriterioBusquedaWeb.jsp" target="_blank" rel="noreferrer">Consultar en SUNAT</a></>}</dd></div>
+        )}
+        <div><dt>Oficio</dt><dd>{r?.emoji} {p.oficio ?? "—"}</dd></div>
+        <div><dt>Lugar</dt><dd>{p.lugarTexto ?? "—"}</dd></div>
+        {p.direccion && <div><dt>Dirección</dt><dd>{p.direccion} ({p.direccionVisible})</dd></div>}
+        {p.telefono && <div><dt>Teléfono</dt><dd><a href={`tel:${p.telefono}`}>{p.telefono}</a></dd></div>}
+        {p.horario && <div><dt>Horario</dt><dd>{p.horario}</dd></div>}
+        <div><dt>Servicios</dt><dd>{p.servicios}</dd></div>
+        <div><dt>Pedida</dt><dd>{fecha(p.pedidaEn)}</dd></div>
+        {p.verificadoEn && <div><dt>Verificada</dt><dd>{fecha(p.verificadoEn)}</dd></div>}
+        {p.suspendido && <div><dt>Cuenta</dt><dd>⚠ Suspendida de Cachuelo</dd></div>}
+        <div className="cchAncho"><dt>Cómo comprobarlo</dt><dd className="cchDetalleTexto">{p.detalle ?? "—"}</dd></div>
+      </dl>
+      <label className="pfCampo">Nota para la persona (obligatoria al rechazar)
+        <input value={nota} maxLength={300} onChange={(e) => setNota(e.target.value)} placeholder="Ej. El RUC no figura activo en SUNAT: envíanos tu ficha RUC." />
+      </label>
+      {error && <div className="afAlerta" role="alert">{error}</div>}
+      <div className="pfBotones">
+        <button type="button" className="primary" disabled={ocupado} onClick={() => resolver(true)}>✓ Aprobar</button>
+        <button type="button" className="danger" disabled={ocupado || !nota.trim()} onClick={() => resolver(false)}>Rechazar</button>
+        {(p.verificado || p.tipo !== "negocio") && <Link className="boton botonChico" to={`/p/${p.id}`} target="_blank">Ver perfil público</Link>}
+      </div>
+    </article>
   );
 }
 

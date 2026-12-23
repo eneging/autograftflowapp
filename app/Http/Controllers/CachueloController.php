@@ -10,16 +10,18 @@ use App\Servicios\Cachuelo\Perfiles;
 use App\Servicios\Cachuelo\Portafolio;
 use App\Servicios\Cachuelo\Reportes;
 use App\Servicios\Cachuelo\Resenas;
+use App\Servicios\Cachuelo\Servicios;
 use App\Servicios\Cachuelo\Trabajos;
+use App\Servicios\Cachuelo\Verificaciones;
 use App\Servicios\ErrorUso;
 use App\Servicios\Imagenes;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * API de Cachuelo (/api/cachuelo): perfil profesional o cliente, requerimientos de trabajo, feed por cercanía,
- * profesionales cercanos, guardados, portafolio, conversaciones, propuestas, acuerdos y su ciclo, reseñas,
- * notificaciones y reportes. Conversar es gratis; solo el profesional paga una comisión al cerrar un acuerdo (ver
+ * API de Cachuelo (/api/cachuelo): perfil profesional o cliente (por su cuenta o como negocio), requerimientos de
+ * trabajo, feed por cercanía, profesionales cercanos, servicios y sus solicitudes, verificación, guardados, portafolio,
+ * conversaciones, propuestas, acuerdos y su ciclo, reseñas, notificaciones y reportes. Conversar es gratis; solo el profesional paga una comisión al cerrar un acuerdo (ver
  * Cachuelo\Acuerdos).
  */
 class CachueloController extends Controlador
@@ -54,6 +56,17 @@ class CachueloController extends Controlador
     {
         $lugar = $r->query('lugar');
         return Trabajos::detalle($r->user(), $id, is_string($lugar) ? $lugar : null);
+    }
+
+    public function servicios(Request $r)
+    {
+        return Servicios::buscar($r->user(), $r->query());
+    }
+
+    public function servicio(Request $r, int $id)
+    {
+        $lugar = $r->query('lugar');
+        return Servicios::detalle($r->user(), $id, is_string($lugar) ? $lugar : null);
     }
 
     // Con sesión
@@ -117,6 +130,39 @@ class CachueloController extends Controlador
     public function alcance(Request $r)
     {
         return Perfiles::alcance($this->persona($r), $r->query());
+    }
+
+    // Servicios y verificación (docs/plan-servicios.md)
+
+    public function misServicios(Request $r)
+    {
+        return Servicios::mios($r->user());
+    }
+
+    public function crearServicio(Request $r)
+    {
+        return response()->json(Servicios::guardar($this->persona($r), null, $r->all()), 201);
+    }
+
+    public function editarServicio(Request $r, int $id)
+    {
+        return Servicios::guardar($this->persona($r), $id, $r->all());
+    }
+
+    public function eliminarServicio(Request $r, int $id)
+    {
+        Servicios::eliminar($this->persona($r), $id);
+        return ['ok' => true];
+    }
+
+    public function solicitarServicio(Request $r, int $id)
+    {
+        return response()->json(Servicios::solicitar($this->persona($r), $id, $r->all()), 201);
+    }
+
+    public function pedirVerificacion(Request $r)
+    {
+        return Verificaciones::pedir($this->persona($r), $r->all());
     }
 
     // Perfil público y portafolio
@@ -317,5 +363,15 @@ class CachueloController extends Controlador
     public function adminSuspension(Request $r, int $id)
     {
         return Reportes::cambiarSuspension($id, $r->all());
+    }
+
+    public function adminVerificaciones(Request $r)
+    {
+        return Verificaciones::lista($r->query());
+    }
+
+    public function adminVerificar(Request $r, int $id)
+    {
+        return Verificaciones::resolver($id, $r->all());
     }
 }
