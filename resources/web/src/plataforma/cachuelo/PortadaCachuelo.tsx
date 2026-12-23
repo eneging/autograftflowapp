@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { CACHUELO, type IdRubro, type Trabajo } from "../../../../shared/cachuelo";
 import type { Ubicacion } from "../../../../shared/geo";
 import { formatoPrecio, TARIFAS } from "../../../../shared/tarifas";
+import { LogoMarca } from "../../componentes/CargaLogo";
 import { cachuelo } from "../api";
 import { PortadaMarco } from "../Portada";
 import { usarTarifas } from "../Saldo";
@@ -107,8 +108,10 @@ function Contenido() {
       </section>
 
       <section className="cchSeccion" aria-labelledby="cchHerr">
+        {/* Las herramientas son de AutograFlow, la otra marca: van con su logo. */}
+        <span className="cchMarcaAf"><LogoMarca tam={22} />AutograFlow</span>
         <h2 id="cchHerr">Y además, herramientas para tu trabajo</h2>
-        <p className="cchSub">Incluido en tu cuenta: firma contratos y presupuestos, organiza tus PDF y más.</p>
+        <p className="cchSub">Incluidas en tu cuenta de Cachuelo: firma contratos y presupuestos, organiza tus PDF y más.</p>
         <div className="cchComo">
           {[
             ["✍️", "Documentos y firma", "Envía un contrato o presupuesto por WhatsApp y recibe el PDF firmado con certificado."],

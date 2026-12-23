@@ -2,6 +2,7 @@
 
 namespace App\Reembolso;
 
+use App\Servicios\Buscar;
 use App\Servicios\ErrorUso;
 use App\Servicios\Fechas;
 use App\Servicios\Imagenes;
@@ -100,8 +101,7 @@ class Solicitudes
             $q->where('estado', $estado);
         }
         if ($buscar) {
-            $like = '%'.addcslashes($buscar, '%_\\').'%';
-            $q->where(fn ($w) => $w->where('nombre', 'like', $like)->orWhere('estaca', 'like', $like)->orWhere('barrio', 'like', $like)->orWhere('numero_factura', 'like', $like));
+            Buscar::contiene($q, ['nombre', 'estaca', 'barrio', 'numero_factura'], $buscar);
         }
         return $q->orderByDesc('created_at')->orderByDesc('id')->limit(500)->get()->map(fn ($f) => [
             'numeroFactura' => $f->numero_factura, 'token' => $f->token_solicitante, 'estado' => $f->estado, 'nombre' => $f->nombre,

@@ -109,10 +109,11 @@ class AuthController extends Controlador
         if ($u) {
             $token = Password::broker()->createToken($u);
             $url = rtrim(config('app.url'), '/').'/restablecer?'.http_build_query(['token' => $token, 'email' => $email]);
-            Avisos::enviar($email, 'Crea una nueva contraseña de AutograFlow', "Hola {$u->name}", [
-                'Recibimos un pedido para cambiar la contraseña de tu cuenta de AutograFlow.',
+            // La cuenta es la misma para Cachuelo y para las herramientas de AutograFlow: el correo nombra a las dos.
+            Avisos::enviar($email, 'Crea una nueva contraseña para Cachuelo y AutograFlow', "Hola {$u->name}", [
+                'Recibimos un pedido para cambiar la contraseña de tu cuenta, la misma con la que usas Cachuelo y las herramientas de AutograFlow.',
                 'El enlace vence en 60 minutos. Si no lo pediste, ignora este correo: tu contraseña no cambia.',
-            ], ['texto' => 'Crear nueva contraseña', 'url' => $url]);
+            ], ['texto' => 'Crear nueva contraseña', 'url' => $url], 'cachuelo');
         }
         return ['ok' => true];
     }

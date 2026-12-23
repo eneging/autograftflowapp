@@ -223,6 +223,12 @@ class CachueloTest extends TestCase
         $this->assertNotContains($remoto, array_column($this->feed($beto, ['remotos' => 0])['trabajos'], 'id'));
         $this->assertSame([$enBarranco], array_column($this->feed($beto, ['rubro' => 'limpieza'])['trabajos'], 'id'));
         $this->assertSame([$enSjl], array_column($this->feed($beto, ['q' => 'sjl'])['trabajos'], 'id'));
+        // Tampoco distingue tildes, como en MySQL (en PostgreSQL lo hace App\Servicios\Buscar). SQLite, la base de las
+        // pruebas, sí las distingue: esto se comprueba al correrlas sobre PostgreSQL o MySQL.
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->assertSame([$remoto], array_column($this->feed($beto, ['q' => 'disenar'])['trabajos'], 'id'));
+            $this->assertSame([$remoto], array_column($this->feed($beto, ['q' => 'DISEÑAR'])['trabajos'], 'id'));
+        }
         $this->assertSame([$enBarranco, $enMiraflores], array_slice(array_column($this->feed($beto, ['orden' => 'precio-desc'])['trabajos'], 'id'), 0, 2));
         $this->assertSame([$enMiraflores, $enBarranco, $enSjl], array_slice(array_column($this->feed($beto, ['orden' => 'distancia'])['trabajos'], 'id'), 0, 3));
         $this->assertSame([$remoto, $caymaPais], array_slice(array_column($this->feed($beto, ['orden' => 'recientes'])['trabajos'], 'id'), 0, 2));

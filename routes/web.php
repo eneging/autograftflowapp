@@ -56,6 +56,7 @@ Route::prefix('api')->middleware(CabeceraAutograFlow::class)->group(function () 
         Route::get('{id}/envios', [DocumentosController::class, 'envios'])->whereNumber('id');
         Route::get('{id}/firmados.zip', [DocumentosController::class, 'zipFirmados'])->whereNumber('id');
         Route::post('{id}/paginas/eliminar', [DocumentosController::class, 'eliminarPaginas'])->whereNumber('id');
+        Route::post('{id}/paginas/anexar', [DocumentosController::class, 'anexar'])->whereNumber('id');
         Route::delete('{id}/paginas/{pagina}',[DocumentosController::class, 'eliminarPagina'])->whereNumber(['id', 'pagina']);
         Route::delete('{id}', [DocumentosController::class, 'destroy'])->whereNumber('id');
         Route::get('{id}/archivo', [DocumentosController::class, 'archivo'])->whereNumber('id');

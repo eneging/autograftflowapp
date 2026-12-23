@@ -20,7 +20,32 @@ class DocumentosController extends Controlador
      */
     public function store(Request $r)
     {
+        [$original, $preparado] = $this->pdfsSubidos($r);
+        $campos = json_decode((string) $r->input('campos', '[]'), true);
+        $nombre = trim(preg_replace('/\.pdf$/i', '', (string) $r->input('nombre', ''))) ?: 'Documento';
+        $formulario = $r->input('formulario');
+        $res = Documentos::crear($r->user(), $nombre, $original, $preparado, is_array($campos) ? $campos : [], $this->origen($r),
+            is_string($formulario) && $formulario !== '' ? $formulario : null, (string) $r->input('idioma', 'es'));
+        return response()->json($res, 201);
+    }
+
+    /**
+     * «Añadir otro PDF» en el editor: se sube como en store («original», «preparado» y sus «campos» detectados) y sus
+     * páginas van después de las del borrador; todo queda en un solo PDF. Devuelve el documento ya unido.
+     */
+    public function anexar(Request $r, int $id)
+    {
+        [$original, $preparado] = $this->pdfsSubidos($r);
+        $campos = json_decode((string) $r->input('campos', '[]'), true);
+        Documentos::anexar($r->user()->cuenta_id, $id, (string) $r->input('nombre', ''), $original, $preparado, is_array($campos) ? $campos : [], $this->origen($r));
+        return Documentos::detalle($r->user()->cuenta_id, $id);
+    }
+
+    /** Los bytes de «original» y «preparado» de una subida, ya comprobados (que lleguen y que no pasen del máximo). */
+    private function pdfsSubidos(Request $r): array
+    {
         $max = config('autograflow.limites.pdf_bytes');
+        $bytes = [];
         foreach (['original', 'preparado'] as $k) {
             $f = $r->file($k);
             if (! $f || ! $f->isValid()) {
@@ -29,13 +54,9 @@ class DocumentosController extends Controlador
             if ($f->getSize() > $max) {
                 throw new ErrorUso('El PDF pesa más de '.($max / 1024 / 1024).' MB');
             }
+            $bytes[] = $f->get();
         }
-        $campos = json_decode((string) $r->input('campos', '[]'), true);
-        $nombre = trim(preg_replace('/\.pdf$/i', '', (string) $r->input('nombre', ''))) ?: 'Documento';
-        $formulario = $r->input('formulario');
-        $res = Documentos::crear($r->user(), $nombre, $r->file('original')->get(), $r->file('preparado')->get(), is_array($campos) ? $campos : [], $this->origen($r),
-            is_string($formulario) && $formulario !== '' ? $formulario : null, (string) $r->input('idioma', 'es'));
-        return response()->json($res, 201);
+        return $bytes;
     }
 
     public function contactos(Request $r)

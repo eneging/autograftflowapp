@@ -100,12 +100,13 @@ export function Recargar({ moneda, pagosActivos, falta = null }: { moneda: strin
 
 /** Lo que cuesta cada herramienta y lo que es gratis (portada y «Mi saldo»). */
 export function TablaTarifas({ moneda }: { moneda: string }) {
-  const c = TARIFAS.cobros;
+  const c = TARIFAS.cobros, com = TARIFAS.comision;
   return (
     <div className="tarifas">
       <section>
         <h3>Se descuenta de tu saldo</h3>
         <ul className="tarifasLista">
+          <li><span><strong>Comisión al cerrar un trabajo en Cachuelo</strong><small>Solo para profesionales. Del precio acordado, con un mínimo de {formatoPrecio(com.minimo, moneda)} y un máximo de {formatoPrecio(com.maximo, moneda)}</small></span><b>{com.porcentaje} %</b></li>
           {[c.envio, c.firmanteExtra, c.envioVarios, c.exTrae].map((t) => (
             <li key={t.nombre}><span><strong>{t.nombre}</strong><small>{t.detalle}</small></span><b>{formatoPrecio(t.monto, moneda)}</b></li>
           ))}

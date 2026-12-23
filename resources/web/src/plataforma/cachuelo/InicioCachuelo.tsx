@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { CACHUELO, type IdRubro, type Modo, type PerfilCachuelo, type ProfesionalCercano, type RespuestaFeed, type Trabajo } from "../../../../shared/cachuelo";
 import type { Ubicacion } from "../../../../shared/geo";
 import { formatoPrecio, TARIFAS } from "../../../../shared/tarifas";
+import { LogoMarca } from "../../componentes/CargaLogo";
 import { NotaLegalCachuelo } from "../../componentes/Legal";
 import { ErrorApi, cachuelo } from "../api";
 import { usarSesion } from "../sesion";
@@ -223,7 +224,7 @@ export function Herramientas() {
   ];
   return (
     <div className="cchCaja">
-      <div className="cchCajaCabeza"><h2>Herramientas</h2><span className="cchIncluido">Incluido en tu cuenta</span></div>
+      <div className="cchCajaCabeza"><h2 className="tituloMarca" title="Herramientas de AutograFlow"><LogoMarca tam={20} />Herramientas</h2><span className="cchIncluido">Incluido en tu cuenta</span></div>
       <ul className="cchHerramientas">
         {lista.map(([icono, nombre, detalle, a]) => (
           <li key={a}><Link to={a}><span aria-hidden>{icono}</span><span>{nombre}<small>{detalle}</small></span></Link></li>

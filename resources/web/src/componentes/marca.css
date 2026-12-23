@@ -1,0 +1,49 @@
+/*
+ * Cachuelo: los colores de la marca, su logo (marca.tsx) y los colores de la cuenta en sus páginas. AutograFlow
+ * conserva el azul de tema.css. Qué página es de cuál marca lo decide resources/shared/marca.json (data-marca en <html>).
+ */
+:root {
+  --cchLima: #c8f169; --cchNoche: #19251b; --cchNaranja: #ff9867; --cchEnlace: #3d6b16;
+  /* Texto sobre lima, fondos suaves (avisos, etiquetas, opciones elegidas) y el color del nombre en el logo. */
+  --cchLimaInk: var(--cchNoche); --cchLimaSuave: rgba(200, 241, 105, .3); --cchPalabraTinta: var(--cchNoche);
+}
+[data-theme="dark"] { --cchLimaSuave: rgba(200, 241, 105, .14); --cchPalabraTinta: #ffffff; }
+
+/*
+ * En las páginas de Cachuelo, con la paleta predeterminada, la cuenta toma los colores de la marca: botones verde noche
+ * y enlaces verdes (lima en el tema oscuro). Quien eligió otra paleta la sigue viendo igual en todas partes.
+ */
+[data-theme="light"][data-paleta="autograflow"][data-marca="cachuelo"] {
+  --accent: var(--cchEnlace); --accent2: var(--cchEnlace); --accentHover: #2f5411; --accentSuave: rgba(200, 241, 105, .32); --accentRgb: 61, 107, 22;
+  --accentRelleno: var(--cchNoche); --accentRellenoHover: #2c3d2f; --sobreAccent: #ffffff; --oscuro: var(--cchNoche);
+}
+[data-theme="dark"][data-paleta="autograflow"][data-marca="cachuelo"] {
+  --accent: var(--cchLima); --accent2: var(--cchLima); --accentHover: #d9f79a; --accentSuave: rgba(200, 241, 105, .16); --accentRgb: 200, 241, 105;
+  --accentRelleno: var(--cchLima); --accentRellenoHover: #d9f79a; --sobreAccent: var(--cchNoche);
+}
+
+/* ---------------------------------------------------------------- logo */
+.cchLogo { display: inline-flex; align-items: center; flex: 0 0 auto; line-height: 0; vertical-align: middle; }
+.cchSimbolo, .cchPalabra { display: block; flex: 0 0 auto; overflow: visible; }
+.cchCuadro { fill: var(--cchNoche); }
+[data-theme="dark"] .cchCuadro { fill: none; }
+.cchFiguraLima { fill: var(--cchLima); }
+.cchTrazoLima, .cchTrazoNaranja, .cchTrazoNoche { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.cchTrazoLima { stroke: var(--cchLima); }
+.cchTrazoNaranja { stroke: var(--cchNaranja); }
+.cchTrazoNoche { stroke: var(--cchNoche); }
+.cchPalabra { fill: var(--cchPalabraTinta); }
+
+/* El símbolo nuevo entra con un pequeño giro; al entrar el logo completo, el nombre se descubre de izquierda a derecha. */
+.cchCambia, .cchLogoEntra .cchSimbolo { animation: cchSimboloEntra .38s cubic-bezier(.3, 1.45, .5, 1) both; }
+.cchLogoEntra .cchPalabra { clip-path: inset(-4px 100% -4px 0); animation: cchPalabraEntra 1.1s .3s cubic-bezier(.45, .05, .35, 1) forwards; }
+@keyframes cchSimboloEntra { from { opacity: 0; transform: scale(.6) rotate(-14deg); } }
+@keyframes cchPalabraEntra { to { clip-path: inset(-4px 0 -4px 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .cchCambia, .cchLogoEntra .cchSimbolo, .cchLogoEntra .cchPalabra { animation: none; }
+  .cchLogoEntra .cchPalabra { clip-path: none; }
+}
+
+/* Título de un grupo del menú o de una sección con la marca delante (Cachuelo / Herramientas de AutograFlow). */
+.tituloMarca { display: flex; align-items: center; gap: 6px; }
+.tituloMarca > svg { flex: 0 0 auto; }

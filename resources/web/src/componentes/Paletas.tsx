@@ -33,7 +33,7 @@ function VentanaPaletas({ alCerrar }: { alCerrar: () => void }) {
     <div className="nicknameEditor capaPaletas" onClick={(e) => e.target === e.currentTarget && alCerrar()}>
       <section className="nicknameEditorCard ventanaPaletas" role="dialog" aria-modal="true" aria-labelledby="paletasTitulo">
         <h2 id="paletasTitulo">🎨 Cambiar tema</h2>
-        <p>Elige una paleta de colores para el fondo y los botones. Solo cambia cómo ves AutograFlow en este navegador: tus documentos y lo que ven tus firmantes no cambian.</p>
+        <p>Elige una paleta de colores para el fondo y los botones. La predeterminada usa los colores de Cachuelo en sus páginas y los de AutograFlow en las herramientas. Solo cambia cómo ves la página en este navegador: tus documentos y lo que ven tus firmantes no cambian.</p>
 
         <div className="paletasModo" role="group" aria-label="Claro u oscuro">
           <button type="button" className={a.tema === "light" ? "activa" : ""} aria-pressed={a.tema === "light"} onClick={() => cambiarApariencia({ tema: "light" })}>☀️ Claro</button>

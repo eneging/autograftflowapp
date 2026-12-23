@@ -22,6 +22,12 @@ return new class extends Migration
             $t->string('tipo', 20)->change();
             $t->string('nombre_pdf', 200)->nullable()->after('etiqueta');
         });
+        // PostgreSQL (Neon, en Render) guarda el enum como varchar con una restricción CHECK de los tipos de entonces, y el
+        // ->change() de arriba no la quita: sin esto «calculo» no se podría guardar. MySQL, MariaDB y SQLite ya no la
+        // tienen después del cambio, así que en ellas no hace nada (y el SQL del hosting compartido no cambia).
+        if (Schema::getConnection()->getDriverName() === 'pgsql') {
+            Schema::getConnection()->statement('alter table campos drop constraint if exists campos_tipo_check');
+        }
         Schema::table('documentos', function (Blueprint $t) {
             $t->longText('formulario')->nullable()->after('paginas');
         });

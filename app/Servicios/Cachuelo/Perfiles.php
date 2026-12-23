@@ -3,6 +3,7 @@
 namespace App\Servicios\Cachuelo;
 
 use App\Models\User;
+use App\Servicios\Buscar;
 use App\Servicios\Geo;
 use App\Servicios\Texto;
 use Illuminate\Support\Facades\DB;
@@ -157,9 +158,7 @@ class Perfiles
             ->join('lugares as l', 'l.id', '=', 'p.place_id')
             ->when($q['rubro'] ?? null, fn ($c, $rubro) => $c->where('p.rubro', $rubro));
         if ($texto = Texto::linea($q['q'] ?? '', 80)) {
-            $like = '%'.addcslashes($texto, '%_\\').'%';
-            $consulta->where(fn ($w) => $w->where('p.oficio', 'like', $like)->orWhere('p.sobre_mi', 'like', $like)
-                ->orWhere('p.habilidades', 'like', $like)->orWhere('p.lugar_texto', 'like', $like)->orWhere('u.name', 'like', $like));
+            Buscar::contiene($consulta, ['p.oficio', 'p.sobre_mi', 'p.habilidades', 'p.lugar_texto', 'u.name'], $texto);
         }
         if ($o && $radio > 0) {
             $caja = Geo::recuadro($o, $radio);

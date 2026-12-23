@@ -1,0 +1,52 @@
+# Blueprint de Render: crea el servicio web con Docker (Render no tiene un entorno de PHP propio) conectado a la base de
+# PostgreSQL de Neon. Al crearlo, Render pide DB_URL y ADMIN_PASSWORD. Guía paso a paso: deploy/RENDER.md
+services:
+  - type: web
+    name: cachuelo
+    runtime: docker
+    plan: free
+    # La misma zona que tu base de Neon, para que cada consulta no cruce el continente (ver deploy/RENDER.md).
+    # Opciones: oregon, ohio, virginia, frankfurt, singapore. No se puede cambiar después de crear el servicio.
+    region: ohio
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /up
+    envVars:
+      # Secretos: Render genera APP_KEY; DB_URL (la cadena de conexión de Neon) y ADMIN_PASSWORD se escriben al crear.
+      - key: APP_KEY
+        generateValue: true
+      - key: DB_URL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      # APP_URL no hace falta: el arranque usa la dirección que Render asigna al servicio.
+      - key: APP_NAME
+        value: AutograFlow
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_LOCALE
+        value: es
+      - key: APP_FALLBACK_LOCALE
+        value: es
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: SESSION_DRIVER
+        value: database
+      - key: SESSION_LIFETIME
+        value: "43200"
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: sync
+      - key: LOG_CHANNEL
+        value: stderr
+      # «debug» para ver en Logs los correos mientras MAIL_MAILER sea «log» (el plan gratuito bloquea el SMTP).
+      - key: LOG_LEVEL
+        value: debug
+      - key: MAIL_MAILER
+        value: log
+      - key: MAIL_FROM_NAME
+        value: AutograFlow

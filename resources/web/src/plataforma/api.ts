@@ -114,6 +114,22 @@ export const plataforma = {
   duplicar: (id: number) => pedir<{ id: number }>(`/api/documentos/${id}/duplicar`, json("POST", {})),
   eliminarPagina: (id: number, pagina: number) => pedir<DocumentoDetalle>(`/api/documentos/${id}/paginas/${pagina}`, { method: "DELETE" }),
   eliminarPaginas: (id: number, paginas: number[]) => pedir<DocumentoDetalle>(`/api/documentos/${id}/paginas/eliminar`, json("POST", { paginas })),
+  /**
+   * «Añadir otro PDF»: se prepara en el navegador como en la subida y sus páginas van después de las del borrador (queda
+   * un solo PDF). alAvance, como en subir. Devuelve el documento ya unido.
+   */
+  anexar: async (id: number, archivo: File, alAvance: (fraccion: number) => void = () => {}) => {
+    const { preparado, campos } = await prepararPdf(archivo, (f) => alAvance(f * 0.4));
+    const datos = new FormData();
+    datos.append("original", archivo);
+    datos.append("preparado", preparado, "preparado.pdf");
+    datos.append("campos", JSON.stringify(campos));
+    datos.append("nombre", archivo.name);
+    // Lo que queda (0,95 → 1) es el servidor uniendo los dos PDF.
+    const d = await subirConAvance<DocumentoDetalle>(`/api/documentos/${id}/paginas/anexar`, datos, (f) => alAvance(0.4 + f * 0.55));
+    alAvance(1);
+    return d;
+  },
   subirLogo: (archivo: File) => pedir("/api/cuenta/logo", { method: "PUT", body: archivo, headers: { "Content-Type": archivo.type } }),
   quitarLogo: () => pedir("/api/cuenta/logo", { method: "DELETE" }),
   verificar: (sha: string) => pedir<Verificacion>(`/api/verificar/${sha}`),

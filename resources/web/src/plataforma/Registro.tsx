@@ -93,7 +93,7 @@ export function RegistroDinamico() {
   return <PortadaMarco angosta>
     <div className="registroPagina">
       <div className="registroArriba"><Link to="/">← Inicio</Link><span>¿Ya tienes cuenta? <Link to={`/ingresar${search}`}>Ingresar</Link></span></div>
-      <div className="registroIntro"><span className="entradaEyebrow">TU PRIMER DOCUMENTO EMPIEZA AQUÍ</span><h1>Crea tu cuenta,<br />paso a paso.</h1><p>Recibes {bono} de saldo de bienvenida. Sin planes ni tarjeta.</p></div>
+      <div className="registroIntro"><span className="entradaEyebrow">UNA CUENTA PARA CACHUELO Y AUTOGRAFLOW</span><h1>Crea tu cuenta,<br />paso a paso.</h1><p>Recibes {bono} de saldo de bienvenida. Sin planes ni tarjeta.</p></div>
       {usuario?.invitado && <p className="registroInvitado">Conservarás los documentos que preparaste como invitado al crear tu cuenta propia.</p>}
       <nav className="registroPasos" aria-label="Pasos para crear tu cuenta"><ol>{PASOS.map((nombre, i) => <li key={nombre}><button type="button" disabled={i > paso || enviando} aria-current={i === paso ? "step" : undefined} onClick={() => retroceder(i)}><span aria-hidden>{i < paso ? "✓" : i + 1}</span>{nombre}</button></li>)}</ol></nav>
       <div className="registroProgreso" role="progressbar" aria-label="Progreso del registro" aria-valuemin={1} aria-valuemax={3} aria-valuenow={paso + 1}><span style={{ width: `${(paso + 1) / 3 * 100}%` }} /></div>

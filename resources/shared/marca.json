@@ -1,0 +1,22 @@
+{
+  "_nota": "Dos marcas en un mismo sitio. Cachuelo: los trabajos cerca y todo lo compartido (portada, cuenta, saldo, tarifas, acceso). AutograFlow: las herramientas (documentos, firmas, PDF, Flow Tools). La ruta decide cuál se ve: lo que coincide con «rutas.autograflow» es AutograFlow y todo lo demás, Cachuelo. Dentro de Cachuelo el símbolo cambia con lo que se hace: «pin» al buscar cerca, «trato» al conversar y acordar, «conexion» en lo demás. Lo usan la página (marca.ts) y Laravel (App\\Servicios\\Marca): las expresiones deben valer en JavaScript y en PHP, y se prueban contra la ruta sin consulta ni barra final.",
+  "rutas": {
+    "autograflow": "^/(admin|(herramientas|como-funciona|verificar|reembolso|app/(documentos|pdf|flow-tools|estadisticas))(/.*)?|(f|s|a|app/d)/.+)$",
+    "pin": "^/(cachuelos|app/explorar|app/publicar(/.*)?|t/.+)$",
+    "trato": "^/app/(mensajes|mis-trabajos)(/.*)?$"
+  },
+  "marcas": {
+    "cachuelo": {
+      "nombre": "Cachuelo",
+      "titulo": "Cachuelo · Trabajos cerca de ti",
+      "descripcion": "Encuentra cachuelos cerca de ti o publica gratis lo que necesitas: gasfitería, clases, limpieza, mudanzas y más. Conversa, acuerda el precio y trabaja con gente de tu zona.",
+      "icono": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='#19251b'/><path d='M45.31 43.31A16 16 0 0 1 19.06 37.73' fill='none' stroke='#c8f169' stroke-width='9' stroke-linecap='round'/><path d='M19.06 26.27A16 16 0 0 1 45.31 20.69' fill='none' stroke='#ff9867' stroke-width='9' stroke-linecap='round'/></svg>"
+    },
+    "autograflow": {
+      "nombre": "AutograFlow",
+      "titulo": "AutograFlow · Firma tus documentos",
+      "descripcion": "Envía tus PDF por WhatsApp y recibe firmas desde el celular con AutograFlow. Empieza gratis, sigue cada firma y descarga el documento con su certificado.",
+      "icono": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='10' y='10' width='48' height='48' rx='10' fill='#191919'/><rect x='5' y='5' width='48' height='48' rx='10' fill='#fff' stroke='#191919' stroke-width='3.6'/><text x='29' y='38' text-anchor='middle' font-family='Georgia,serif' font-weight='700' font-size='29' fill='#191919'>A</text><path d='M14.5 45.5c5-4.2 8.6 2.4 13.2-.8 4.2-3 7.6-4.6 12.3-.6' fill='none' stroke='#191919' stroke-width='2.6' stroke-linecap='round'/></svg>"
+    }
+  }
+}

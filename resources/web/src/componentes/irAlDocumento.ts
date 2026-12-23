@@ -1,6 +1,7 @@
 /*
- * En el editor, en pantallas donde la vista previa queda debajo del menú: ir al documento y volver al punto exacto de
- * donde se vino. Lo usan el botón «Ver documento» de la barra superior y los botones que colocan un campo en el documento.
+ * En el editor: ir al documento. En pantallas donde la vista previa queda debajo del menú, además, volver al punto exacto
+ * de donde se vino. Lo usan el botón «Ver documento» de la barra superior y los botones que colocan un campo en el
+ * documento (estos, en cualquier pantalla).
  */
 
 const VISTA_PREVIA = ".previewCard .preview";
@@ -23,9 +24,44 @@ export function irAlDocumento() {
   (document.querySelector(".previewCard .avisoColocar") ?? document.querySelector(VISTA_PREVIA))?.scrollIntoView({ block: "start", behavior: movimiento() });
 }
 
-/** Como irAlDocumento, pero solo si la vista previa queda debajo del menú: en una pantalla ancha ya está al lado. */
-export function irAlDocumentoSiEstaDebajo() {
-  if (matchMedia(UNA_COLUMNA).matches) irAlDocumento();
+/**
+ * Al pulsar un botón que marca un campo tocando el documento («Marcar dónde irá la firma», el sello, la huella o un
+ * cuadro de texto): la vista va hasta el documento y su contorno parpadea dos veces, para saber que ya se puede marcar.
+ * En el celular se recuerda de dónde se vino (para «Volver al menú»); en una pantalla ancha el menú sigue a la izquierda.
+ * Si el documento ya está a la vista, solo parpadea.
+ */
+export function mostrarDocumentoParaMarcar() {
+  const vista = document.querySelector<HTMLElement>(VISTA_PREVIA);
+  if (!vista) return;
+  const lejos = !enElDocumento();
+  if (lejos && matchMedia(UNA_COLUMNA).matches) irAlDocumento();
+  else if (lejos) (document.querySelector(".previewCard .avisoColocar") ?? vista).scrollIntoView({ block: "start", behavior: movimiento() });
+  parpadear(vista, lejos && movimiento() === "smooth");
+}
+
+/** Dos parpadeos del contorno de la vista previa (.previewListo en tema.css); si la vista se está moviendo, al llegar. */
+function parpadear(el: HTMLElement, alLlegar: boolean) {
+  const empezar = () => {
+    el.classList.remove("previewListo");
+    void el.offsetWidth; // reinicia la animación si ya estaba parpadeando
+    el.classList.add("previewListo");
+    const fin = (e: AnimationEvent) => {
+      if (e.target !== el || e.animationName !== "previewListo") return;
+      el.classList.remove("previewListo");
+      el.removeEventListener("animationend", fin);
+    };
+    el.addEventListener("animationend", fin);
+  };
+  if (!alLlegar) return empezar();
+  let hecho = false;
+  const llegar = () => {
+    if (hecho) return;
+    hecho = true;
+    document.removeEventListener("scrollend", llegar);
+    empezar();
+  };
+  document.addEventListener("scrollend", llegar);
+  setTimeout(llegar, 800); // navegadores sin «scrollend»
 }
 
 /** Vuelve a donde se estaba; si se llegó al documento deslizando a mano, al comienzo de la página. */

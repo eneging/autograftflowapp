@@ -3,6 +3,7 @@
 namespace App\Servicios\Cachuelo;
 
 use App\Models\User;
+use App\Servicios\Buscar;
 use App\Servicios\ErrorUso;
 use App\Servicios\Fechas;
 use App\Servicios\Geo;
@@ -258,8 +259,7 @@ class Trabajos
             ->when($q['rubro'] ?? null, fn ($c, $rubro) => $c->where('t.rubro', $rubro))
             ->when(! $remotos, fn ($c) => $c->where('t.modalidad', '!=', 'remoto'));
         if ($texto = Texto::linea($q['q'] ?? '', 80)) {
-            $like = '%'.addcslashes($texto, '%_\\').'%';
-            $base->where(fn ($w) => $w->where('t.titulo', 'like', $like)->orWhere('t.descripcion', 'like', $like)->orWhere('t.lugar_texto', 'like', $like));
+            Buscar::contiene($base, ['t.titulo', 't.descripcion', 't.lugar_texto'], $texto);
         }
         if ($u && Validar::booleano($q['guardados'] ?? null, false)) {
             $base->whereIn('t.id', fn ($s) => $s->select('trabajo_id')->from('trabajos_guardados')->where('user_id', $u->id));

@@ -551,6 +551,103 @@ class Documentos
         });
     }
 
+    /**
+     * «Añadir otro PDF»: las páginas de otro PDF (preparado por la página, como en la subida) van después de las del
+     * borrador y todo queda en un solo PDF. Sus campos detectados se suman en sus nuevas páginas. La huella SHA-256 del
+     * original sigue siendo la del primer archivo subido; la del añadido queda en el historial, que va en el certificado.
+     */
+    public static function anexar(int $cuentaId, int $id, string $nombre, string $original, string $preparado, array $detectados, array $origen): void
+    {
+        $d = self::documentoDe($cuentaId, $id);
+        if ($d->estado !== 'borrador') {
+            throw new ErrorUso('El documento ya fue enviado y no se puede modificar', 409);
+        }
+        foreach ([$original, $preparado] as $bytes) {
+            if (! str_starts_with($bytes, '%PDF-')) {
+                throw new ErrorUso('El archivo no es un PDF');
+            }
+        }
+        $pdf = PdfFinal::nuevo();
+        // Primero se leen las páginas del PDF añadido: si no se puede, el documento queda como estaba.
+        try {
+            $n = $pdf->setSourceFile(StreamReader::createByString($preparado));
+            $nuevas = [];
+            for ($i = 1; $i <= $n; $i++) {
+                $tpl = $pdf->importPage($i);
+                $nuevas[] = [$tpl, $pdf->getTemplateSize($tpl)];
+            }
+        } catch (\Throwable) {
+            throw new ErrorUso('No se pudo leer el PDF que quieres añadir. Si está protegido con contraseña, quita la protección y vuelve a intentarlo.');
+        }
+        if (! $nuevas) {
+            throw new ErrorUso('El PDF que quieres añadir no tiene páginas.');
+        }
+        $total = $pdf->setSourceFile(StreamReader::createByString(self::disco()->get($d->archivo)));
+        $max = config('autograflow.limites.paginas');
+        if ($total + $n > $max) {
+            throw new ErrorUso('Con ese PDF el documento tendría '.($total + $n)." páginas y el máximo es {$max}.");
+        }
+
+        // Un solo PDF: las páginas que ya tenía, tal cual, y después las del añadido (con sus medidas, para el editor).
+        $paginas = [];
+        $poner = function ($tpl, array $t) use ($pdf, &$paginas) {
+            $pdf->AddPage($t['orientation'], [$t['width'], $t['height']]);
+            $pdf->useTemplate($tpl, 0, 0, $t['width'], $t['height']);
+            $paginas[] = ['ancho' => round($t['width'], 3), 'alto' => round($t['height'], 3)];
+        };
+        for ($i = 1; $i <= $total; $i++) {
+            $tpl = $pdf->importPage($i);
+            $poner($tpl, $pdf->getTemplateSize($tpl));
+        }
+        foreach ($nuevas as [$tpl, $t]) {
+            $poner($tpl, $t);
+        }
+        $unido = $pdf->Output('', 'S');
+        $maxBytes = config('autograflow.limites.pdf_bytes');
+        if (strlen($unido) > $maxBytes) {
+            throw new ErrorUso('Con ese PDF el documento pesaría '.round(strlen($unido) / 1024 / 1024, 1).' MB y el máximo es '.($maxBytes / 1024 / 1024).' MB. Prueba con un PDF más liviano.');
+        }
+
+        // Sus campos detectados (sugerencias, como en la subida), en sus nuevas páginas y sin pasar del máximo del documento.
+        // Sus cálculos no se pueden hacer (los scripts guardados son los del primer PDF): quedan como texto que se llena a
+        // mano. Un nombre interno que ya usa el formulario del primer PDF se cambia, para no mezclarse en sus cálculos.
+        $libres = config('autograflow.limites.campos') - DB::table('campos')->where('documento_id', $id)->count();
+        $objetos = $d->formulario ? json_decode($d->formulario, true)['objects'] ?? null : null;
+        $delFormulario = is_array($objetos) ? array_flip(array_map('strval', array_keys($objetos))) : [];
+        $campos = [];
+        foreach ($detectados as $c) {
+            if (count($campos) >= $libres) {
+                break;
+            }
+            if (! is_array($c)) {
+                continue;
+            }
+            $pagina = (int) ($c['pagina'] ?? 0);
+            $tipo = ($c['tipo'] ?? '') === 'calculo' ? 'texto' : ($c['tipo'] ?? '');
+            if ($pagina < 1 || $pagina > $n || ! in_array($tipo, self::TIPOS_DATO, true)) {
+                continue;
+            }
+            $nombrePdf = Str::limit((string) ($c['nombrePdf'] ?? ''), 187, '');
+            if ($nombrePdf !== '' && isset($delFormulario[$nombrePdf])) {
+                $nombrePdf .= ' (añadido)';
+            }
+            $campos[] = self::recortar(['tipo' => $tipo, 'pagina' => $total + $pagina, 'x' => (float) ($c['x'] ?? 0), 'y' => (float) ($c['y'] ?? 0),
+                'w' => (float) ($c['w'] ?? 0), 'h' => (float) ($c['h'] ?? 0), 'etiqueta' => Str::limit((string) ($c['etiqueta'] ?? ''), 117), 'nombre_pdf' => $nombrePdf ?: null], $paginas[$total + $pagina - 1]);
+        }
+
+        $nombre = Str::limit(trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $nombre)), 120);
+        $donde = $n === 1 ? 'la página '.($total + 1) : 'las páginas '.($total + 1).'-'.($total + $n);
+        DB::transaction(function () use ($id, $d, $unido, $paginas, $campos, $nombre, $donde, $original, $origen) {
+            DB::table('documentos')->where('id', $id)->update(['paginas' => json_encode($paginas), 'updated_at' => now()]);
+            foreach ($campos as $c) {
+                DB::table('campos')->insert($c + ['documento_id' => $id, 'firmante_id' => null, 'obligatorio' => false]);
+            }
+            self::evento($id, 'pagina', ($nombre !== '' ? "Se añadió el PDF «{$nombre}»" : 'Se añadió otro PDF')." al final ({$donde}) antes de enviarlo. Huella SHA-256 del PDF añadido: ".hash('sha256', $original), $origen);
+            // El archivo, al final: si algo falla antes, el documento queda como estaba.
+            self::disco()->put($d->archivo, $unido);
+        });
+    }
+
     /** [2,3,4,5,9] → «2-5, 9» (para el historial). */
     private static function rangoTexto(array $paginas): string
     {

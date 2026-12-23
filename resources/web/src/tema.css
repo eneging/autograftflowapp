@@ -10,6 +10,8 @@
   --ink: #37352f; --ink2: rgba(55,53,47,.85); --muted: #787774; --tenue: rgba(55,53,47,.45);
   --line: rgba(55,53,47,.09); --lineFuerte: rgba(55,53,47,.16); --hover: rgba(55,53,47,.06); --hover2: rgba(55,53,47,.1);
   --accent: #2383e2; --accentHover: #0077d4; --accentSuave: rgba(35,131,226,.1); --accent2: #2383e2;
+  /* El acento en canales, para anillos de foco y selecciones translúcidas (Cachuelo lo cambia en marca.css). */
+  --accentRgb: 35, 131, 226;
   --oscuro: #191919; --sobreOscuro: #ffffff;
   --ok: #448361; --rojo: #e03e3e; --naranja: #d9730d; --s2: #d9730d;
   /* callouts (fondo / texto) */
@@ -52,7 +54,7 @@
 html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 body { background: var(--fondo); color: var(--ink); font-family: var(--fuente); font-size: 15px; line-height: 1.5; min-height: 100vh; }
 body.conPortada { background: var(--fondo); }
-::selection { background: rgba(35,131,226,.28); }
+::selection { background: rgba(var(--accentRgb), .28); }
 h1, h2, h3, strong, b { color: var(--ink); }
 h1 { font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; margin: 0 0 10px; }
 h2 { font-size: 20px; font-weight: 650; letter-spacing: -.01em; margin: 0 0 12px; }
@@ -61,7 +63,7 @@ p, .small, small { color: var(--muted); }
 .small { font-size: 13px; }
 .centro { text-align: center; }
 .bloque { display: block; }
-a { color: var(--accent); text-decoration-color: rgba(35,131,226,.4); }
+a { color: var(--accent); text-decoration-color: rgba(var(--accentRgb), .4); }
 main { max-width: 960px; margin: 0 auto; padding: 32px 40px 64px; }
 main.mainAncho { max-width: none; padding: 16px 20px 40px; }
 main.mainPortada { max-width: none; margin: 0; padding: 0; }
@@ -186,7 +188,41 @@ main.mainPortada { max-width: none; margin: 0; padding: 0; }
 .migas a:hover { background: var(--hover); }
 .migasSep { color: var(--tenue); padding: 0 2px; }
 .migasActual { padding: 2px 6px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Marca de la página delante de la ruta: el símbolo de Cachuelo de la ocasión o la A de AutograFlow (Marco.tsx). */
+.migasMarca { display: inline-flex; flex: 0 0 auto; margin: 0 2px 0 4px; }
+/* En el celular, la ruta muestra solo la página actual: el nombre del espacio ya está en el menú. */
+@media (max-width: 480px) { .migas:has(.migasActual) > a, .migas:has(.migasActual) > .migasSep { display: none; } }
 .afTopbarDer { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none; }
+/* Si algo no cabe en la barra (celulares muy angostos), se recorta ahí en lugar de ensanchar toda la página. */
+.afTopbar { overflow-x: clip; }
+/* Herramientas de la página (barraSuperior.tsx): solo en la computadora, separadas de «Activar guía» por una línea. */
+.afTopbarHerramientas { display: none; }
+@media (min-width: 901px) {
+  .afTopbarHerramientas:not(:empty) { display: flex; align-items: center; padding-right: 10px; margin-right: 2px; border-right: 1px solid var(--line); }
+}
+/* Editor en la computadora: «Vista previa» y el zoom van en la barra superior (fija al bajar); la fila de la tarjeta y el
+   zoom junto a «Eliminar esta página» ya no se muestran, y el documento gana ese alto. */
+.barraVistaPrevia { display: flex; align-items: center; gap: 10px; }
+.barraVistaPreviaTitulo { font-size: 13px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
+.barraVistaPrevia .previewZoomBar { flex-wrap: nowrap; }
+.barraVistaPrevia .previewZoomBar button { min-height: 28px; padding: 2px 8px; font-size: 13px; }
+.barraVistaPrevia .zoomVal { min-width: 40px; }
+@media (min-width: 901px) {
+  .previewCard.zoomArriba .previewHead, .previewCard.zoomArriba .pdfZoom { display: none; }
+}
+/* Computadora angosta (con la barra lateral abierta queda poco espacio): sin el título ni el texto de «Ajustar». */
+@media (max-width: 1100px) { .barraVistaPreviaTitulo, .barraVistaPrevia .zoomAjustarTexto { display: none; } }
+/* En el editor, en el celular, la barra lleva además «Ver documento» / «Volver al menú»: para que quepa en la pantalla, la
+   ubicación queda solo con su ícono y, en los más angostos, la guía se lee «Guía». */
+.guiaTextoCorto { display: none; }
+@media (max-width: 640px) {
+  .afTopbarDer.conDocumento .chipLugarTexto { display: none; }
+  .afTopbarDer.conDocumento .chipLugar { padding: 2px 6px; }
+}
+@media (max-width: 420px) {
+  .afTopbarDer.conDocumento .guiaTextoLargo { display: none; }
+  .afTopbarDer.conDocumento .guiaTextoCorto { display: inline; }
+}
 /* «Ver documento»: solo cuando la vista previa queda debajo del menú (.editorGrid a una columna). */
 .botonVerDocumento { display: none !important; white-space: nowrap; }
 @media (max-width: 900px) { .botonVerDocumento { display: inline-flex !important; } }
@@ -208,6 +244,7 @@ main.mainPortada { max-width: none; margin: 0; padding: 0; }
 .chipLugar:hover { background: var(--hover2); color: var(--ink); }
 .chipLugar.falta { background: var(--amarilloBg); color: var(--amarilloInk); }
 .chipLugar .icono { flex: 0 0 auto; }
+.chipLugarTexto { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) { .chipLugar { max-width: 120px; } }
 .soloMovil { display: none !important; }
 @media (min-width: 901px) {
@@ -284,7 +321,7 @@ button, .boton, .filebtn {
 }
 :is(button, .boton, .filebtn):not(:disabled):hover { background: var(--hover); transform: none; filter: none; box-shadow: none; }
 :is(button, .boton, .filebtn):not(:disabled):active { background: var(--hover2); transform: none; }
-:is(button, .boton, .filebtn):focus-visible { outline: 2px solid rgba(35,131,226,.6); outline-offset: 2px; }
+:is(button, .boton, .filebtn):focus-visible { outline: 2px solid rgba(var(--accentRgb), .6); outline-offset: 2px; }
 /* Relleno de los botones principales y su texto: separados de --accent (textos y bordes) para que una paleta con botón
    claro (p. ej. amarillo) lleve texto oscuro encima y enlaces legibles sobre el fondo. */
 :is(button, .boton, .filebtn).primary, .placeFirma {
@@ -327,7 +364,7 @@ button.enlace:hover { text-decoration: underline; }
   box-shadow: none; transition: border-color .12s ease, box-shadow .12s ease;
 }
 :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), select, textarea):hover { border-color: var(--campoBordeHover); }
-:is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), select, textarea):focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(35,131,226,.2); }
+:is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), select, textarea):focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(var(--accentRgb), .2); }
 ::placeholder { color: var(--tenue); opacity: 1; }
 [data-theme="dark"] select option { background: #252525; color: rgba(255,255,255,.86); }
 .campo-etiqueta, .fieldLabel, .field > label { color: var(--muted); }
@@ -339,7 +376,7 @@ button.enlace:hover { text-decoration: underline; }
 .campo input, .campoNombre input, .afSheet input, .afSheet textarea, .filtros input, .filtros select, .tarjeta input {
   border: 1px solid var(--lineFuerte); border-radius: 6px; background: var(--campo); color: var(--ink); min-height: 38px;
 }
-.campo input:focus, .campoNombre input:focus, .afSheet input:focus, .afSheet textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(35,131,226,.2); }
+.campo input:focus, .campoNombre input:focus, .afSheet input:focus, .afSheet textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(var(--accentRgb), .2); }
 .campoNombre, .campo-etiqueta, .smLabel { color: var(--ink2); }
 
 /* Casillas como las de Notion */
@@ -347,10 +384,11 @@ input[type=checkbox] {
   appearance: none; -webkit-appearance: none; flex: 0 0 auto; width: 16px; height: 16px; margin: 2px 0 0; border: 1.5px solid var(--ink2); border-radius: 3px;
   background: transparent; display: inline-grid; place-content: center; cursor: pointer; transition: background .1s ease, border-color .1s ease;
 }
-input[type=checkbox]::after { content: ""; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg) scale(0); margin-top: -2px; }
-input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+/* Relleno y visto con los colores del botón principal: en una paleta con acento claro (lima, amarillo) el visto va oscuro. */
+input[type=checkbox]::after { content: ""; width: 4px; height: 8px; border: solid var(--sobreAccent, #fff); border-width: 0 2px 2px 0; transform: rotate(45deg) scale(0); margin-top: -2px; }
+input[type=checkbox]:checked { background: var(--accentRelleno, var(--accent)); border-color: var(--accentRelleno, var(--accent)); }
 input[type=checkbox]:checked::after { transform: rotate(45deg) scale(1); }
-input[type=checkbox]:focus-visible { outline: 2px solid rgba(35,131,226,.5); outline-offset: 2px; }
+input[type=checkbox]:focus-visible { outline: 2px solid rgba(var(--accentRgb), .5); outline-offset: 2px; }
 input[type=checkbox]:disabled { opacity: .4; cursor: not-allowed; }
 input[type=radio] { width: 16px; height: 16px; accent-color: var(--accent); flex: 0 0 auto; margin: 3px 0 0; }
 .checkrow {
@@ -358,7 +396,7 @@ input[type=radio] { width: 16px; height: 16px; accent-color: var(--accent); flex
   background: transparent; border: 1px solid var(--line); box-shadow: none; transition: background .12s ease, border-color .12s ease;
 }
 .checkrow:hover { background: var(--hover); }
-.checkrow:has(input:checked) { border-color: rgba(35,131,226,.45); background: rgba(35,131,226,.05); }
+.checkrow:has(input:checked) { border-color: rgba(var(--accentRgb), .45); background: rgba(var(--accentRgb), .05); }
 .checkrow.compacto { padding: 6px 10px; margin: 0; }
 .checkrow strong { font-size: 14px; font-weight: 600; }
 .termsCheck { border: 1px solid var(--lineFuerte); padding: 12px 14px; }
@@ -376,6 +414,8 @@ input[type=radio] { width: 16px; height: 16px; accent-color: var(--accent); flex
 .landingNavDer { display: flex; align-items: center; gap: 4px; }
 .navLink { padding: 6px 10px; border-radius: 6px; color: var(--ink); font-size: 14px; font-weight: 500; text-decoration: none; }
 .navLink:hover { background: var(--hover); }
+/* Enlace a la otra marca (Cachuelos / Herramientas), con su símbolo delante. */
+.navLinkMarca { display: inline-flex; align-items: center; gap: 6px; }
 .authWrap { max-width: 1120px; margin: 0 auto; padding: 48px 24px 72px; }
 .authWrap.angosta { max-width: 420px; padding-top: 64px; }
 .authHeader { text-align: center; max-width: 760px; margin: 8px auto 48px; display: flex; flex-direction: column; align-items: center; }
@@ -408,6 +448,8 @@ header.authHeader { background: transparent; border: 0; padding: 0; justify-cont
 .authForm h1 { text-align: center; font-size: 26px; margin-bottom: 4px; }
 .authForm > .small { margin-bottom: 14px; }
 .authForm button.ancho { margin-top: 12px; min-height: 40px; font-size: 15px; }
+.pasosAfTitulo { justify-content: center; gap: 10px; margin: 56px 0 0; font-size: 22px; }
+.pasosAfTitulo + .pasosAf { margin-top: 20px; }
 .pasosAf { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 56px 0 16px; }
 .pasoAf { background: var(--fondo); border: 1px solid var(--line); border-radius: 10px; padding: 20px; box-shadow: none; backdrop-filter: none; transition: background .12s ease; }
 .pasoAf:hover { background: var(--suave); }
@@ -599,6 +641,36 @@ header.authHeader { background: transparent; border: 0; padding: 0; justify-cont
 .page { border-radius: 2px; box-shadow: var(--sombraHoja); }
 .zoomCaja { flex: 0 0 auto; max-width: none; }
 .zoomCaja .pdfPagina { width: 100%; }
+/* En una pantalla ancha la vista previa es un visor del alto de la pantalla: con zoom la hoja se recorre dentro de él
+   (arrastrándola con el mouse, con la rueda o con sus barras) sin perderla de vista. Editor.tsx */
+@media (min-width: 901px) { .previewCard .preview { max-height: calc(100vh - 160px); } }
+.previewCard .preview { user-select: none; -webkit-user-select: none; }
+.previewCard .preview[data-recorrible] { cursor: grab; }
+.previewCard .preview.arrastrando, .previewCard .preview.arrastrando * { cursor: grabbing !important; }
+/* Al pulsar «Marcar dónde irá la firma» (o el sello, la huella o un texto): el contorno de la vista previa parpadea dos
+   veces para saber que ya se puede marcar (irAlDocumento.ts). Es un cambio de color, no un movimiento. */
+.preview.previewListo { animation: previewListo .7s ease-in-out 2; }
+@keyframes previewListo {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  40%, 60% { box-shadow: 0 0 0 3px var(--accent), 0 0 22px 4px color-mix(in srgb, var(--accent) 45%, transparent); }
+}
+/* Barrita del campo seleccionado en el documento: Copiar y Eliminar. */
+.campoBarra {
+  position: absolute; z-index: 12; display: flex; gap: 4px; padding: 3px; border-radius: 7px; line-height: normal; white-space: nowrap;
+  background: var(--fondo); border: 1px solid var(--lineFuerte); box-shadow: 0 4px 14px rgba(0, 0, 0, .18); cursor: default;
+}
+.campoBarra button { min-height: 28px; padding: 3px 9px; font-size: 12.5px; }
+/* Campo copiado: pegarlo en esta página (pasando de una en una) o en todas. */
+.barraPegar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; font-size: 13.5px;
+  background: var(--accentSuave); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); color: var(--ink);
+}
+.barraPegarQue { flex: 1 1 200px; min-width: 0; }
+.barraPegarAcciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.barraPegarAcciones button { min-height: 30px; padding: 4px 10px; font-size: 13px; }
+.barraPegarPagina { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.barraPegarPagina button { min-width: 30px; padding: 4px 8px; }
+.barraPegarNota { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--ink2); }
 .campoEditor.otroFirmante { opacity: .75; }
 /* Campos de firma, sello y huella sobre el documento: recuadro punteado del color del firmante y rótulo centrado. */
 .campoEditor:is(.tipo-firma, .tipo-sello, .tipo-huella) {
@@ -625,6 +697,10 @@ header.authHeader { background: transparent; border: 0; padding: 0; justify-cont
 .avisoPlantilla strong { color: inherit; }
 .avisoPlantilla .row { margin-top: 10px; gap: 6px; }
 .docCargado { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 9px 12px; border-radius: 6px; font-size: 13.5px; background: var(--gris); border: 0; }
+/* «Usar otro PDF» y «Añadir otro PDF», juntos y a la derecha (también cuando bajan a otra línea). */
+.docCargadoAcciones { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.docCargadoNota { margin: 6px 0 0; padding: 8px 12px; border-radius: 6px; font-size: 13px; line-height: 1.45; background: var(--verdeBg); color: var(--verdeInk); }
+.docCargadoNota .enlace { font-size: inherit; }
 .renameFieldBtn { padding: 3px 8px !important; min-height: 26px !important; font-size: 12.5px !important; }
 .participantToolActions .crece { flex: 1 1 auto; }
 .afHerramientaAyuda { margin: 0 0 2px; font-size: 12.5px; }
@@ -876,6 +952,9 @@ header.authHeader { background: transparent; border: 0; padding: 0; justify-cont
 .afPaginas .pdfPageNav { margin: 4px 10px 0; border: 0; padding: 4px; }
 .afPaginas .pdfQuitarRango { margin: 8px 10px 0; }
 .afPaginas .afAvanzadasCuenta { font-variant-numeric: tabular-nums; }
+/* Zoom a la derecha de «Eliminar esta página», tras «| Zoom» (Editor.tsx); si no cabe, baja junto, en su propia línea. */
+.pdfZoom { display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+.pdfZoomTexto { margin-right: 4px; color: var(--muted); font-weight: 500; white-space: pre; }
 
 /* Campana de notificaciones de Cachuelo (barra superior) */
 .cchCampana { position: relative; }

@@ -77,13 +77,16 @@ export function BotonGuia() {
     cambiar({ estado: "activa", paso: id ? 2 : 1, documentoId: id ? Number(id) : null });
     if (pathname !== "/app/documentos" && !id) navegar("/app/documentos");
     else requestAnimationFrame(() => document.querySelector("[data-guia-tarjeta]")?.scrollIntoView({ block: "center", behavior: "auto" }));
-  }}>{activa ? "Ver guía" : "Activar guía"}</button>{aviso && <span className="guiaError" role="status">{aviso}</span>}</span>;
+  }}>
+    {/* En el editor, en un celular angosto, se lee solo «Guía» para que la barra quepa en la pantalla (tema.css). */}
+    <span className="guiaTextoLargo">{activa ? "Ver guía" : "Activar guía"}</span><span className="guiaTextoCorto">Guía</span>
+  </button>{aviso && <span className="guiaError" role="status">{aviso}</span>}</span>;
 }
 
 const PASOS = [
   { titulo: "Vamos con tu primer PDF", texto: "Selecciona tu archivo en el botón resaltado o arrástralo. Cuando termine de subir, te acompañaré dentro del editor.", objetivo: "subir" },
   { titulo: "Indica quién va a firmar", texto: "Elige la cantidad de personas y escribe sus nombres. Añade sus contactos para preparar el envío. Si firmas tú, puedes usar «Agregar mi firma».", objetivo: "firmantes" },
-  { titulo: "Coloca los campos en el PDF", texto: "Selecciona un participante, pulsa «Marcar dónde irá la firma» y toca el PDF donde debe firmar. Si debe firmar en varias partes (por ejemplo, en cada página), pulsa otra vez y toca cada lugar: firmará una sola vez y su firma irá en todos. Repite para los demás.", objetivo: "campos" },
+  { titulo: "Coloca los campos en el PDF", texto: "Selecciona un participante, pulsa «Marcar dónde irá la firma» y toca el PDF donde debe firmar. Si debe firmar en varias partes, pulsa otra vez y toca cada lugar: firmará una sola vez y su firma irá en todos. Para ponerla en cada página, toca la firma, pulsa «Copiar» y luego «Pegar en todas las páginas». Repite para los demás.", objetivo: "campos" },
   { titulo: "Revisa y envía tu documento", texto: "Comprueba los nombres, los campos y el orden de firma. Luego usa «Guardar y enviar». Esta acción es real: los campos dejarán de poder editarse y se usará el cupo de tu plan.", objetivo: "enviar" },
   { titulo: "Comparte el enlace personal", texto: "Usa «Enviar por WhatsApp» o «Copiar enlace» junto a cada firmante pendiente. Abrir WhatsApp prepara el mensaje; tú decides enviarlo. No compartas el enlace de una persona con otra.", objetivo: "compartir" },
   { titulo: "Aquí puedes seguir las firmas", texto: "Revisa quién abrió y quién firmó. Cuando todos terminen, aparecerá la descarga del PDF final. Puedes salir y volver a este documento desde Mis documentos.", objetivo: "seguimiento" },

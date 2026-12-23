@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { usarT } from "./idioma";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { alcanzaPara, costoEnvio, formatoPrecio } from "../../../shared/tarifas";
+import { iconoPestana, marcaDeRuta, simboloDeRuta, tituloPestana } from "../../../shared/marca";
+import { LogoCachuelo, SimboloCachuelo, SimboloCambiante } from "./marca";
 import { plataforma, type FilaDocumento } from "../plataforma/api";
 import { usarSesion } from "../plataforma/sesion";
 import { usarCachuelo } from "../plataforma/cachuelo/contexto";
@@ -16,10 +18,12 @@ import { PanelOrganizarPdf } from "../plataforma/pdf/PanelOrganizarPdf";
 import { BotonFavorito, usarFavoritos } from "./favoritos";
 import { Avatar } from "./Avatar";
 import { enElDocumento, irAlDocumento, olvidarOrigen, volverDelDocumento } from "./irAlDocumento";
+import { ConBarraSuperior, RanuraBarraSuperior } from "./barraSuperior";
 
 /*
- * Diseño AutograFlow (inspirado en Notion): lienzo blanco, barra lateral gris clara con el espacio de trabajo, la
- * navegación y los documentos recientes, tipografía del sistema, iconos de línea y un solo color de acento.
+ * Diseño (inspirado en Notion): lienzo blanco, barra lateral gris clara con el espacio de trabajo, la navegación y los
+ * documentos recientes, tipografía del sistema, iconos de línea y un solo color de acento. Dos marcas: Cachuelo en lo
+ * general y en lo compartido, AutograFlow en sus herramientas (resources/shared/marca.json decide por la ruta).
  */
 
 export { LogoMarca };
@@ -38,11 +42,21 @@ function usarRepeticion(ms: number) {
 }
 
 /**
- * Logo de la cabecera. Con «animar» (ms), se escribe como una firma —la A se traza, luego la rúbrica y el nombre de
- * izquierda a derecha— al cargar la página y de nuevo cada «animar» ms.
+ * Logo de la cabecera: el de Cachuelo, con el símbolo de la ocasión, o el de AutograFlow en sus páginas. El de
+ * AutograFlow, con «animar» (ms), se escribe como una firma —la A se traza, luego la rúbrica y el nombre de izquierda a
+ * derecha— al cargar la página y de nuevo cada «animar» ms.
  */
 export function Logo({ grande = false, a = "/", animar = 0 }: { grande?: boolean; a?: string; animar?: number }) {
-  const vuelta = usarRepeticion(animar);
+  const { pathname } = useLocation();
+  const cachuelo = marcaDeRuta(pathname) === "cachuelo";
+  const vuelta = usarRepeticion(cachuelo ? 0 : animar);
+  if (cachuelo) {
+    return (
+      <Link to={a} className={`logo logoCachuelo ${grande ? "authLogo" : ""}`} aria-label="Cachuelo">
+        <LogoCachuelo simbolo={simboloDeRuta(pathname)} tam={grande ? 40 : 28} />
+      </Link>
+    );
+  }
   return (
     <Link key={vuelta} to={a} className={`logo ${grande ? "authLogo" : ""} ${animar ? "logoEscribe" : ""}`} aria-label="AutograFlow">
       <LogoMarca tam={grande ? 40 : 26} />
@@ -122,10 +136,19 @@ export function Marco({ children }: { children: ReactNode }) {
   const firmante = RUTAS_FIRMANTE.test(pathname);
   // Editor y «Organizar PDF»: usan todo el ancho que deja la barra lateral (abierta o plegada).
   const ancho = pathname.startsWith("/app/d/") || pathname.startsWith("/app/pdf") || pathname.startsWith("/app/flow-tools") || pathname.startsWith("/app/mensajes");
+  const marca = marcaDeRuta(pathname);
   useEffect(() => {
     document.body.classList.toggle("conPortada", portada);
     window.scrollTo({ top: 0 });
   }, [portada, pathname]);
+  // La marca de la página (colores de marca.css, ícono y título de la pestaña). app.blade.php ya la pone al cargar;
+  // aquí se actualiza al navegar, antes de dibujar, para que la página nueva no se vea un instante con los colores de la otra.
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute("data-marca", marca);
+    const icono = document.querySelector<HTMLLinkElement>("link[rel~='icon']");
+    if (icono) icono.href = iconoPestana(marca);
+  }, [marca]);
+  useEffect(() => { document.title = tituloPestana(marca, tituloPagina(pathname)); }, [marca, pathname]);
 
   const aviso = verAviso && (
     <div className="afInAppBanner" role="status">
@@ -183,6 +206,20 @@ function tituloRuta(pathname: string) {
   return "";
 }
 
+/** Nombre de la página para la pestaña del navegador: el de la barra superior y, sin sesión, el de las páginas públicas. */
+const TITULOS_PUBLICOS: Record<string, string> = {
+  "/cachuelos": "Cachuelos cerca de ti", "/tarifas": "Tarifas", "/ingresar": "Iniciar sesión", "/registro": "Crear cuenta",
+  "/olvide": "Recuperar contraseña", "/restablecer": "Nueva contraseña", "/referidos": "Invita y gana", "/herramientas": "Herramientas",
+  "/como-funciona": "Cómo funciona", "/libro-de-reclamaciones": "Libro de Reclamaciones", "/reembolso": "Solicitud de reembolso",
+  "/admin/reclamaciones": "Libro de Reclamaciones",
+};
+function tituloPagina(pathname: string) {
+  const ruta = pathname.replace(/\/+$/, "") || "/";
+  if (/^\/f\//.test(ruta)) return "Firmar un documento";
+  if (/^\/(s|a)\//.test(ruta)) return "Solicitud de reembolso";
+  return tituloRuta(ruta) || TITULOS_PUBLICOS[ruta] || "";
+}
+
 /**
  * En el editor, en pantallas donde la vista previa queda debajo del menú: lleva al documento y, una vez ahí, de vuelta. El
  * texto depende de dónde se está, así que sigue siendo correcto si se desplaza a mano o si otro botón llevó al documento.
@@ -210,22 +247,32 @@ function ConLateral({ ancho, children }: { ancho: boolean; children: ReactNode }
   useEffect(() => setAbierta(false), [pathname]);
   useEffect(() => { try { localStorage.setItem(CLAVE_LATERAL, plegada ? "1" : "0"); } catch { /* sin almacenamiento */ } }, [plegada]);
   const titulo = tituloRuta(pathname);
+  const cachuelo = marcaDeRuta(pathname) === "cachuelo";
+  const enEditor = /^\/app\/d\/\d+$/.test(pathname);
   return (
     <div className={`afShell ${plegada ? "plegada" : ""} ${abierta ? "abierta" : ""}`}>
       <Lateral alPlegar={() => setPlegada(true)} />
       <div className="afVelo" onClick={() => setAbierta(false)} aria-hidden />
+      <ConBarraSuperior>
       <div className="afContenido">
         <div className="afTopbar">
           <button type="button" className="botonIcono soloMovil cchMenuGlobo" aria-label={noLeidos ? `Abrir menú (${noLeidos} mensajes sin leer)` : "Abrir menú"} onClick={() => setAbierta(true)}>
             <Icono n="menu" />{noLeidos > 0 && <i aria-hidden />}
           </button>
           {plegada && <button type="button" className="botonIcono soloEscritorio" title="Mostrar barra lateral" aria-label="Mostrar barra lateral" onClick={() => setPlegada(false)}><Icono n="menu" /></button>}
+          {/* La marca de la página: el símbolo de Cachuelo de la ocasión (cambia con un giro) o la A de AutograFlow. */}
+          <span className="migasMarca" title={cachuelo ? "Cachuelo" : "AutograFlow"} aria-hidden>
+            {cachuelo ? <SimboloCambiante simbolo={simboloDeRuta(pathname)} tam={20} /> : <LogoMarca tam={20} />}
+          </span>
           <nav className="migas" aria-label="Ruta">
             <Link to="/app">{usuario?.invitado ? "Invitado" : usuario?.cuenta || "Mi espacio"}</Link>
             {titulo && <><span className="migasSep">/</span><span className="migasActual">{titulo}</span></>}
           </nav>
-          <div className="afTopbarDer">
-            {/^\/app\/d\/\d+$/.test(pathname) && <BotonVerDocumento />}
+          {/* conDocumento: en el editor, en el celular, la barra se acomoda para que quepa «Ver documento» (tema.css). */}
+          <div className={`afTopbarDer ${enEditor ? "conDocumento" : ""}`}>
+            {/* Herramientas de la página (en el editor: «Vista previa» y el zoom); solo en la computadora. */}
+            <RanuraBarraSuperior />
+            {enEditor && <BotonVerDocumento />}
             {RUTAS_DOCUMENTOS.test(pathname) && <BotonGuia />}
             {usuario && !usuario.invitado && <ChipLugar />}
             {usuario && !usuario.invitado && <ChipSaldo saldo={usuario.saldo} moneda={usuario.moneda} />}
@@ -234,6 +281,7 @@ function ConLateral({ ancho, children }: { ancho: boolean; children: ReactNode }
         </div>
         <main className={ancho ? "mainAncho" : ""}>{children}</main>
       </div>
+      </ConBarraSuperior>
     </div>
   );
 }
@@ -242,9 +290,12 @@ function ConLateral({ ancho, children }: { ancho: boolean; children: ReactNode }
 function ChipLugar() {
   const { perfil } = usarCachuelo();
   if (!perfil) return null;
+  // El texto va aparte: en el editor, en el celular, queda solo el ícono (el nombre accesible sigue en aria-label).
   return perfil.lugarTexto
-    ? <Link className="chipLugar" to="/app/perfil#cachuelo" title={`Tu ubicación: ${perfil.lugarTexto} (cambiar)`}><Icono n="pin" tam={14} />{perfil.lugarTexto}</Link>
-    : <Link className="chipLugar falta" to="/app" title="Elige tu ubicación para ver trabajos cerca"><Icono n="pin" tam={14} />Elegir ubicación</Link>;
+    ? <Link className="chipLugar" to="/app/perfil#cachuelo" title={`Tu ubicación: ${perfil.lugarTexto} (cambiar)`} aria-label={`Tu ubicación: ${perfil.lugarTexto} (cambiar)`}>
+        <Icono n="pin" tam={14} /><span className="chipLugarTexto">{perfil.lugarTexto}</span></Link>
+    : <Link className="chipLugar falta" to="/app" title="Elige tu ubicación para ver trabajos cerca" aria-label="Elegir ubicación">
+        <Icono n="pin" tam={14} /><span className="chipLugarTexto">Elegir ubicación</span></Link>;
 }
 
 /** Saldo en la barra superior; se marca en ámbar cuando alcanza para 2 envíos o menos. */
@@ -264,8 +315,9 @@ const CLAVE_INTRO = "af.introLogo";
 const INTRO_ESCRITURA = 2600, INTRO_SALIDA = 350, INTRO_ENTRADA = 400;
 
 /**
- * En la barra lateral, el logo se escribe en lugar del avatar y el nombre; al terminar se desvanece rápido y vuelven
- * el avatar y lo demás. Ocurre al entrar al panel y, después, una vez cada 5 minutos.
+ * En la barra lateral, el logo aparece en lugar del avatar y el nombre —el de AutograFlow se escribe como una firma; el
+ * de Cachuelo entra y descubre su nombre—; al terminar se desvanece rápido y vuelven el avatar y lo demás. Ocurre al
+ * entrar al panel y, después, una vez cada 5 minutos.
  */
 function usarIntroLogo() {
   const [fase, setFase] = useState<"no" | "escribiendo" | "saliendo" | "entrando">("no");
@@ -332,7 +384,9 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
       <div className="espacio" ref={caja}>
         <button type="button" className="espacioBoton" aria-haspopup="true" aria-expanded={menuCuenta} onClick={() => setMenuCuenta(!menuCuenta)}>
           {intro === "escribiendo" || intro === "saliendo"
-            ? <span className={`espacioIntro logoEscribe ${intro === "saliendo" ? "saliendo" : ""}`} aria-hidden><LogoMarca tam={28} /><span className="logoWord">AutograFlow</span></span>
+            ? marcaDeRuta(pathname) === "cachuelo"
+              ? <span className={`espacioIntro ${intro === "saliendo" ? "saliendo" : ""}`} aria-hidden><LogoCachuelo tam={28} entrar /></span>
+              : <span className={`espacioIntro logoEscribe ${intro === "saliendo" ? "saliendo" : ""}`} aria-hidden><LogoMarca tam={28} /><span className="logoWord">AutograFlow</span></span>
             : <>
               <span className={intro === "entrando" ? "espacioEntra" : ""}><Avatar codigo={usuario.avatar} inicial={inicial} tam={28} /></span>
               <span className={`espacioNombre ${intro === "entrando" ? "espacioEntra" : ""}`}>{usuario.invitado ? "Invitado (sin cuenta)" : `Espacio de ${usuario.nombre}`}</span>
@@ -365,6 +419,7 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
       </div>
 
       <nav className="navGrupo" aria-label="Cachuelo">
+        <div className="navTitulo tituloMarca" aria-hidden><SimboloCachuelo tam={14} />Cachuelo</div>
         {item("inicio", "Inicio", "/app")}
         {item("explorar", "Explorar", "/app/explorar")}
         {!usuario.invitado && item("megafono", "Publicar", "/app/publicar", pathname.startsWith("/app/publicar"))}
@@ -374,8 +429,8 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
         {!usuario.invitado && item("usuario", "Mi perfil", "/app/perfil")}
       </nav>
 
-      <nav className="navGrupo" aria-label="Herramientas">
-        <div className="navTitulo">Herramientas</div>
+      <nav className="navGrupo" aria-label="Herramientas de AutograFlow">
+        <div className="navTitulo tituloMarca" aria-hidden><LogoMarca tam={14} />Herramientas de AutograFlow</div>
         {item("doc", "Documentos y firma", "/app/documentos")}
         <button type="button" className={`navItem navEspecial ${pathname.startsWith("/app/pdf") ? "activo" : ""}`} aria-haspopup="dialog" onClick={() => setVerOrganizar(true)}>
           {/* La hoja de la derecha va abierta arriba: ahí titilan las estrellas. */}

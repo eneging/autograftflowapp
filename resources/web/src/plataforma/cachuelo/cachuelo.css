@@ -1,10 +1,8 @@
 /*
  * Cachuelo: trabajos cerca. Usa las variables del tema (tema.css), así funciona en claro, oscuro y con las paletas.
- * Clases con prefijo «cch» para no chocar con las del editor y la portada. Un solo color propio: el lima del radar y
- * de la portada (--cchLima), para que Cachuelo se reconozca de un vistazo.
+ * Clases con prefijo «cch» para no chocar con las del editor y la portada. Los colores de la marca (--cchLima,
+ * --cchNoche, --cchLimaSuave…) están en componentes/marca.css, que se carga en todas las páginas.
  */
-:root { --cchLima: #c8f04b; --cchLimaInk: #1f2a05; --cchLimaSuave: rgba(200, 240, 75, .22); }
-[data-theme="dark"] { --cchLimaSuave: rgba(200, 240, 75, .14); }
 
 /* ---------------------------------------------------------------- páginas */
 .cchPagina { display: grid; gap: 18px; max-width: 1060px; margin: 0 auto; width: 100%; }
@@ -320,6 +318,7 @@
 .cchSeccion { max-width: 1060px; margin: 0 auto; width: 100%; padding: 0 16px; display: grid; gap: 18px; }
 .cchSeccion > h2 { margin: 0; font-size: clamp(24px, 3.4vw, 32px); letter-spacing: -.015em; text-align: center; }
 .cchSeccion > p.cchSub { margin: -8px auto 0; text-align: center; color: var(--muted); max-width: 60ch; }
+.cchMarcaAf { justify-self: center; display: inline-flex; align-items: center; gap: 8px; margin-bottom: -8px; color: var(--ink); font-size: 15px; font-weight: 650; letter-spacing: -.015em; }
 .cchComo { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .cchComo > div { display: grid; gap: 6px; align-content: start; padding: 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--fondo); }
 .cchComo strong { font-size: 16px; }
@@ -404,7 +403,8 @@
 .cchSistema { align-self: center; max-width: min(560px, 92%); text-align: center; font-size: 12.5px; line-height: 1.45; color: var(--ink2); background: var(--gris); padding: 6px 12px; border-radius: 10px; margin: 4px 0; }
 .cchBurbuja { max-width: min(520px, 82%); padding: 8px 12px 6px; border-radius: 14px; background: var(--hover2); color: var(--ink); display: grid; gap: 4px; border: 1px solid transparent; }
 .cchBurbuja.otro { align-self: flex-start; border-bottom-left-radius: 4px; }
-.cchBurbuja.yo { align-self: flex-end; background: var(--azulBg); color: var(--ink); border-bottom-right-radius: 4px; }
+/* Lo que escribe uno mismo va en el lima suave de la marca. */
+.cchBurbuja.yo { align-self: flex-end; background: var(--cchLimaSuave); color: var(--ink); border-bottom-right-radius: 4px; }
 .cchBurbujaTexto { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
 .cchHora { justify-self: end; font-size: 11px; color: var(--muted); }
 .cchBurbuja.foto { padding: 4px 4px 4px; }
@@ -419,7 +419,7 @@
 .cchBurbuja.llamada .cchHora { grid-column: 1 / -1; }
 .cchLlamadaIcono { font-size: 22px; }
 .cchBurbuja.propuesta { background: var(--fondo); border-color: var(--lineFuerte); min-width: min(300px, 82%); padding: 12px 14px 8px; }
-.cchBurbuja.propuesta.yo { border-color: var(--azulInk); }
+.cchBurbuja.propuesta.yo { border-color: var(--accent); }
 .cchPropuestaCabeza { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .cchPropuestaTotal { font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
 .cchPropuestaTotal small { font-size: 13px; font-weight: 500; color: var(--muted); }
@@ -427,7 +427,8 @@
 .cchNotaComision { margin: 4px 0 0; font-size: 12.5px; line-height: 1.45; padding: 6px 8px; border-radius: 6px; background: var(--cchLimaSuave); }
 
 .cchAcuerdo { display: grid; gap: 6px; margin: 10px 14px 0; padding: 12px 14px; border-radius: 10px; font-size: 14px; line-height: 1.45; }
-.cchAcuerdo.activo { background: var(--verdeBg); color: var(--verdeInk); }
+.cchAcuerdo.activo { background: var(--cchLimaSuave); color: var(--ink); }
+.cchTratoHecho { display: flex; align-items: center; gap: 10px; }
 .cchAcuerdo.espera { background: var(--amarilloBg, var(--gris)); color: var(--amarilloInk, var(--ink)); }
 .cchAcuerdo a { color: inherit; font-weight: 600; }
 .cchAcuerdo .pfBotones { margin: 2px 0 0; }

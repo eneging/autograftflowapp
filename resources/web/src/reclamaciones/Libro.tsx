@@ -33,7 +33,7 @@ export function LibroReclamaciones() {
   }
   return <PortadaMarco><div className="libroPagina">
     <Link to="/" className="libroVolver">← Volver al inicio</Link>
-    <div className="libroEncabezado"><span className="entradaEyebrow">ATENCIÓN AL CONSUMIDOR · PERÚ</span><h1>Libro de Reclamaciones</h1><p>Tu experiencia nos importa. Registra aquí un reclamo o una queja sobre AutograFlow, sin crear una cuenta y sin costo.</p></div>
+    <div className="libroEncabezado"><span className="entradaEyebrow">ATENCIÓN AL CONSUMIDOR · PERÚ</span><h1>Libro de Reclamaciones</h1><p>Tu experiencia nos importa. Registra aquí un reclamo o una queja sobre Cachuelo o AutograFlow, sin crear una cuenta y sin costo.</p></div>
     {proveedor && <div className="libroProveedor"><strong>{proveedor.razonSocial || "Proveedor pendiente de configurar"}</strong><span>RUC {proveedor.ruc || "pendiente"}</span><span>{proveedor.domicilio || "Domicilio pendiente"}</span>{proveedor.correo && <a href={`mailto:${proveedor.correo}`}>{proveedor.correo}</a>}</div>}
     {!proveedor && <div role="status" className="libroNota">Cargando identificación del proveedor… <button type="button" onClick={() => setIntento(n => n + 1)}>Volver a intentar</button></div>}
     {proveedor && !proveedor.configurado && <div role="status" className="afAlerta">El proveedor está completando sus datos legales y su correo de atención. El registro aún no está habilitado.</div>}

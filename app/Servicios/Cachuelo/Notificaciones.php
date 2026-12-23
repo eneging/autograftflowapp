@@ -35,7 +35,7 @@ class Notificaciones
             DB::afterCommit(function () use ($userId, $titulo, $texto, $url) {
                 $email = DB::table('users')->where('id', $userId)->value('email');
                 Avisos::enviar((string) $email, $titulo, $titulo, array_filter([$texto]),
-                    $url ? ['texto' => 'Abrir Cachuelo', 'url' => rtrim((string) config('app.url'), '/').$url] : null);
+                    $url ? ['texto' => 'Abrir Cachuelo', 'url' => rtrim((string) config('app.url'), '/').$url] : null, 'cachuelo');
             });
         }
     }

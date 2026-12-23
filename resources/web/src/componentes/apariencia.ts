@@ -12,7 +12,8 @@ export interface Apariencia { tema: Tema; paleta: IdPaleta; fondo: string; boton
 
 /** Muestras: los colores de cada paleta, para dibujarla en el selector. */
 export const PALETAS: { id: Exclude<IdPaleta, "propia">; nombre: string; muestras: string[] }[] = [
-  { id: "autograflow", nombre: "AutograFlow", muestras: ["#ffffff", "#f7f7f5", "#37352f", "#2383e2"] },
+  // La predeterminada: Cachuelo en sus páginas (verde noche y lima, marca.css) y el azul de AutograFlow en las herramientas.
+  { id: "autograflow", nombre: "Predeterminada", muestras: ["#ffffff", "#19251b", "#c8f169", "#2383e2"] },
   { id: "urban", nombre: "Urban nocturne", muestras: ["#141414", "#444444", "#979797", "#D6D6D6", "#E2E800"] },
   { id: "frosted", nombre: "Frosted aura", muestras: ["#5C7E8F", "#A2A2A2", "#D4DDE2"] },
   { id: "autumn", nombre: "Autumn luxe", muestras: ["#E2E1EB", "#AAAAAE", "#7F7265", "#BF8440", "#322D27"] },

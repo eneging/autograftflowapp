@@ -1,7 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { formatoPrecio, TARIFAS } from "../../../shared/tarifas";
+import { marcaDeRuta } from "../../../shared/marca";
 import { BotonTema, Logo, LogoMarca } from "../componentes/Marco";
+import { SimboloCachuelo } from "../componentes/marca";
 import { ErrorApi, plataforma } from "./api";
 import { Recargar, TablaTarifas, usarTarifas } from "./Saldo";
 import { usarSesion } from "./sesion";
@@ -17,14 +19,17 @@ export function PortadaMarco({ children, despues, titular, angosta = false, inic
   children: ReactNode; despues?: ReactNode; titular?: ReactNode; angosta?: boolean; inicio?: boolean; libre?: boolean;
 }) {
   const { usuario } = usarSesion();
+  const { pathname } = useLocation();
+  // El enlace a la otra marca lleva su símbolo: así se ve que Cachuelo y AutograFlow son dos cosas distintas.
+  const cachuelo = marcaDeRuta(pathname) === "cachuelo";
   return (
     <div className={`landing ${inicio ? "landingInicio" : ""}`}>
       <a className="saltarContenido" href="#contenidoPortada">Saltar al contenido</a>
       <nav className="landingNav" aria-label="Navegación principal">
         <Logo animar={30_000} />
         <div className="landingNavDer">
-          <Link className="navLink soloEscritorio" to="/cachuelos">Cachuelos</Link>
-          <Link className="navLink soloEscritorio" to="/herramientas">Herramientas</Link>
+          <Link className="navLink navLinkMarca soloEscritorio" to="/cachuelos">{!cachuelo && <SimboloCachuelo tam={16} />}Cachuelos</Link>
+          <Link className="navLink navLinkMarca soloEscritorio" to="/herramientas">{cachuelo && <LogoMarca tam={16} />}Herramientas</Link>
           {inicio && <Link className="navLink soloEscritorio" to="/como-funciona">Cómo funciona</Link>}
           <Link className="navLink soloEscritorio" to="/tarifas">Tarifas</Link>
           <BotonTema />
@@ -47,14 +52,17 @@ export function PortadaMarco({ children, despues, titular, angosta = false, inic
   );
 }
 
-/** Titular de la portada. */
-const TITULAR = (
-  <>
-    <LogoMarca tam={64} />
-    <h1 className="heroTitulo">Firma tus documentos.<br /><span>Sin papeles ni complicaciones.</span></h1>
-    <p className="heroTexto">Sube un PDF, marca dónde firma cada persona y envíalo por WhatsApp. Cada firmante firma desde su celular y tú recibes el PDF con su certificado.</p>
-  </>
-);
+/** Titular de «/tarifas» sin sesión: la página es de Cachuelo y cuenta qué es gratis y qué se paga con saldo. */
+function TitularTarifas({ moneda }: { moneda: string }) {
+  const c = TARIFAS.comision;
+  return (
+    <>
+      <SimboloCachuelo tam={64} />
+      <h1 className="heroTitulo">Usa Cachuelo gratis.<br /><span>Recarga solo si lo necesitas.</span></h1>
+      <p className="heroTexto">Registrarte, publicar y conversar no cuesta nada. Con saldo usas las herramientas de AutograFlow —enviar un documento a firmar cuesta {formatoPrecio(TARIFAS.cobros.envio.monto, moneda)}— y, si trabajas, pagas una comisión del {c.porcentaje} % solo cuando cierras un acuerdo.</p>
+    </>
+  );
+}
 
 /**
  * «/herramientas»: las herramientas de AutograFlow (firma de documentos, PDF, Flow Tools), que vienen incluidas en la
@@ -65,7 +73,7 @@ export function Inicio({ soloTarifas = false }: { soloTarifas?: boolean }) {
   const { moneda, pagosActivos } = usarTarifas();
   if (!soloTarifas) return <PortadaMarco inicio despues={<Presentacion compacto />}><Bienvenida /></PortadaMarco>;
   return (
-    <PortadaMarco titular={usuario ? undefined : TITULAR} despues={<Presentacion />}>
+    <PortadaMarco titular={usuario ? undefined : <TitularTarifas moneda={moneda} />} despues={<Presentacion />}>
       {usuario && !usuario.invitado && (
         <div className="accountBar">
           <div className="accountInfo"><strong>{usuario.nombre}</strong> · Saldo {formatoPrecio(usuario.saldo, usuario.moneda)}</div>
@@ -85,7 +93,8 @@ export function Inicio({ soloTarifas = false }: { soloTarifas?: boolean }) {
 function Presentacion({ compacto = false }: { compacto?: boolean }) {
   return (
     <>
-      {!compacto && <section className="pasosAf">
+      {!compacto && <h2 className="pasosAfTitulo tituloMarca"><LogoMarca tam={24} />Así se envía a firmar con AutograFlow</h2>}
+      {!compacto && <section className="pasosAf" aria-label="Pasos para enviar un documento a firmar">
         {[
           ["📄", "Sube tu PDF", "Contratos, solicitudes, actas, recibos… Si el PDF ya trae campos rellenables, se detectan solos."],
           ["✍️", "Marca los campos", "Firma, sello, huella, texto, fecha y casillas para cada firmante."],
@@ -137,7 +146,7 @@ function Ingreso() {
     <div className="flowBackRow"><Link to="/">← Volver al inicio</Link></div>
     <div className="authTabs"><span className="active">Iniciar sesión</span><Link to={"/registro" + search} replace>Crear cuenta</Link></div>
     <form className="authForm" onSubmit={enviar}>
-      <h1>Bienvenido</h1><span className="small centro bloque">Ingresa para continuar con tus documentos.</span>
+      <h1>Bienvenido</h1><span className="small centro bloque">Ingresa para seguir con tus cachuelos y tus documentos.</span>
       <div className="field"><label htmlFor="email">Correo electrónico</label><input id="email" name="email" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" placeholder="nombre@correo.com" required />{errores.email && <span className="error">{errores.email}</span>}</div>
       <div className="field"><label htmlFor="clave">Contraseña</label><input id="clave" name="clave" type="password" value={clave} onChange={e => setClave(e.target.value)} autoComplete="current-password" placeholder="Tu contraseña" required />{errores.clave && <span className="error">{errores.clave}</span>}</div>
       {aviso && <div className="afAlerta" role="alert">{aviso}</div>}

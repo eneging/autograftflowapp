@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent as EventoPuntero, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent as EventoPuntero, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   COLORES_FIRMANTE, DEDOS, ETIQUETA_TIPO, LIMITES_PLATAFORMA, PREPARADOR, TAMANO_CAMPO, TIPOS_DATO, etiquetaDedo, leerDedo,
   type CampoEditor, type Dedo, type DocumentoDetalle, type Idioma, type FirmanteEditor, type Mano, type Momento, type TipoCampo,
 } from "../../../shared/plataforma";
 import { MarcaCasilla } from "../componentes/MarcaCasilla";
+import { CargaLogoPantalla } from "../componentes/CargaLogo";
 import { EnviarAVarios, HistorialPlantilla } from "./PlantillaEnvios";
 import { PantallaFirma } from "../componentes/PantallaFirma";
 import { VERSION_LEGAL } from "../componentes/Legal";
@@ -13,10 +14,12 @@ import { EnlaceRecargar } from "./Saldo";
 import { ErrorApi, plataforma, urls, type Contacto } from "./api";
 import { calcularPdf } from "./calculos";
 import { leerRangoPaginas, textoRango } from "../../../shared/rangoPaginas";
+import { copiarCampo, pegarCampo, pegarEnPaginas, sePuedeCopiar, type CampoCopiado } from "../../../shared/copiarCampos";
 import { usarSesion } from "./sesion";
 import { PaginaPdf, posicion, usarPdf } from "./VisorPdf";
 import { GuiaProceso, usarGuia } from "./GuiaProceso";
-import { irAlDocumentoSiEstaDebajo } from "../componentes/irAlDocumento";
+import { mostrarDocumentoParaMarcar } from "../componentes/irAlDocumento";
+import { EnBarraSuperior, usarBarraSuperior } from "../componentes/barraSuperior";
 import { enfatizar, usarPasivo } from "./asistido";
 
 type CampoLocal = CampoEditor & { k: string };
@@ -24,6 +27,11 @@ type ImagenPropia = "firma" | "sello" | "huella";
 type ModoTexto = FirmanteEditor["modoTexto"];
 const ES_IMAGEN = (t: TipoCampo): t is ImagenPropia => t === "firma" || t === "sello" || t === "huella";
 type Arrastre = { k: string; modo: "mover" | "tamano"; px: number; py: number; x: number; y: number; w: number; h: number; escala: number };
+/**
+ * Un toque o un arrastre sobre la vista previa (no sobre un campo). Con el mouse, arrastrar recorre la hoja (con zoom);
+ * con el dedo la desliza el navegador. Si no se arrastró, es un toque: marca el campo o quita la selección.
+ */
+type Paneo = { id: number; x: number; y: number; izq: number; arriba: number; ventana: number; arrastra: boolean; tactil: boolean; enHoja: boolean; movido: boolean };
 const ICONO: Record<TipoCampo, string> = { firma: "✍️", texto: "🔤", fecha: "📅", casilla: "☑️", sello: "🖋️", huella: "👆", calculo: "ƒx" };
 /** Rojo de los campos que llena quien prepara el documento (como en el prototipo). */
 const COLOR_PREPARADOR = "#dc2626";
@@ -44,8 +52,10 @@ const WA_SVG =<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className
 
 /**
  * Editor de un documento en borrador (diseño del prototipo v43): panel «Preparar documento» y vista previa con zoom.
- * alCambiarPdf recibe el documento después de quitarle una página (el PDF cambió y el editor se vuelve a armar).
+ * alCambiarPdf recibe el documento después de quitarle páginas o de añadirle otro PDF (el PDF cambió y el editor se vuelve
+ * a armar); «anexado», tras añadir otro PDF: el resumen que se muestra junto al botón y la primera página añadida.
  */
+export interface Anexado { nota: string; pagina: number }
 /** Flechas y número para moverse entre las páginas. */
 export function NavPaginas({ idCampo, pagina, total, alCambiar, children }: { idCampo: string; pagina: number; total: number; alCambiar: (n: number) => void; children?: ReactNode }) {
   return (
@@ -60,8 +70,9 @@ export function NavPaginas({ idCampo, pagina, total, alCambiar, children }: { id
   );
 }
 
-export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
-  inicial: DocumentoDetalle; alEnviar: (d: DocumentoDetalle) => void; alCambiarPdf: (d: DocumentoDetalle, aviso: string) => void; avisoInicial?: string;
+export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "", anexado = null }: {
+  inicial: DocumentoDetalle; alEnviar: (d: DocumentoDetalle) => void; alCambiarPdf: (d: DocumentoDetalle, aviso: string, anexado?: Anexado) => void;
+  avisoInicial?: string; anexado?: Anexado | null;
 }) {
   const navegar = useNavigate();
   const { guia, seguirDocumento } = usarGuia();
@@ -88,7 +99,8 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
   const [firmantes, setFirmantes] = useState<FirmanteEditor[]>(() =>
     inicial.firmantes.map((f) => ({ clave: f.clave, nombre: f.nombre, telefono: f.telefono, email: f.email, pedirDni: f.pedirDni, pedirRostro: f.pedirRostro ?? false, modoTexto: f.modoTexto ?? "asignados" })));
   const [campos, setCampos] = useState<CampoLocal[]>(() => inicial.campos.map((c) => ({ ...c, k: `c${c.id}` })));
-  const [pagina, setPagina] = useState(1);
+  // Tras añadir otro PDF se abre en su primera página.
+  const [pagina, setPagina] = useState(() => Math.min(Math.max(1, anexado?.pagina ?? 1), inicial.paginas.length));
   const [activo, setActivo] = useState(firmantes[0]?.clave ?? "");
   const [herramienta, setHerramienta] = useState<TipoCampo | null>(null);
   // El campo que se va a colocar lo llena quien prepara el documento (no el firmante activo).
@@ -126,6 +138,11 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
   const [rangoQuitar, setRangoQuitar] = useState("");
   const [errorRango, setErrorRango] = useState("");
   const [quitandoRango, setQuitandoRango] = useState(false);
+  // «Añadir otro PDF»: avance de la subida (null: no se está añadiendo), su resultado y su error, junto al botón.
+  const entradaAnexo = useRef<HTMLInputElement>(null);
+  const [anexando, setAnexando] = useState<number | null>(null);
+  const [notaAnexo, setNotaAnexo] = useState(anexado?.nota ?? "");
+  const [errorAnexo, setErrorAnexo] = useState("");
   // Error 402 del último envío (saldo insuficiente): muestra «Recargar saldo» con lo que falta.
   const [sinSaldo, setSinSaldo] = useState<ErrorApi | null>(null);
   const [esPlantilla, setEsPlantilla] = useState(inicial.esPlantilla);
@@ -139,14 +156,41 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
     inicial.firmantes.map((f) => [f.clave, { sello: inicial.campos.some((c) => c.firmante === f.clave && c.tipo === "sello"), huella: inicial.campos.some((c) => c.firmante === f.clave && c.tipo === "huella") }])));
   const arrastre = useRef<Arrastre | null>(null);
   const contenedor = useRef<HTMLDivElement | null>(null);
+  // La vista previa (el recuadro gris con la hoja): con zoom se recorre arrastrando la hoja o con sus barras.
+  const vista = useRef<HTMLDivElement | null>(null);
+  const paneo = useRef<Paneo | null>(null);
+  // ¿La hoja no entra entera en la vista? (con zoom, o en una pantalla ancha si es más alta que el visor)
+  const [recorrible, setRecorrible] = useState(false);
+  // Al cambiar el zoom, el punto de la hoja que estaba al centro de la vista (en proporción), para dejarlo al centro.
+  const centroZoom = useRef<{ x: number; y: number } | null>(null);
+  // Campo copiado para pegarlo en otra página o en todas (la firma al pie de cada página, por ejemplo).
+  const [copiado, setCopiado] = useState<CampoCopiado | null>(null);
+  // Resultado del último pegado; con claves, «Deshacer» quita esas copias.
+  const [pegado, setPegado] = useState<{ texto: string; claves: string[] } | null>(null);
 
   useEffect(() => {
     plataforma.cuenta().then((d) => setEstado(d.saldo)).catch(() => {});
     plataforma.contactos().then(setContactos).catch(() => {});
   }, []);
   useEffect(() => { try { localStorage.setItem("autograflow_zoom", String(zoom)); } catch { /* sin almacenamiento */ } }, [zoom]);
-  // Hay un campo por colocar, y se coloca tocando el documento: en el celular, que queda abajo, la vista va hasta él.
-  useEffect(() => { if (herramienta) irAlDocumentoSiEstaDebajo(); }, [herramienta]);
+  useLayoutEffect(() => {
+    const v = vista.current, c = centroZoom.current;
+    centroZoom.current = null;
+    if (!v || !c) return;
+    v.scrollLeft = c.x * v.scrollWidth - v.clientWidth / 2;
+    v.scrollTop = c.y * v.scrollHeight - v.clientHeight / 2;
+  }, [zoom]);
+  useEffect(() => {
+    const v = vista.current;
+    if (!v) return;
+    const medir = () => setRecorrible(v.scrollWidth > v.clientWidth + 1 || v.scrollHeight > v.clientHeight + 1);
+    const obs = new ResizeObserver(medir);
+    obs.observe(v);
+    if (v.firstElementChild) obs.observe(v.firstElementChild);
+    return () => obs.disconnect();
+  }, []);
+  // Hay un campo por colocar, y se coloca tocando el documento: la vista va hasta él y su contorno parpadea dos veces.
+  useEffect(() => { if (herramienta) mostrarDocumentoParaMarcar(); }, [herramienta]);
   useEffect(() => { try { localStorage.setItem("autograflow_avanzadas", avanzadas ? "1" : "0"); } catch { /* sin almacenamiento */ } }, [avanzadas]);
   useEffect(() => { try { localStorage.setItem("autograflow_ver_paginas", verPaginas ? "1" : "0"); } catch { /* sin almacenamiento */ } }, [verPaginas]);
   // Sin firma, sello ni huella en el documento no hay nada que certificar: la opción se desmarca (prototipo).
@@ -209,6 +253,90 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
     return () => window.removeEventListener("keydown", tecla);
   }, [sel]);
 
+  // ------------------------------------------------ copiar y pegar campos
+  /** «⧉ Copiar» (o Ctrl+C) en un campo del documento: después se pega en otra página o en todas. */
+  function copiar(c: CampoLocal) {
+    if (!sePuedeCopiar(c)) return;
+    setCopiado(copiarCampo(c, inicial.paginas[c.pagina - 1] ?? p));
+    setPegado(null);
+  }
+  /** La copia, si su firmante sigue en el documento (pudo quitarse después de copiar). */
+  function copiaVigente(): CampoCopiado | null {
+    if (!copiado) return null;
+    if (copiado.campo.firmante !== PREPARADOR && !firmantes.some((f) => f.clave === copiado.campo.firmante)) {
+      setCopiado(null);
+      setPegado(null);
+      setAviso("El firmante del campo que copiaste ya no está en el documento. Copia otro campo.");
+      return null;
+    }
+    return copiado;
+  }
+  /**
+   * Agrega las copias. Como al asignarle un campo, un firmante que «solo firma» pasa a completar los suyos; un sello o una
+   * huella quedan pedidos para ese firmante.
+   */
+  function agregarCopias(nuevos: CampoEditor[], texto: string) {
+    const conClave: CampoLocal[] = nuevos.map((c) => ({ ...c, k: nuevaClave("c") }));
+    const { firmante, tipo } = nuevos[0];
+    setCampos((cs) => [...cs, ...conClave]);
+    if (firmante !== PREPARADOR && TIPOS_DATO.includes(tipo))
+      setFirmantes((fs) => fs.map((f) => (f.clave === firmante && f.modoTexto === "solo" ? { ...f, modoTexto: "asignados" } : f)));
+    if (tipo === "sello" || tipo === "huella")
+      setPide((x) => ({ ...x, [firmante]: { ...(x[firmante] ?? { sello: false, huella: false }), [tipo]: true } }));
+    setPegado({ texto, claves: conClave.map((c) => c.k) });
+    return conClave;
+  }
+  /** «Pegar en esta página» (o Ctrl+V): en el mismo lugar que el original; si ahí ya está, un poco corrido. */
+  function pegarAqui() {
+    const copia = copiaVigente();
+    if (!copia) return;
+    if (campos.length >= LIMITES_PLATAFORMA.campos) {
+      setPegado({ texto: `No se pudo pegar: llegaste al máximo de ${LIMITES_PLATAFORMA.campos} campos.`, claves: [] });
+      return;
+    }
+    const [nuevo] = agregarCopias([pegarCampo(copia, pagina, p, campos, true)!], `✓ Pegado en la página ${pagina}.`);
+    setSel(nuevo.k);
+  }
+  /** «Pegar en todas las páginas»: en las que aún no lo tienen en ese lugar. */
+  function pegarEnTodas() {
+    const copia = copiaVigente();
+    if (!copia) return;
+    const r = pegarEnPaginas(copia, inicial.paginas.map((_, i) => i + 1), inicial.paginas, campos, LIMITES_PLATAFORMA.campos - campos.length);
+    const sinCupo = r.sinCupo.length
+      ? ` No cupo en ${r.sinCupo.length === 1 ? "la página" : "las páginas"} ${textoRango(r.sinCupo)}: llegaste al máximo de ${LIMITES_PLATAFORMA.campos} campos.` : "";
+    if (!r.nuevos.length) {
+      setPegado({ texto: sinCupo.trim() || "Ya está en ese lugar en todas las páginas.", claves: [] });
+      return;
+    }
+    const paginas = r.nuevos.map((c) => c.pagina);
+    agregarCopias(r.nuevos, `✓ Pegado en ${paginas.length === 1 ? "la página" : `${paginas.length} páginas:`} ${textoRango(paginas)}.${sinCupo}`);
+  }
+  /** «Deshacer»: quita las copias del último pegado. */
+  function deshacerPegado() {
+    if (!pegado?.claves.length) return;
+    const quitar = new Set(pegado.claves);
+    setCampos((cs) => cs.filter((c) => !quitar.has(c.k)));
+    if (sel && quitar.has(sel)) setSel(null);
+    setPegado(null);
+  }
+  /** ¿Es el campo que está copiado? (en la barrita dice «✓ Copiado» hasta que se mueva o cambie de tamaño) */
+  const esLaCopia = (c: CampoLocal) => !!copiado && copiado.campo.pagina === c.pagina && copiado.campo.firmante === c.firmante
+    && copiado.campo.tipo === c.tipo && copiado.campo.x === c.x && copiado.campo.y === c.y && copiado.campo.w === c.w && copiado.campo.h === c.h;
+  const irAPagina = (n: number) => { setPagina(n); setSel(null); };
+  // Ctrl+C copia el campo seleccionado y Ctrl+V lo pega en esta página: no mientras se escribe ni con texto seleccionado.
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (k !== "c" && k !== "v")) return;
+      if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable]") || document.querySelector('[aria-modal="true"]')) return;
+      if (!(window.getSelection()?.isCollapsed ?? true)) return;
+      if (k === "c" && seleccionado && sePuedeCopiar(seleccionado)) { e.preventDefault(); copiar(seleccionado); }
+      else if (k === "v" && copiado) { e.preventDefault(); pegarAqui(); }
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  });
+
   const dedoDe = (clave: string) => leerDedo(campos.find((c) => c.firmante === clave && c.tipo === "huella")?.etiqueta ?? "") ?? { mano: "derecha" as Mano, dedo: "indice" as Dedo };
 
   function colocar(punto: { x: number; y: number }) {
@@ -253,6 +381,50 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
       cambiarCampo(a.k, { w: Math.min(Math.max(10, a.w + dx), p.ancho - a.x), h: Math.min(Math.max(8, a.h + dy), p.alto - a.y) });
   }
   const terminarArrastre = () => { arrastre.current = null; };
+
+  // ------------------------------------------------ recorrer la hoja con zoom y tocarla para marcar
+  /** Cambia el zoom dejando al centro de la vista el mismo punto de la hoja (no salta a la esquina de arriba). */
+  function cambiarZoom(z: number) {
+    const v = vista.current;
+    if (v && z !== zoom) centroZoom.current = { x: (v.scrollLeft + v.clientWidth / 2) / v.scrollWidth, y: (v.scrollTop + v.clientHeight / 2) / v.scrollHeight };
+    setZoom(z);
+  }
+  function tocarVista(e: EventoPuntero<HTMLDivElement>) {
+    const v = vista.current, hoja = contenedor.current, t = e.target as Element;
+    if (e.button !== 0 || !v) return;
+    // En la hoja (no en un campo, su barrita ni el aviso de carga) un toque marca; fuera de ella solo quita la selección.
+    const enHoja = !!hoja && (t === hoja || (t.tagName === "CANVAS" && t.parentElement === hoja));
+    const tactil = e.pointerType === "touch";
+    paneo.current = { id: e.pointerId, x: e.clientX, y: e.clientY, izq: v.scrollLeft, arriba: v.scrollTop, ventana: window.scrollY, arrastra: !tactil && recorrible, tactil, enHoja, movido: false };
+    // Con el mouse, el arrastre sigue aunque se salga del recuadro (y siempre llega el soltar).
+    if (!tactil) v.setPointerCapture(e.pointerId);
+  }
+  function moverVista(e: EventoPuntero<HTMLDivElement>) {
+    const a = paneo.current, v = vista.current;
+    if (!a || !v || a.id !== e.pointerId) return;
+    const dx = e.clientX - a.x, dy = e.clientY - a.y;
+    if (!a.movido) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      a.movido = true;
+      if (a.arrastra) v.classList.add("arrastrando");
+    }
+    if (!a.arrastra) return;
+    v.scrollLeft = a.izq - dx;
+    // En una pantalla ancha la hoja se recorre dentro del visor; si el visor no tiene alto propio (pantalla angosta), se mueve la página.
+    if (v.scrollHeight > v.clientHeight + 1) v.scrollTop = a.arriba - dy;
+    else window.scrollTo(window.scrollX, a.ventana - dy);
+  }
+  function soltarVista(e: EventoPuntero<HTMLDivElement>) {
+    const a = paneo.current;
+    if (!a || a.id !== e.pointerId) return;
+    paneo.current = null;
+    vista.current?.classList.remove("arrastrando");
+    // Se arrastró para recorrer la hoja (o el navegador la deslizó con el dedo): no fue un toque.
+    if (e.type === "pointercancel" || (a.movido && (a.arrastra || a.tactil))) return;
+    if (!a.enHoja) { if (!herramienta) setSel(null); return; }
+    const r = contenedor.current!.getBoundingClientRect();
+    colocar({ x: ((a.x - r.left) / r.width) * p.ancho, y: ((a.y - r.top) / r.height) * p.alto });
+  }
 
   // ------------------------------------------------ firmantes
   function cantidad(valor: number) {
@@ -479,6 +651,29 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
     }
   }
 
+  /** «Añadir otro PDF»: sus páginas van después de las de este documento y todo queda en un solo PDF. */
+  async function anadirPdf(archivo?: File) {
+    if (!archivo) return;
+    setNotaAnexo("");
+    setErrorAnexo("");
+    if (archivo.type !== "application/pdf" && !/\.pdf$/i.test(archivo.name)) return setErrorAnexo("El archivo que añades debe ser un PDF.");
+    if (archivo.size > LIMITES_PLATAFORMA.pdfBytes) return setErrorAnexo(`El PDF que añades pesa más de ${LIMITES_PLATAFORMA.pdfBytes / 1024 / 1024} MB.`);
+    const antes = inicial.paginas.length;
+    setAnexando(0);
+    try {
+      await plataforma.guardar(inicial.id, datos);
+      const d = await plataforma.anexar(inicial.id, archivo, setAnexando);
+      const total = d.paginas.length, detectados = d.campos.filter((c) => c.pagina > antes).length;
+      const nota = `✓ Se añadió «${archivo.name}» al final (${total - antes === 1 ? `página ${total}` : `páginas ${antes + 1} a ${total}`}). `
+        + `Ahora son ${total} páginas y se enviará como un solo PDF.${detectados ? ` Trae ${detectados} campo(s) para llenar.` : ""}`;
+      alCambiarPdf(d, "", { nota, pagina: antes + 1 });
+    } catch (e) {
+      // Los errores de prepararPdf (PDF protegido, dañado…) ya traen un mensaje para la persona.
+      setErrorAnexo(e instanceof Error && e.message ? e.message : "No se pudo añadir el PDF.");
+      setAnexando(null);
+    }
+  }
+
   function cambiarDedo(cambio: Partial<{ mano: Mano; dedo: Dedo }>) {
     const d = { ...dedoDe(activo), ...cambio };
     setCampos((cs) => cs.map((c) => (c.firmante === activo && c.tipo === "huella" ? { ...c, etiqueta: etiquetaDedo(d.mano, d.dedo) } : c)));
@@ -578,6 +773,24 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
     if (c.tipo === "huella") return `${apodo || `HUELLA ${i + 1}`}\n${c.etiqueta || "Huella aquí"}`;
     const nombreCampo = c.etiqueta || apodo;
     return nombreCampo ? `${nombreCampo}\n${c.tipo === "sello" ? "Sella aquí" : "Firma aquí"}` : `${c.tipo === "sello" ? "SELLO" : "FIRMANTE"} ${i + 1}`;
+  };
+  /** De quién es un campo, para la barra del campo copiado: «lo llenas tú» o «Firmante 2 · Ana». */
+  const deQuien = (clave: string) => {
+    if (clave === PREPARADOR) return "lo llenas tú";
+    const i = firmantes.findIndex((f) => f.clave === clave), f = firmantes[i];
+    return !f ? "sin firmante" : `Firmante ${i + 1}${/^Firmante \d+$/.test(f.nombre) ? "" : ` · ${f.nombre}`}`;
+  };
+  /**
+   * Dónde va la barrita del campo seleccionado (Copiar, Eliminar): encima del campo o, si está pegado al borde de arriba,
+   * debajo. Si el campo está a la derecha de la hoja, se alinea a su borde derecho para no salirse.
+   */
+  const lugarBarra = (c: CampoLocal): CSSProperties => {
+    const encima = c.y / p.alto > 0.08, derecha = (c.x + c.w / 2) / p.ancho > 0.6;
+    return {
+      ...(derecha ? { right: `${(1 - (c.x + c.w) / p.ancho) * 100}%` } : { left: `${(c.x / p.ancho) * 100}%` }),
+      top: `${((encima ? c.y : c.y + c.h) / p.alto) * 100}%`,
+      transform: encima ? "translateY(calc(-100% - 6px))" : "translateY(6px)",
+    };
   };
   /** Del firmante que se configura: firma en su color, sello dorado y huella roja (prototipo). Los demás, en su color. */
   const colorCampo = (c: CampoLocal) => c.firmante === activo && c.tipo === "sello" ? "#c99400" : c.firmante === activo && c.tipo === "huella" ? "#b3261e" : color(c.firmante);
@@ -741,6 +954,18 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
     setTimeout(() => enfatizar(document.querySelector('[data-paso="nombre"]')), 300);
   }
 
+  // Zoom: en la computadora, en la barra superior con «Vista previa» (a la izquierda de «Activar guía»), y así esa fila
+  // ya no ocupa alto en la vista previa. En el celular, junto a «Eliminar esta página» mientras se ve esa barra (también con
+  // una sola página); minimizada, en «Vista previa». Lo que se ve en cada caso lo decide tema.css (.zoomArriba).
+  const zoomArriba = usarBarraSuperior();
+  const zoomEnPaginas = verPaginas;
+  const botonesZoom = <>
+    <button type="button" title="Alejar" onClick={() => cambiarZoom([...ZOOMS].reverse().find((z) => z < zoom - 0.001) ?? 0.5)}>−</button>
+    <span className="zoomVal">{Math.round(zoom * 100)}%</span>
+    <button type="button" title="Acercar (arrastra la hoja para recorrerla)" onClick={() => cambiarZoom(ZOOMS.find((z) => z > zoom + 0.001) ?? 2.5)}>+</button>
+    <button type="button" title="Ajustar al ancho disponible" onClick={() => cambiarZoom(1)}>↔<span className="zoomAjustarTexto"> Ajustar</span></button>
+  </>;
+
   const botonMiFirma = !esPlantilla && usuario && (
     <div className="afMiFirma">
       <button type="button" className={`afReceiveSignBtn ${iYo >= 0 && misImagenes.firma ? "success" : "primary"}`} onClick={agregarMiFirma} disabled={!fActivo}
@@ -782,8 +1007,19 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
           <div className="stepTitle"><span className="stepNumber">1</span>Documento PDF</div>
           <div className="docCargado">
             <span>📄 <strong>PDF cargado</strong> · {inicial.paginas.length} página{inicial.paginas.length === 1 ? "" : "s"}{camposPdf.length ? ` · ${camposPdf.length} campo(s) del PDF` : ""}</span>
-            <Link className="boton botonChico" to="/app/documentos" title="Vuelve a «Mis documentos» para subir otro PDF; este borrador queda guardado">Usar otro PDF</Link>
+            <span className="docCargadoAcciones">
+              <Link className="boton botonChico" to="/app/documentos" title="Vuelve a «Mis documentos» para subir otro PDF; este borrador queda guardado">Usar otro PDF</Link>
+              <button type="button" className="botonChico" disabled={anexando !== null || inicial.paginas.length >= LIMITES_PLATAFORMA.paginas}
+                title={inicial.paginas.length >= LIMITES_PLATAFORMA.paginas ? `El documento ya tiene el máximo de ${LIMITES_PLATAFORMA.paginas} páginas`
+                  : "Sus páginas van después de las de este PDF; al final todo queda en un solo PDF"}
+                onClick={() => entradaAnexo.current?.click()}>➕ Añadir otro PDF</button>
+            </span>
+            <input ref={entradaAnexo} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => { anadirPdf(e.target.files?.[0]); e.target.value = ""; }} />
           </div>
+          {notaAnexo && <p className="docCargadoNota" role="status">{notaAnexo} <button type="button" className="enlace" onClick={() => setNotaAnexo("")}>Cerrar</button></p>}
+          {errorAnexo && <div className="afAlerta" role="alert">{errorAnexo}</div>}
+          {anexando !== null && <CargaLogoPantalla avance={anexando}
+            texto={anexando < 0.4 ? "Leyendo el PDF que añades…" : anexando < 0.95 ? "Subiendo el PDF…" : "Uniendo todo en un solo PDF…"} />}
         </div>
 
         <div className="step" data-paso="nombre" onBlur={alSalirDe("nombre")}>
@@ -855,7 +1091,8 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
                     </div>
                     {/* Se puede firmar en varios lugares (p. ej. al pie de cada página): el firmante firma una vez y su firma va en todos. */}
                     <p className="small afFirmaVarias">{camposDe(fActivo.clave, "firma")
-                      ? <>✓ <strong>{camposDe(fActivo.clave, "firma")} lugar{camposDe(fActivo.clave, "firma") === 1 ? "" : "es"}</strong> de firma marcado{camposDe(fActivo.clave, "firma") === 1 ? "" : "s"}. ¿Debe firmar en otra parte (por ejemplo, en cada página)? Pulsa otra vez y toca ese lugar.</>
+                      ? <>✓ <strong>{camposDe(fActivo.clave, "firma")} lugar{camposDe(fActivo.clave, "firma") === 1 ? "" : "es"}</strong> de firma marcado{camposDe(fActivo.clave, "firma") === 1 ? "" : "s"}. ¿Debe firmar en otra parte? Pulsa otra vez y toca ese lugar.
+                        {inicial.paginas.length > 1 && <> ¿En cada página? Toca la firma en el documento, pulsa «⧉ Copiar» y luego «Pegar en todas las páginas».</>}</>
                       : <>💡 Puedes marcar <strong>más de un lugar</strong>: {soloYo ? "firmas" : "el firmante firma"} una sola vez y la firma se coloca en todos.</>}</p>
                   </div>
                   <div className="participantTool">
@@ -1091,15 +1328,20 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
         </div>
       </section>
 
-      <section className="card previewCard">
+      <section className={`card previewCard ${zoomArriba ? "zoomArriba" : ""}`}>
+        {zoomArriba && (
+          <EnBarraSuperior>
+            <div className="barraVistaPrevia">
+              <span className="barraVistaPreviaTitulo">Vista previa</span>
+              <div className="previewZoomBar" role="group" aria-label="Zoom de la vista previa">{botonesZoom}</div>
+            </div>
+          </EnBarraSuperior>
+        )}
+        {/* En la computadora esta fila no se ve: su contenido está en la barra superior. */}
         <div className="previewHead">
           <h2>Vista previa</h2>
-          <div className="previewZoomBar" role="group" aria-label="Zoom">
-            <button type="button" title="Alejar" onClick={() => setZoom([...ZOOMS].reverse().find((z) => z < zoom - 0.001) ?? 0.5)}>−</button>
-            <span className="zoomVal">{Math.round(zoom * 100)}%</span>
-            <button type="button" title="Acercar" onClick={() => setZoom(ZOOMS.find((z) => z > zoom + 0.001) ?? 2.5)}>+</button>
-            <button type="button" title="Ajustar al ancho disponible" onClick={() => setZoom(1)}>↔ Ajustar</button>
-          </div>
+          {/* El zoom va junto a «Eliminar esta página»; mientras esa barra está minimizada, aquí (así nunca falta). */}
+          {!zoomEnPaginas && <div className="previewZoomBar" role="group" aria-label="Zoom">{botonesZoom}</div>}
         </div>
         {/* Funciones avanzadas: todas las opciones adicionales juntas; se minimizan y maximizan con su botón. */}
         <div className={`afAvanzadas ${avanzadas ? "abierto" : ""}`}>
@@ -1135,9 +1377,9 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
             </div>
           )}
         </div>
-        {/* «Navegar por páginas / Eliminar páginas»: se minimiza para que no ocupe espacio; se recuerda la última elección. */}
-        {inicial.paginas.length > 1 && (
-          <div className={`afAvanzadas afPaginas ${verPaginas ? "abierto" : ""}`}>
+        {/* «Navegar por páginas / Eliminar páginas» y el zoom: se minimiza para que no ocupe espacio; se recuerda la última
+            elección. Está también con una sola página (por el zoom); entonces no se puede quitar la página. */}
+        <div className={`afAvanzadas afPaginas ${verPaginas ? "abierto" : ""}`}>
           <button type="button" className="afAvanzadasBoton" aria-expanded={verPaginas} aria-controls="afPaginasCuerpo" onClick={() => setVerPaginas(!verPaginas)}>
             <span>📑 Navegar por páginas / Eliminar páginas</span>
             <span className="afAvanzadasCuenta">Página {pagina} de {inicial.paginas.length}</span>
@@ -1145,7 +1387,9 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
           </button>
           {verPaginas && <div id="afPaginasCuerpo">
           <NavPaginas idCampo="numPagina" pagina={pagina} total={inicial.paginas.length} alCambiar={(n) => { setPagina(n); setSel(null); }}>
-            <button type="button" className="danger" title="Quitar esta página del documento que se enviará" onClick={quitarPagina}>🗑️ Eliminar esta página</button>
+            <button type="button" className="danger" disabled={inicial.paginas.length <= 1} onClick={quitarPagina}
+              title={inicial.paginas.length <= 1 ? "Es la única página del documento: no se puede quitar" : "Quitar esta página del documento que se enviará"}>🗑️ Eliminar esta página</button>
+            <span className="pdfZoom previewZoomBar" role="group" aria-label="Zoom"><span className="pdfZoomTexto" aria-hidden>| Zoom</span>{botonesZoom}</span>
           </NavPaginas>
         {inicial.paginas.length > 2 && (
           <form className="pdfQuitarRango" onSubmit={(e) => { e.preventDefault(); quitarRango(); }}>
@@ -1159,13 +1403,37 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
           </form>
         )}
           </div>}
+        </div>
+        {herramienta && <div className="avisoColocar">👆 Toca el documento donde va el campo «{ETIQUETA_TIPO[herramienta]}» {destino}. <button type="button" className="enlace" onClick={() => setHerramienta(null)}>Cancelar</button></div>}
+        {/* Campo copiado: se pega en esta página (también pasando de una en una con las flechas) o en todas. */}
+        {copiado && (
+          <div className="barraPegar" role="group" aria-label="Campo copiado">
+            <span className="barraPegarQue">⧉ Copiado: {ICONO[copiado.campo.tipo]} <strong>{ETIQUETA_TIPO[copiado.campo.tipo]}</strong> · {deQuien(copiado.campo.firmante)}</span>
+            <div className="barraPegarAcciones">
+              {inicial.paginas.length > 1 && (
+                <span className="barraPegarPagina">
+                  <button type="button" aria-label="Página anterior" disabled={pagina <= 1} onClick={() => irAPagina(pagina - 1)}>←</button>
+                  <span>Página {pagina} de {inicial.paginas.length}</span>
+                  <button type="button" aria-label="Página siguiente" disabled={pagina >= inicial.paginas.length} onClick={() => irAPagina(pagina + 1)}>→</button>
+                </span>
+              )}
+              <button type="button" title="También con Ctrl+V" onClick={pegarAqui}>📌 Pegar en esta página</button>
+              {inicial.paginas.length > 1 && <button type="button" onClick={pegarEnTodas}>📑 Pegar en todas las páginas</button>}
+              <button type="button" className="enlace" onClick={() => { setCopiado(null); setPegado(null); }}>Cerrar</button>
+            </div>
+            {pegado && (
+              <p className="barraPegarNota" role="status">{pegado.texto}
+                {pegado.claves.length > 0 && <> <button type="button" className="enlace" onClick={deshacerPegado}>Deshacer</button></>}</p>
+            )}
           </div>
         )}
-        {herramienta && <div className="avisoColocar">👆 Toca el documento donde va el campo «{ETIQUETA_TIPO[herramienta]}» {destino}. <button type="button" className="enlace" onClick={() => setHerramienta(null)}>Cancelar</button></div>}
         {errorPdf && <div className="afAlerta">{errorPdf}</div>}
-        <div className="preview">
+        {/* Con zoom la hoja se recorre arrastrándola con el mouse (con el dedo la desliza el navegador); un toque marca el campo. */}
+        <div className="preview" ref={vista} data-recorrible={recorrible || undefined}
+          onPointerDownCapture={() => { paneo.current = null; }}
+          onPointerDown={tocarVista} onPointerMove={moverVista} onPointerUp={soltarVista} onPointerCancel={soltarVista}>
           <div className="zoomCaja" style={{ width: `calc(min(100%, 1000px) * ${zoom})` }}>
-            <PaginaPdf doc={doc} avance={avancePdf} numero={pagina} pagina={p} alTocar={colocar} cursor={herramienta ? "crosshair" : undefined} refContenedor={(el) => { contenedor.current = el; }}>
+            <PaginaPdf doc={doc} avance={avancePdf} numero={pagina} pagina={p} cursor={herramienta ? "crosshair" : recorrible ? "grab" : undefined} refContenedor={(el) => { contenedor.current = el; }}>
               {campos.filter((c) => c.pagina === pagina).map((c) => {
                 const mio = llenaCampo(c), lleno = c.valor === true || (typeof c.valor === "string" && c.valor.trim() !== "");
                 const quien = c.tipo === "calculo" ? "lo calcula el PDF" : c.firmante === PREPARADOR ? "lo llenas tú" : nombreDe(c.firmante);
@@ -1209,6 +1477,15 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
                 </div>
                 );
               })}
+              {/* Barrita del campo seleccionado: copiarlo (para pegarlo en otra página o en todas) o eliminarlo. */}
+              {seleccionado && seleccionado.pagina === pagina && sePuedeCopiar(seleccionado) && !modoBloqueo && !modoObligatorio && (
+                <div className="campoBarra" style={lugarBarra(seleccionado)} onPointerDown={(e) => e.stopPropagation()}>
+                  <button type="button" title="Cópialo para pegarlo en otra página o en todas (Ctrl+C)" onClick={() => copiar(seleccionado)}>
+                    {esLaCopia(seleccionado) ? "✓ Copiado" : "⧉ Copiar"}
+                  </button>
+                  <button type="button" className="danger" title="Eliminar campo (Supr)" aria-label="Eliminar campo" onClick={() => quitarCampo(seleccionado.k)}>🗑️</button>
+                </div>
+              )}
             </PaginaPdf>
           </div>
         </div>
@@ -1223,7 +1500,7 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
           {campos.some((c) => c.firmante === activo && c.tipo === "huella") && <span><i className="dot" style={{ background: "#b3261e" }} /> Huella {iActivo + 1}</span>}
           {camposCalculo.length > 0 && <span><i className="dot" style={{ background: "#0e9f6e" }} /> ƒx Calculado por el PDF</span>}
         </div>
-        <p className="small">Arrastra un campo para moverlo y usa la esquina para cambiar su tamaño. Con el teclado: flechas para mover, Supr para borrar.</p>
+        <p className="small">Arrastra un campo para moverlo y usa la esquina para cambiar su tamaño. Tócalo y pulsa «⧉ Copiar» para pegarlo en otra página o en todas. Con zoom, arrastra la hoja para recorrerla. Con el teclado: flechas para mover, Supr para borrar, Ctrl+C y Ctrl+V para copiar y pegar.</p>
       </section>
 
       {capturando && miClave && (

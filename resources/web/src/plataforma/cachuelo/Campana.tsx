@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { Notificacion } from "../../../../shared/cachuelo";
 import { cachuelo } from "../api";
+import { SimboloCachuelo } from "../../componentes/marca";
 import { usarCachuelo } from "./contexto";
 import { hace } from "./comun";
 
@@ -65,7 +66,7 @@ export function Campana() {
       {abierta && (
         <div className="cchCampanaPanel" role="dialog" aria-label="Notificaciones">
           <div className="cchCampanaCabeza">
-            <strong>Notificaciones</strong>
+            <strong className="tituloMarca"><SimboloCachuelo simbolo="trato" tam={18} />Notificaciones</strong>
             {lista?.some((n) => !n.leida) && <button type="button" className="enlace small" onClick={() => marcar()}>Marcar todas como leídas</button>}
           </div>
           {error && <div className="afAlerta">{error}</div>}

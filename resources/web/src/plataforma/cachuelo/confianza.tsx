@@ -297,7 +297,7 @@ function FormReporte({ objeto, que, devolucion, motivoInicial, alCerrar }: {
   }
   return (
     <HojaCachuelo titulo={motivo === "devolucion" ? "Pedir la devolución de la comisión" : `⚑ Reportar ${que}`} alCerrar={alCerrar}
-      subtitulo="Lo revisa el equipo de AutograFlow. No le decimos a la otra persona quién lo envió.">
+      subtitulo="Lo revisa el equipo de Cachuelo. No le decimos a la otra persona quién lo envió.">
         {listo
           ? <>
             <div className="cchListo" role="status">✓ Recibimos tu reporte. Te avisaremos en la campana 🔔 cuando lo revisemos.</div>

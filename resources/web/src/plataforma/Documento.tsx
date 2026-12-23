@@ -5,7 +5,7 @@ import { ETIQUETA_TIPO, type DocumentoDetalle } from "../../../shared/plataforma
 import { enlaceWhatsApp } from "../api";
 import { copiar } from "../compartir";
 import { plataforma, urls } from "./api";
-import { Editor } from "./Editor";
+import { Editor, type Anexado } from "./Editor";
 import { InsigniaDoc, fechaHora } from "./Panel";
 import { usarSesion } from "./sesion";
 import { NavPaginas, PaginaPdf, posicion, usarPdf } from "./VisorPdf";
@@ -16,9 +16,10 @@ export function DocumentoPagina() {
   const id = Number(useParams().id);
   const [d, setD] = useState<DocumentoDetalle | null>(null);
   const [error, setError] = useState("");
-  // Al quitar una página cambia el PDF: el editor se vuelve a armar (versión) con un aviso.
+  // Al quitar páginas o añadir otro PDF cambia el PDF: el editor se vuelve a armar (versión) con un aviso.
   const [version, setVersion] = useState(0);
   const [avisoEditor, setAvisoEditor] = useState("");
+  const [anexado, setAnexado] = useState<Anexado | null>(null);
   useEffect(() => {
     setD(null);
     setError("");
@@ -28,8 +29,8 @@ export function DocumentoPagina() {
   if (!d) return <div className="card"><p id="loading">Cargando documento…</p></div>;
   // La clave reinicia el editor al pasar a otro documento (p. ej. a la copia de una plantilla).
   return d.estado === "borrador"
-    ? <Editor key={`${d.id}-${version}`} inicial={d} alEnviar={setD} avisoInicial={avisoEditor}
-        alCambiarPdf={(nuevo, aviso) => { setAvisoEditor(aviso); setD(nuevo); setVersion((v) => v + 1); }} />
+    ? <Editor key={`${d.id}-${version}`} inicial={d} alEnviar={setD} avisoInicial={avisoEditor} anexado={anexado}
+        alCambiarPdf={(nuevo, aviso, a) => { setAvisoEditor(aviso); setAnexado(a ?? null); setD(nuevo); setVersion((v) => v + 1); }} />
     : <Seguimiento key={d.id} d={d} recargar={() => plataforma.documento(id).then(setD)} />;
 }
 

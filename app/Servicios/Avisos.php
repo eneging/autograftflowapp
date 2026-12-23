@@ -6,18 +6,19 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * Avisos por correo (configura MAIL_* en el .env; el hosting compartido suele dar un SMTP propio).
+ * Avisos por correo (configura MAIL_* en el .env; el hosting compartido suele dar un SMTP propio). Llevan la marca de lo
+ * que avisan (correo.blade.php): AutograFlow los documentos y las firmas; Cachuelo la cuenta, los trabajos y los acuerdos.
  * Si el correo no está configurado o falla, no pasa nada: el documento sigue su curso.
  */
 class Avisos
 {
-    public static function enviar(string $para, string $asunto, string $titulo, array $parrafos, ?array $boton = null): bool
+    public static function enviar(string $para, string $asunto, string $titulo, array $parrafos, ?array $boton = null, string $marca = 'autograflow'): bool
     {
         if ($para === '' || ! filter_var($para, FILTER_VALIDATE_EMAIL)) {
             return false;
         }
         try {
-            $html = view('correo', compact('titulo', 'parrafos', 'boton'))->render();
+            $html = view('correo', compact('titulo', 'parrafos', 'boton', 'marca'))->render();
             Mail::html($html, fn ($m) => $m->to($para)->subject($asunto));
             return true;
         } catch (\Throwable $e) {

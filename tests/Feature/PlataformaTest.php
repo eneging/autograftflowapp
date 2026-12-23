@@ -652,6 +652,65 @@ class PlataformaTest extends TestCase
         $this->assertSame(1, (new Fpdi)->setSourceFile(StreamReader::createByString($this->get("/api/documentos/{$id}/archivo")->getContent())));
     }
 
+    public function test_anadir_otro_pdf_pone_sus_paginas_al_final_en_un_solo_pdf(): void
+    {
+        $this->registrar();
+        $id = $this->subir();
+        $this->preparar($id, 1); // texto en la página 1, firma en la 2
+        $pdf = file_get_contents(base_path('tests/fixtures/contrato.pdf'));
+        $anexo = $pdf."\n%anexo\n"; // otro archivo (otra huella), el mismo contrato de 2 páginas
+        $archivo = fn () => $this->get("/api/documentos/{$id}/archivo")->getContent();
+        $anexar = fn (array $datos = []) => $this->post("/api/documentos/{$id}/paginas/anexar", $datos + [
+            'original' => UploadedFile::fake()->createWithContent('Anexo 1.pdf', $anexo),
+            'preparado' => UploadedFile::fake()->createWithContent('preparado.pdf', $pdf),
+            'nombre' => 'Anexo 1.pdf',
+        ], self::H);
+
+        $this->post("/api/documentos/{$id}/paginas/anexar", ['nombre' => 'x.pdf'], self::H)->assertStatus(400);
+        $anexar(['preparado' => UploadedFile::fake()->createWithContent('preparado.pdf', 'hola')])->assertStatus(400)->assertJsonPath('error', 'El archivo no es un PDF');
+
+        // Sus campos detectados van a sus nuevas páginas: el cálculo queda como texto (sus scripts no se guardan) y, si su
+        // nombre ya lo usa el formulario del primer PDF, se cambia. Las firmas y las páginas que no existen se ignoran.
+        DB::table('documentos')->where('id', $id)->update(['formulario' => json_encode(['objects' => ['Total' => []]])]);
+        $det = $anexar(['campos' => json_encode([
+            ['tipo' => 'texto', 'pagina' => 1, 'x' => 190, 'y' => 349, 'w' => 250, 'h' => 18, 'etiqueta' => 'Nombre del aval', 'nombrePdf' => 'Nombre'],
+            ['tipo' => 'calculo', 'pagina' => 2, 'x' => 700, 'y' => 100, 'w' => 80, 'h' => 18, 'etiqueta' => 'Total', 'nombrePdf' => 'Total'],
+            ['tipo' => 'firma', 'pagina' => 1, 'x' => 10, 'y' => 10, 'w' => 100, 'h' => 40],
+            ['tipo' => 'texto', 'pagina' => 3, 'x' => 10, 'y' => 10, 'w' => 100, 'h' => 20],
+        ])])->assertOk()->json();
+        $this->assertSame([['ancho' => 612, 'alto' => 792]], array_values(array_unique($det['paginas'], SORT_REGULAR)));
+        $this->assertCount(4, $det['paginas']);
+        $this->assertSame([['f'.$det['firmantes'][0]['id'], 'texto', 1, 'Nombre'], ['f'.$det['firmantes'][0]['id'], 'firma', 2, ''], ['preparador', 'texto', 3, 'Nombre'], ['preparador', 'texto', 4, 'Total (añadido)']],
+            array_map(fn ($c) => [$c['firmante'], $c['tipo'], $c['pagina'], $c['nombrePdf']], $det['campos']));
+        $this->assertEquals(532, $det['campos'][3]['x'], 'recortado a la página (612 - 80)');
+        $this->assertSame(4, (new Fpdi)->setSourceFile(StreamReader::createByString($archivo())));
+        // La huella del original no cambia; la del añadido queda en el historial (que va en el certificado).
+        $this->assertSame(hash('sha256', $pdf), $det['sha256Original']);
+        $this->assertSame('Se añadió el PDF «Anexo 1.pdf» al final (las páginas 3-4) antes de enviarlo. Huella SHA-256 del PDF añadido: '.hash('sha256', $anexo), end($det['eventos'])['detalle']);
+
+        // Límites: páginas, peso del PDF unido y campos. Si no se puede, el documento queda como estaba.
+        config(['autograflow.limites.paginas' => 5]);
+        $anexar()->assertStatus(400)->assertJsonPath('error', 'Con ese PDF el documento tendría 6 páginas y el máximo es 5.');
+        config(['autograflow.limites.paginas' => 200, 'autograflow.limites.pdf_bytes' => strlen($anexo)]);
+        $anexar()->assertStatus(400)->assertJsonPath('error', fn ($e) => str_contains($e, 'el documento pesaría'));
+        $this->assertSame(4, (new Fpdi)->setSourceFile(StreamReader::createByString($archivo())));
+        config(['autograflow.limites.pdf_bytes' => 20 * 1024 * 1024, 'autograflow.limites.campos' => 5]);
+        $det = $anexar(['campos' => json_encode([
+            ['tipo' => 'casilla', 'pagina' => 1, 'x' => 50, 'y' => 50, 'w' => 12, 'h' => 12, 'etiqueta' => 'Acepto'],
+            ['tipo' => 'fecha', 'pagina' => 2, 'x' => 50, 'y' => 80, 'w' => 90, 'h' => 18, 'etiqueta' => 'Fecha'],
+        ]), 'nombre' => ''])->assertOk()->json();
+        $this->assertCount(6, $det['paginas']);
+        $this->assertSame([['casilla', 5]], array_map(fn ($c) => [$c['tipo'], $c['pagina']], array_slice($det['campos'], 4)));
+        $this->assertStringStartsWith('Se añadió otro PDF al final (las páginas 5-6)', end($det['eventos'])['detalle']);
+
+        // Enviado, ya no se cambia; y otra cuenta no puede.
+        $this->postJson("/api/documentos/{$id}/enviar", [], self::H)->assertOk();
+        $anexar()->assertStatus(409);
+        $this->assertCount(6, $this->getJson("/api/documentos/{$id}")->json('paginas'));
+        $this->registrar('luis@ejemplo.com');
+        $anexar()->assertStatus(404);
+    }
+
     public function test_quitar_pagina_firma_con_dni_y_certificado_de_evidencias(): void
     {
         $this->registrar();

@@ -7,6 +7,7 @@ import {
 } from "../../../../shared/cachuelo";
 import { TARIFAS, comision } from "../../../../shared/tarifas";
 import { Avatar } from "../../componentes/Avatar";
+import { SimboloCachuelo } from "../../componentes/marca";
 import { ErrorApi, cachuelo } from "../api";
 import { usarSesion } from "../sesion";
 import { usarCachuelo } from "./contexto";
@@ -360,7 +361,7 @@ const PASOS: { estado: EstadoAcuerdo; texto: string }[] = [
   { estado: "activo", texto: "Acordado" }, { estado: "iniciado", texto: "En curso" }, { estado: "entregado", texto: "Terminado" }, { estado: "completado", texto: "Completado" },
 ];
 const TITULOS: Partial<Record<EstadoAcuerdo, string>> = {
-  activo: "🤝 Acuerdo cerrado por", iniciado: "🔨 Trabajo en curso ·", entregado: "📦 Trabajo terminado ·", completado: "✅ Trabajo completado ·",
+  activo: "¡Trato hecho! Acuerdo cerrado por", iniciado: "🔨 Trabajo en curso ·", entregado: "📦 Trabajo terminado ·", completado: "✅ Trabajo completado ·",
 };
 const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" }) : "");
 
@@ -452,7 +453,10 @@ function CajaAcuerdo({ a, soyPro, saldo, contacto, otro, resenas, alPagar, alAva
 
   return (
     <div className={`cchAcuerdo activo ${a.estado}`}>
-      <strong>{TITULOS[a.estado]} {total}</strong>
+      {/* Recién cerrado: el símbolo «trato hecho» de Cachuelo. */}
+      <strong className={a.estado === "activo" ? "cchTratoHecho" : undefined}>
+        {a.estado === "activo" && <SimboloCachuelo simbolo="trato" tam={28} />}{TITULOS[a.estado]} {total}
+      </strong>
       <ol className="cchPasos" aria-label="Avance del trabajo">
         {PASOS.map((p, i) => <li key={p.estado} className={i < paso ? "hecho" : i === paso ? "actual" : ""} aria-current={i === paso ? "step" : undefined}>{p.texto}</li>)}
       </ol>
