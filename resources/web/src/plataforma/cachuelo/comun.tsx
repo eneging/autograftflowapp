@@ -5,6 +5,7 @@ import {
 } from "../../../../shared/cachuelo";
 import { FRANJAS, formatoKm, formatoMinutos } from "../../../../shared/geo";
 import { Avatar } from "../../componentes/Avatar";
+import { Kusi, usarKusi, type GestoKusi } from "../../componentes/Kusi";
 import { cachuelo } from "../api";
 import { usarSesion } from "../sesion";
 
@@ -176,10 +177,15 @@ export function ChipsRubro({ valor, alCambiar }: { valor: IdRubro | ""; alCambia
   );
 }
 
-export function Vacio({ icono, titulo, texto, children }: { icono: string; titulo: string; texto?: string; children?: ReactNode }) {
+/**
+ * Una lista vacía. Kusi descansa por defecto (no hay nada por ahora), piensa si conviene cambiar los filtros, saluda
+ * para empezar o se preocupa si algo no se puede. Oculta, vuelve el emoji.
+ */
+export function Vacio({ icono, titulo, texto, children, gesto = "duerme" }: { icono: string; titulo: string; texto?: string; children?: ReactNode; gesto?: GestoKusi }) {
+  const conKusi = usarKusi();
   return (
-    <div className="cchVacio">
-      <div className="cchVacioIcono" aria-hidden>{icono}</div>
+    <div className={`cchVacio${conKusi ? " cchVacioKusi" : ""}`}>
+      {conKusi ? <Kusi gesto={gesto} tam={90} /> : <div className="cchVacioIcono" aria-hidden>{icono}</div>}
       <strong>{titulo}</strong>
       {texto && <p>{texto}</p>}
       {children}

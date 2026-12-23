@@ -5,6 +5,7 @@ import { PortadaMarco } from "./Portada";
 import { usarSesion } from "./sesion";
 import { DemoPaso, usarGuia } from "./GuiaProceso";
 import { cambiarPasivo, usarPasivo } from "./asistido";
+import { Kusi, KusiGlobo, cambiarKusi, usarKusi, type GestoKusi } from "../componentes/Kusi";
 import "./asistente.css";
 
 /*
@@ -38,6 +39,7 @@ function AjustesAsistencia() {
   const { usuario } = usarSesion();
   const { guia, cambiar } = usarGuia();
   const pasivo = usarPasivo();
+  const conKusi = usarKusi();
   const activo = guia.estado === "pendiente" || guia.estado === "activa";
   return <section className="asistidoAjustes" aria-labelledby="asistidoTitulo">
     <h2 id="asistidoTitulo">Ayudas mientras trabajas</h2>
@@ -55,11 +57,21 @@ function AjustesAsistencia() {
       <span><strong>Modo asistido pasivo</strong>
         <small>Sin tarjetas: al terminar un paso del editor (nombre, firmantes, orden…), la vista baja al siguiente y este parpadea una vez. Si la guía está activa, ella tiene prioridad.</small></span>
     </label>
+    <label className="asistidoInterruptor asistidoKusi">
+      <input type="checkbox" role="switch" checked={conKusi} onChange={(e) => cambiarKusi(e.target.checked)} />
+      <span><strong>Kusi, la vicuña que te explica los pasos</strong>
+        <small>Te saluda, te cuenta cada paso y, en el modo pasivo, te avisa desde la esquina. Si la ocultas, la ayuda queda igual, solo sin ella. También se oculta desde el menú.</small></span>
+      <Kusi gesto="hola" tam={60} className="asistidoKusiDibujo" />
+    </label>
   </section>;
 }
 
+/** Cómo presenta Kusi cada paso: saluda al empezar, explica en el medio y celebra al final. */
+const GESTO_PASO: readonly GestoKusi[] = ["hola", "explica", "explica", "explica", "celebra"];
+
 export function Asistente() {
   const { usuario } = usarSesion();
+  const conKusi = usarKusi();
   const [params, setParams] = useSearchParams();
   const valor = Number(params.get("paso") ?? 1);
   const paso = Number.isInteger(valor) && valor >= 1 && valor <= PASOS.length ? valor - 1 : 0;
@@ -101,7 +113,10 @@ export function Asistente() {
       <section className="asistenteExplicacion" aria-labelledby="asistenteTitulo"><span className="asistenteNumero">PASO {paso + 1} DE {PASOS.length}</span><h2 id="asistenteTitulo" ref={titulo} tabIndex={-1}>{p.titulo}</h2><p>{p.texto}</p>
         <div className="asistenteDemos">{p.demos.map((n) => <DemoPaso key={n} paso={n} />)}</div>
         <div className="asistenteComo"><strong>Cómo se hace en AutograFlow</strong><ol>{p.como.map((c) => <li key={c}>{c}</li>)}</ol></div>
-        <div className="asistenteConsejo"><Icono n={p.icono} tam={22} /><p>{p.consejo}</p></div>
+        {/* El consejo lo da Kusi en su globo; oculta, vuelve el recuadro con el ícono del paso. */}
+        {conKusi
+          ? <KusiGlobo key={paso} gesto={GESTO_PASO[paso]} className="asistenteKusi"><p>{p.consejo}</p></KusiGlobo>
+          : <div className="asistenteConsejo"><Icono n={p.icono} tam={22} /><p>{p.consejo}</p></div>}
         {paso === 0 && <button type="button" className="primary" onClick={() => { setCargado(true); setAviso("El PDF de ejemplo está listo. Puedes continuar al paso de firmantes."); }}>{cargado ? "PDF de ejemplo preparado ✓" : "Probar con un PDF de ejemplo"}</button>}
         {paso === 1 && <div className="asistenteControles"><label htmlFor="ejemploFirmante">Nombre del firmante de ejemplo<input id="ejemploFirmante" value={nombre} onChange={e => setNombre(e.target.value)} maxLength={60} autoComplete="off" /></label><label htmlFor="ejemploOrden">Orden de firma<select id="ejemploOrden" value={orden} onChange={e => setOrden(e.target.value)}><option value="paralelo">Todos a la vez</option><option value="secuencial">En orden</option></select></label></div>}
         {paso === 2 && <div className="asistenteCampos" aria-label="Campos del documento de ejemplo"><button type="button" aria-pressed={firma} onClick={() => { setFirma(!firma); setAviso(firma ? "Campo de firma retirado del ejemplo." : "Campo de firma añadido y asignado al firmante de ejemplo."); }}>{firma ? "✓ Firma añadida" : "+ Añadir firma"}</button><button type="button" aria-pressed={fecha} onClick={() => { setFecha(!fecha); setAviso(fecha ? "Campo de fecha retirado del ejemplo." : "Campo de fecha añadido al ejemplo."); }}>{fecha ? "✓ Fecha añadida" : "+ Añadir fecha"}</button></div>}

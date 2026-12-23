@@ -10,6 +10,7 @@ import { AvisoPrivacidad } from "../componentes/Marco";
 import { VentanaLegal, VERSION_LEGAL, type TipoLegal } from "../componentes/Legal";
 import { MarcaCasilla } from "../componentes/MarcaCasilla";
 import { IdiomaContexto, rotuloDedo, traducir, usarIdioma, usarT } from "../componentes/idioma";
+import { KusiGlobo, type GestoKusi } from "../componentes/Kusi";
 import { PantallaFirma, type TipoImagen } from "../componentes/PantallaFirma";
 import { ErrorApi, plataforma, urls, type TextoLibre } from "./api";
 import { calcularPdf, type ValoresPdf } from "./calculos";
@@ -64,10 +65,10 @@ export function Firmar() {
   let contenido;
   if (error) contenido = <div className="card"><div className="afAlerta">{t(error)}</div></div>;
   else if (!v) contenido = <div className="card"><p id="loading">{t("Cargando documento...")}</p></div>;
-  else if (v.documento.estado === "rechazado") contenido = <Aviso v={v} token={token} titulo={t("Documento rechazado")} texto={t("Uno de los firmantes rechazó este documento, así que ya no se puede firmar.")} />;
+  else if (v.documento.estado === "rechazado") contenido = <Aviso v={v} token={token} gesto="pucha" titulo={t("Documento rechazado")} texto={t("Uno de los firmantes rechazó este documento, así que ya no se puede firmar.")} />;
   else if (v.yo.estado === "firmado" || v.documento.estado === "completado") contenido = <Terminado v={v} token={token} />;
-  else if (v.yo.estado === "rechazado") contenido = <Aviso v={v} token={token} titulo={t("Rechazaste este documento")} texto={t("Quien te lo envió ya fue notificado.")} />;
-  else if (!v.turno) contenido = <Aviso v={v} token={token} titulo={t("Todavía no es tu turno — Firmante {n}", { n: v.yo.orden })} texto={t("Este documento se firma en orden. Falta que firme {nombre}. Vuelve a abrir este enlace cuando te avisen.", { nombre: v.esperando ?? "" })} />;
+  else if (v.yo.estado === "rechazado") contenido = <Aviso v={v} token={token} gesto="pucha" titulo={t("Rechazaste este documento")} texto={t("Quien te lo envió ya fue notificado.")} />;
+  else if (!v.turno) contenido = <Aviso v={v} token={token} gesto="duerme" titulo={t("Todavía no es tu turno — Firmante {n}", { n: v.yo.orden })} texto={t("Este documento se firma en orden. Falta que firme {nombre}. Vuelve a abrir este enlace cuando te avisen.", { nombre: v.esperando ?? "" })} />;
   else contenido = <Llenar v={v} token={token} alTerminar={cargar} />;
   return (
     <IdiomaContexto.Provider value={idioma}>
@@ -98,12 +99,13 @@ function LogoEmpresa({ v, token }: { v: VistaFirmante; token: string }) {
   return v.documento.logo ? <div className="logoEmpresa"><img src={urls.logoFirmante(token)} alt={v.documento.empresa} /></div> : null;
 }
 
-function Aviso({ v, token, titulo, texto }: { v: VistaFirmante; token: string; titulo: string; texto: string }) {
+/** Rechazado o «todavía no es tu turno»: Kusi preocupada o descansando, con el mismo aviso. */
+function Aviso({ v, token, titulo, texto, gesto }: { v: VistaFirmante; token: string; titulo: string; texto: string; gesto: GestoKusi }) {
   return (
     <div className="card">
       <LogoEmpresa v={v} token={token} />
       <h1>{titulo}</h1>
-      <div className="notice"><strong>{v.documento.nombre}</strong><br />{texto}</div>
+      <KusiGlobo gesto={gesto} className="firmarKusi"><strong>{v.documento.nombre}</strong><br />{texto}</KusiGlobo>
     </div>
   );
 }
@@ -414,11 +416,11 @@ function Llenar({ v, token, alTerminar }: { v: VistaFirmante; token: string; alT
       <div className="card">
         <LogoEmpresa v={v} token={token} />
         <h1>{t("Completa tus datos — Firmante {n}", { n: v.yo.orden })}</h1>
-        <div className="notice">
+        <KusiGlobo gesto="explica" className="firmarKusi">
           <strong>{v.documento.nombre}</strong><br />
           {t("{remitente} te envió este documento. Llena los datos solicitados; al terminar podrás revisar el documento y firmarlo.", { remitente: v.documento.remitente })}
           {v.documento.mensaje && <><br /><em>«{v.documento.mensaje}»</em></>}
-        </div>
+        </KusiGlobo>
         <div className="flujoFormulario">
           {porPagina.map((n) => (
             <section key={n} className="flujoSeccion">
@@ -460,11 +462,12 @@ function Llenar({ v, token, alTerminar }: { v: VistaFirmante; token: string; alT
       <div className="card">
         <h1>{t("Documento listo para firmar — Firmante {n}", { n: v.yo.orden })}</h1>
         <LogoEmpresa v={v} token={token} />
-        <div className="notice">
+        {/* Kusi saluda y presenta el documento (oculta, queda el mismo aviso). */}
+        <KusiGlobo gesto="hola" className="firmarKusi">
           <strong>{t("Firmante {n}", { n: v.yo.orden })} · {v.yo.nombre}</strong>
           <br />{t("{remitente} te envió este documento. Revísalo y completa los campos marcados.", { remitente: v.documento.remitente + (v.documento.empresa && v.documento.empresa !== v.documento.remitente ? ` (${v.documento.empresa})` : "") })}
           {v.documento.mensaje && <><br /><em>«{v.documento.mensaje}»</em></>}
-        </div>
+        </KusiGlobo>
         <h3>{v.documento.nombre}</h3>
         <AvisoPrivacidad />
 

@@ -19,6 +19,7 @@ import { BotonFavorito, usarFavoritos } from "./favoritos";
 import { Avatar } from "./Avatar";
 import { enElDocumento, irAlDocumento, olvidarOrigen, volverDelDocumento } from "./irAlDocumento";
 import { ConBarraSuperior, RanuraBarraSuperior } from "./barraSuperior";
+import { BotonKusi, KusiEsquina } from "./Kusi";
 
 /*
  * Diseño (inspirado en Notion): lienzo blanco, barra lateral gris clara con el espacio de trabajo, la navegación y los
@@ -161,11 +162,13 @@ export function Marco({ children }: { children: ReactNode }) {
     </div>
   );
 
-  if (portada) return <>{aviso}<main className="mainPortada">{children}</main><Footer /></>;
+  // Kusi habla desde la esquina en cualquier página (p. ej. el modo pasivo del editor): va una vez, en cada variante.
+  if (portada) return <>{aviso}<main className="mainPortada">{children}</main><Footer /><KusiEsquina /></>;
   // Con sesión: barra lateral como en Notion. Firmantes y visitantes: barra superior sencilla.
-  if (usuario && !firmante) return <>{aviso}<ConLateral ancho={ancho}>{children}</ConLateral><Footer /></>;
+  if (usuario && !firmante) return <>{aviso}<ConLateral ancho={ancho}>{children}</ConLateral><Footer /><KusiEsquina /></>;
   return (
     <>
+      <KusiEsquina />
       {aviso}
       <header className="afHeader">
         <Logo a={firmante ? "#" : "/"} animar={30_000} />
@@ -496,6 +499,7 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
           : <Link to="/app/documentos" className="navItem nuevoDoc"><Icono n="mas" /><span>Nuevo documento</span></Link>}
         <BotonPaletas />
         <BotonTema conTexto />
+        <BotonKusi />
       </div>
     </aside>
   );

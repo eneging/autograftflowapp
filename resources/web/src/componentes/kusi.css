@@ -1,0 +1,155 @@
+/*
+ * Kusi, la vicuña (Kusi.tsx). Pixel art: el dibujo y su globo llevan bordes rectos, esquinas casi cuadradas y una sombra
+ * dura, como en la propuesta elegida. La tinta del globo sigue al tema (claro u oscuro).
+ */
+.kusi { display: inline-block; flex: none; line-height: 0; vertical-align: bottom; user-select: none; -webkit-user-select: none; }
+.kusi svg { display: block; overflow: visible; }
+/* En el tema oscuro, un borde claro de un pixel para que el contorno no se pierda en el fondo. */
+[data-theme="dark"] .kusi svg {
+  filter: drop-shadow(1px 0 0 rgba(255,255,255,.28)) drop-shadow(-1px 0 0 rgba(255,255,255,.28)) drop-shadow(0 1px 0 rgba(255,255,255,.28)) drop-shadow(0 -1px 0 rgba(255,255,255,.28));
+}
+
+/* ---------------------------------------------------------------- globo */
+.kusiGlobo { --kusiTinta: var(--ink); --kusiPapel: var(--fondo); display: flex; align-items: flex-start; gap: 16px; margin: 0 0 14px; }
+.kusiGloboTexto {
+  position: relative; flex: 1; min-width: 0; padding: 10px 14px; border: 2px solid var(--kusiTinta, var(--ink)); border-radius: 4px;
+  background: var(--kusiPapel, var(--fondo)); color: var(--ink); box-shadow: 3px 3px 0 var(--kusiTinta, var(--ink)); font-size: 14px; line-height: 1.5;
+}
+.kusiGloboTexto > :first-child { margin-top: 0; }
+.kusiGloboTexto > :last-child { margin-bottom: 0; }
+.kusiGloboTexto p { margin: 0 0 6px; }
+.kusiGloboTexto strong { color: inherit; }
+/*
+ * La cola: una escalera de tres pixeles de 4 px, pegada al borde izquierdo y a la altura de la cara de Kusi (el globo
+ * empieza a la altura de sus orejas).
+ */
+.kusiGlobo:not(.kusiGloboSolo) > .kusiGloboTexto::before {
+  content: ""; position: absolute; left: -14px; top: max(8px, calc(var(--kusiCara, 24px) - 10px)); width: 12px; height: 12px; background: var(--kusiTinta, var(--ink));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 66.67% 100%, 66.67% 66.67%, 33.33% 66.67%, 33.33% 33.33%, 0 33.33%);
+}
+/* Kusi oculta: el texto se queda, en un recuadro sencillo. */
+.kusiGloboSolo > .kusiGloboTexto { border: 1px solid var(--lineFuerte); border-radius: 8px; box-shadow: none; }
+
+/* ---------------------------------------------------------------- nota (una línea de ayuda en formularios) */
+.kusiNota { display: flex; align-items: flex-end; gap: 6px; }
+.kusiNota > .kusi { margin: -4px -2px -2px -5px; }
+.kusiNotaTexto { flex: 1; min-width: 0; }
+.kusiNotaSola { display: block; }
+
+/* ---------------------------------------------------------------- menú */
+/* Más específico que «.navItem > span { flex: 1 }» (tema.css): si no, el dibujo se queda con la mitad del ancho. */
+.navItem.botonKusi > .botonKusiDibujo { flex: 0 0 30px; width: 30px; margin: -8px -6px -8px -5px; overflow: visible; }
+.navItem.botonKusi > .botonKusiDibujo svg { width: 30px; height: 33px; }
+
+/* ---------------------------------------------------------------- en la esquina (modo pasivo y avisos breves) */
+.kusiEsquina {
+  position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); z-index: 45;
+  display: flex; align-items: flex-end; gap: 12px; max-width: min(360px, calc(100vw - 32px)); pointer-events: none;
+}
+.kusiEsquina > .kusi { opacity: .9; }
+.kusiEsquinaHabla > .kusi { opacity: 1; }
+.kusiEsquinaBurbuja { position: relative; flex: 1; min-width: 0; }
+.kusiEsquinaGlobo { padding-right: 34px; font-weight: 550; pointer-events: auto; }
+/* Vacía sigue en la página (el lector de pantalla anuncia lo que entra), pero no se ve. */
+.kusiEsquinaGlobo:empty {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); border: 0; box-shadow: none;
+}
+/* La cola apunta a la derecha, hacia Kusi. */
+.kusiEsquinaHabla .kusiEsquinaGlobo::before {
+  content: ""; position: absolute; right: -14px; top: 12px; width: 12px; height: 12px; background: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 100% 33.33%, 66.67% 33.33%, 66.67% 66.67%, 33.33% 66.67%, 33.33% 100%, 0 100%);
+}
+.kusiEsquinaCerrar {
+  position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 4px;
+  background: transparent; box-shadow: none; color: var(--ink2); font-size: 18px; line-height: 1; pointer-events: auto;
+}
+.kusiEsquinaCerrar:hover { background: var(--hover2); color: var(--ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .kusiEsquinaHabla .kusiEsquinaGlobo:not(:empty) { animation: kusiAparece .18s ease-out both; }
+}
+@media print { .kusiEsquina { display: none; } }
+
+@keyframes kusiAparece { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ---------------------------------------------------------------- Kusi en los avisos de toda la app */
+:root {
+  --kusiPucha: var(--kusiPuchaC); --kusiCelebra: var(--kusiCelebraC); --kusiCelebraB: var(--kusiCelebraBC);
+  --kusiPiensa1: var(--kusiPiensa1C); --kusiPiensa2: var(--kusiPiensa2C); --kusiPiensa3: var(--kusiPiensa3C);
+}
+:root[data-marca="autograflow"] {
+  --kusiPucha: var(--kusiPuchaA); --kusiCelebra: var(--kusiCelebraA); --kusiCelebraB: var(--kusiCelebraBA);
+  --kusiPiensa1: var(--kusiPiensa1A); --kusiPiensa2: var(--kusiPiensa2A); --kusiPiensa3: var(--kusiPiensa3A);
+}
+/* Errores: Kusi preocupada («¡pucha!»). Éxito: Kusi celebra con confeti un par de segundos. */
+:root[data-kusi="visible"] :is(div, p).afAlerta, :root[data-kusi="visible"] :is(div, p).okNotice {
+  position: relative; min-height: 46px; padding-left: 52px;
+}
+:root[data-kusi="visible"] :is(div, p).afAlerta::before, :root[data-kusi="visible"] :is(div, p).okNotice::before {
+  content: ""; position: absolute; left: 12px; top: 6px; width: 30px; height: 33px; background: var(--kusiPucha) center / 100% 100% no-repeat;
+}
+:root[data-kusi="visible"] :is(div, p).okNotice::before { background-image: var(--kusiCelebra); }
+/* «Cargando…»: Kusi piensa (aparece solo si la espera se alarga, para no destellar en cargas rápidas). */
+:root[data-kusi="visible"] p#loading::before {
+  content: ""; display: block; width: 60px; height: 66px; margin: 0 auto 8px; background: var(--kusiPiensa3) center / 100% 100% no-repeat;
+  animation: kusiEspera .2s .4s both;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-kusi="visible"] :is(div, p).okNotice::before { animation: kusiFiesta .4s steps(1, end) 5; }
+  :root[data-kusi="visible"] p#loading::before { animation: kusiEspera .2s .4s both, kusiPiensa 1.8s .4s steps(1, end) infinite; }
+}
+[data-theme="dark"][data-kusi="visible"] :is(.afAlerta, .okNotice, #loading)::before {
+  filter: drop-shadow(1px 0 0 rgba(255,255,255,.28)) drop-shadow(-1px 0 0 rgba(255,255,255,.28)) drop-shadow(0 1px 0 rgba(255,255,255,.28)) drop-shadow(0 -1px 0 rgba(255,255,255,.28));
+}
+@keyframes kusiEspera { from { opacity: 0; } to { opacity: 1; } }
+@keyframes kusiFiesta { 0% { background-image: var(--kusiCelebra); } 50% { background-image: var(--kusiCelebraB); } }
+@keyframes kusiPiensa {
+  0% { background-image: var(--kusiPiensa1); }
+  33.33% { background-image: var(--kusiPiensa2); }
+  66.67%, 100% { background-image: var(--kusiPiensa3); }
+}
+@media print { :root[data-kusi] :is(.afAlerta, .okNotice, #loading)::before { display: none; } }
+
+/* ---------------------------------------------------------------- en cada pantalla */
+/* Editor: «Toca el documento…», con Kusi señalando la hoja. */
+.avisoColocarKusi { display: flex; align-items: center; gap: 8px; }
+.avisoColocarKusi > .kusi { margin: -6px -2px -6px -6px; }
+/* Guía «Te acompaño»: Kusi junto al título del paso. */
+.guiaProcesoConKusi { display: flex; align-items: flex-start; gap: 18px; min-width: 0; }
+.guiaProcesoConKusi > div { flex: 1; min-width: 0; }
+.guiaProcesoKusi { margin-top: 4px; }
+@media (max-width: 640px) {
+  .guiaProcesoConKusi { gap: 12px; }
+  .guiaProcesoKusi { width: 60px !important; height: 66px !important; }
+}
+/* Cómo funciona: el consejo de cada paso en el globo de Kusi, y Kusi junto a su interruptor. */
+.asistenteKusi { margin: 24px 0; }
+.asistenteKusi .kusiGloboTexto p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--ink2); }
+.asistidoKusi { align-items: center; }
+.asistidoKusi > span:not(.kusi) { flex: 1; min-width: 0; }
+.asistidoKusiDibujo { margin: -12px 0 -12px 4px; }
+/* Portada de AutograFlow: Kusi cuenta el recorrido. */
+.recorridoVista .demoKusi { align-self: stretch; margin: 20px 0 6px; text-align: left; }
+.recorridoVista .demoKusi .kusiGloboTexto { font-size: 14px; }
+.demoFinAcciones { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; }
+.demoFinAcciones .demoSiguiente { margin-top: 0; }
+/* Documento firmado por todos. */
+.kusiDocumentoListo { margin: 14px 0 4px; }
+/* Cachuelo: bienvenida, consejos al publicar, el modo elegido, «¡Publicado!», reseñas y listas vacías. */
+.cchKusiBienvenida { margin: 10px 0 0; }
+.cchKusiConsejo { margin: 0 0 18px; }
+.cchKusiConsejo .kusiGloboTexto p { margin: 0 0 8px; }
+.cchKusiAcciones { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 12px; }
+.cchKusiAcciones .enlace { font-size: 13px; }
+.cchModoKusi { margin-top: 10px; font-size: 13px; color: var(--ink2); line-height: 1.45; }
+.cchModoKusi:empty { display: none; }
+.cchBannerKusi { padding-top: 6px; padding-bottom: 6px; }
+.cchBannerKusi > .kusi { margin: -4px -2px -4px -6px; }
+.cchKusiResena { margin: 4px 0 14px; }
+.cchVacioKusi > .kusi { margin-bottom: 2px; }
+/* Página de firma. */
+.firmarKusi { margin: 0 0 16px; }
+.firmarKusi .kusiGloboTexto { line-height: 1.55; }
+@media (max-width: 520px) {
+  .kusiGlobo { gap: 14px; --kusiCara: 24px !important; }
+  .kusiGlobo > .kusi { width: 60px !important; height: 66px !important; }
+}

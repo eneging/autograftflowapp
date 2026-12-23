@@ -4,6 +4,7 @@ import { CACHUELO, type FotoPortafolio, type IdRubro, type Modo, type PerfilCach
 import type { Ubicacion } from "../../../../shared/geo";
 import { ErrorApi, cachuelo } from "../api";
 import { usarSesion } from "../sesion";
+import { KusiNota } from "../../componentes/Kusi";
 import { usarCachuelo } from "./contexto";
 import { SelectorLugar } from "./lugar";
 import "../perfil.css";
@@ -19,15 +20,23 @@ export function ElegirModo({ valor, alCambiar }: { valor: Modo; alCambiar: (m: M
     ["cliente", "🙋", "Necesito a alguien", "Publico gratis lo que necesito y encuentro quién lo haga."],
   ];
   return (
-    <div className="cchModos" role="radiogroup" aria-label="¿Cómo usarás Cachuelo?">
-      {opciones.map(([m, icono, titulo, texto]) => (
-        <label key={m} className={`cchModo ${valor === m ? "activo" : ""}`}>
-          <input type="radio" name="modoCachuelo" value={m} checked={valor === m} onChange={() => alCambiar(m)} />
-          <span className="cchModoIcono" aria-hidden>{icono}</span>
-          <span><strong>{titulo}</strong><small>{texto}</small></span>
-        </label>
-      ))}
-    </div>
+    <>
+      <div className="cchModos" role="radiogroup" aria-label="¿Cómo usarás Cachuelo?">
+        {opciones.map(([m, icono, titulo, texto]) => (
+          <label key={m} className={`cchModo ${valor === m ? "activo" : ""}`}>
+            <input type="radio" name="modoCachuelo" value={m} checked={valor === m} onChange={() => alCambiar(m)} />
+            <span className="cchModoIcono" aria-hidden>{icono}</span>
+            <span><strong>{titulo}</strong><small>{texto}</small></span>
+          </label>
+        ))}
+      </div>
+      {/* Kusi explica el modo en una línea, justo cuando lo eliges. */}
+      <div className="cchModoKusi" aria-live="polite">
+        <KusiNota key={valor} gesto="explica">{valor === "profesional"
+          ? "¡Chévere! Te muestro los cachuelos cerca de ti y tú eliges a cuáles postular. Conectar es gratis."
+          : "¡Bacán! Publicas gratis lo que necesitas y los profesionales de tu zona te escriben."}</KusiNota>
+      </div>
+    </>
   );
 }
 
@@ -128,7 +137,7 @@ export function EditorPerfilCachuelo() {
         <div id="cch-ubicacion">
           <SelectorLugar valor={d.ubicacion} texto={d.lugarTexto} alCambiar={(ubicacion: Ubicacion | null) => cambiar({ ubicacion })}
             etiqueta={pro ? "¿Dónde trabajas?" : "¿Dónde estás? (aproximado)"} error={errores.ubicacion}
-            ayuda="Usamos el centro de tu distrito para calcular distancias: nadie ve tu ubicación exacta. Con «Mi ubicación», el GPS se guarda redondeado (~110 m) y solo sirve para tus propias distancias." />
+            ayuda="Tranqui, nadie ve tu ubicación exacta: medimos desde el centro de tu distrito. Con «Mi ubicación», el GPS se guarda redondeado (~110 m) y solo sirve para tus propias distancias." />
         </div>
 
         {pro && (

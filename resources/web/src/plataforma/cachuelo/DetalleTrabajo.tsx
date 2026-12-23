@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { CACHUELO, formaPago, modalidad, rubro, textoPresupuesto, tipo, urgencia, type Trabajo } from "../../../../shared/cachuelo";
 import { formatoMinutos } from "../../../../shared/geo";
 import { Avatar } from "../../componentes/Avatar";
+import { Kusi, usarKusi } from "../../componentes/Kusi";
 import { TARIFAS, formatoPrecio } from "../../../../shared/tarifas";
 import { cachuelo } from "../api";
 import { PortadaMarco } from "../Portada";
@@ -28,6 +29,7 @@ function Detalle() {
   const [t, setT] = useState<Trabajo | null>(null);
   const [error, setError] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const conKusi = usarKusi();
   const aviso = p.get("publicado") ? "publicado" : p.get("editado") ? "editado" : null;
   useEffect(() => {
     setT(null); setError("");
@@ -65,8 +67,10 @@ function Detalle() {
           <Link to={`${usuario ? "/app/explorar" : "/cachuelos"}?rubro=${t.rubro}`}>{r?.emoji} {r?.nombre}</Link>
         </nav>
         {aviso && t.esMio && (
-          <div className="cchBanner" role="status">
-            <strong>{aviso === "publicado" ? "✓ ¡Publicado!" : "✓ Cambios guardados."}</strong>
+          <div className={`cchBanner${conKusi ? " cchBannerKusi" : ""}`} role="status">
+            {/* Kusi celebra con confeti un par de segundos. */}
+            <Kusi gesto="celebra" tam={60} />
+            <strong>{aviso === "publicado" ? conKusi ? "¡Bacán! Tu cachuelo ya está publicado." : "✓ ¡Publicado!" : "✓ Cambios guardados."}</strong>
             <span>{aviso === "publicado" ? "Ya lo ven los profesionales de la zona. Compártelo para que llegue más rápido." : "Se ven al instante."}</span>
             <span className="cchEspacio" />
             <button type="button" className="botonChico" onClick={() => setP({}, { replace: true })}>Cerrar</button>

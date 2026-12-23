@@ -8,6 +8,7 @@ import {
 import { TARIFAS, comision } from "../../../../shared/tarifas";
 import { Avatar } from "../../componentes/Avatar";
 import { SimboloCachuelo } from "../../componentes/marca";
+import { KusiGlobo, usarKusi } from "../../componentes/Kusi";
 import { ErrorApi, cachuelo } from "../api";
 import { usarSesion } from "../sesion";
 import { usarCachuelo } from "./contexto";
@@ -380,6 +381,7 @@ function CajaAcuerdo({ a, soyPro, saldo, contacto, otro, resenas, alPagar, alAva
   const [motivo, setMotivo] = useState("");
   const [errorMotivo, setErrorMotivo] = useState("");
   const [calificando, setCalificando] = useState(false);
+  const conKusi = usarKusi();
   const [verDatos, setVerDatos] = useState(false);
   const total = `${soles(a.precio)}${CON_CANTIDAD.includes(a.formaPago) ? ` (${detallePropuesta({ precio: a.precio / a.cantidad, formaPago: a.formaPago, cantidad: a.cantidad })})` : ""}`;
   const vence = a.venceEn ? new Date(a.venceEn).toLocaleString("es", { weekday: "long", hour: "2-digit", minute: "2-digit" }) : "";
@@ -515,7 +517,8 @@ function CajaAcuerdo({ a, soyPro, saldo, contacto, otro, resenas, alPagar, alAva
       )}
       {cancelando && cancelar}
       {calificando && resenas?.puedo && (
-        <HojaCachuelo titulo={`Califica a ${otro}`} subtitulo="Tu reseña ayuda a otras personas a elegir con confianza." alCerrar={() => setCalificando(false)}>
+        <HojaCachuelo titulo={`Califica a ${otro}`} subtitulo={conKusi ? undefined : "Tu reseña ayuda a otras personas a elegir con confianza."} alCerrar={() => setCalificando(false)}>
+          {conKusi && <KusiGlobo gesto="hola" className="cchKusiResena">¿Qué tal la chamba? Tu reseña ayuda a otros a elegir con confianza.</KusiGlobo>}
           <FormResena rolSujeto={soyPro ? "cliente" : "profesional"} nombre={otro} plazo={resenas.plazo} otroEscribio={resenas.otroEscribio}
             alEnviar={async (d) => { await alResenar(d); setCalificando(false); }} alCancelar={() => setCalificando(false)} />
         </HojaCachuelo>

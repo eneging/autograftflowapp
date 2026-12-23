@@ -187,7 +187,7 @@ function ListaTrabajos({ filtros, cambiar, conSesion }: { filtros: FiltrosFeed; 
       )}
       {!res && cargando ? <p id="loading">Buscando cachuelos…</p>
         : res && !trabajos.length
-          ? <Vacio icono={filtros.guardados ? "♡" : "🧭"} titulo={filtros.guardados ? "No tienes trabajos guardados aquí" : "No hay trabajos con estos filtros"}
+          ? <Vacio icono={filtros.guardados ? "♡" : "🧭"} gesto={filtros.guardados ? "duerme" : "piensa"} titulo={filtros.guardados ? "No tienes trabajos guardados aquí" : "No hay trabajos con estos filtros"}
             texto={filtros.guardados ? "Toca ♡ en un trabajo para guardarlo y verlo después." : "Prueba con otra distancia, otro rubro o quita la búsqueda."}>
             {conSesion && !filtros.guardados && <Link className="boton" to="/app/publicar">¿Necesitas a alguien? Publica gratis</Link>}
           </Vacio>
@@ -243,7 +243,7 @@ function ListaProfesionales({ filtros, cambiar }: { filtros: FiltrosFeed; cambia
       {res && <div className="cchResumen" aria-live="polite">{res.total === 0 ? "Sin resultados" : `${res.total} ${res.total === 1 ? "profesional" : "profesionales"}`}{res.origen.lugarTexto ? ` cerca de ${res.origen.lugarTexto}` : ""}</div>}
       {!res && cargando ? <p id="loading">Buscando profesionales…</p>
         : res && !lista.length
-          ? <Vacio icono="👷" titulo="No hay profesionales con estos filtros" texto="Prueba con otra distancia u otro rubro. También puedes publicar tu trabajo: lo verán los profesionales de tu zona.">
+          ? <Vacio icono="👷" gesto="piensa" titulo="No hay profesionales con estos filtros" texto="Prueba con otra distancia u otro rubro. También puedes publicar tu trabajo: lo verán los profesionales de tu zona.">
             <Link className="boton" to="/app/publicar">Publicar lo que necesito</Link>
           </Vacio>
           : <div className="cchLista dos">{lista.map((p) => <TarjetaProfesional key={p.id} p={p} />)}</div>}

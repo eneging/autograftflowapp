@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react";
 import { cargarGeo, redondearCoord, type Geo, type Ubicacion } from "../../../../shared/geo";
+import { KusiNota } from "../../componentes/Kusi";
 
 /**
  * El catálogo de lugares (unos 760 KB comprimido) se descarga aparte y una sola vez: solo cuando la persona busca un
@@ -166,7 +167,8 @@ export function SelectorLugar({
       )}
       {(gps || errorGeo) && !abierto && <span className="cchAviso" role="status">{gps || errorGeo}</span>}
       {error && <span className="error">{error}</span>}
-      {ayuda && <span className="cchAyuda">{ayuda}</span>}
+      {/* La ayuda del lugar la dice Kusi (sobre todo, que nadie ve tu ubicación exacta). */}
+      {ayuda && <KusiNota className="cchAyuda">{ayuda}</KusiNota>}
       <FuenteLugares />
     </div>
   );

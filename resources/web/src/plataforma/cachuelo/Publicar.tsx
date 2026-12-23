@@ -6,6 +6,7 @@ import {
 } from "../../../../shared/cachuelo";
 import type { Ubicacion } from "../../../../shared/geo";
 import { ErrorApi, cachuelo } from "../api";
+import { KusiGlobo, cambiarKusi, usarKusi } from "../../componentes/Kusi";
 import { usarCachuelo } from "./contexto";
 import { SelectorLugar, usarGeo } from "./lugar";
 import { VisibilidadDireccionCampo } from "./PerfilCachuelo";
@@ -16,6 +17,12 @@ import "./cachuelo.css";
 const L = CACHUELO.limites;
 type Paso = 0 | 1 | 2;
 const PASOS = ["Qué necesitas", "Dónde", "Cuánto y cuándo"];
+/** Lo que aconseja Kusi en cada paso, con un ejemplo. */
+const CONSEJO_KUSI = [
+  "Cuéntalo como se lo dirías a un causa: qué pasa y qué necesitas. Así te escriben al toque.",
+  "¿Se hace en un lugar o a distancia? Elige hasta dónde buscar: mientras más amplio, más profesionales lo ven.",
+  "¿No sabes cuánto ofrecer? Déjalo «A convenir» y lo conversan por mensajes. ¿Es urgente? Elige «Hoy mismo».",
+];
 /** En qué paso se corrige cada campo que devuelve el servidor. */
 const PASO_DE: Record<string, Paso> = {
   titulo: 0, descripcion: 0, rubro: 0, tipo: 0,
@@ -51,7 +58,7 @@ export function Publicar() {
   if (error) return <div className="cchAsistente"><div className="afAlerta">{error}</div><Link to="/app/mis-trabajos">← Mis trabajos</Link></div>;
   if (perfil === undefined || original === undefined) return <div className="card"><p id="loading">Cargando…</p></div>;
   if (original && original.estado === "cerrado") {
-    return <div className="cchAsistente"><Vacio icono="🔒" titulo="Este trabajo ya está cerrado" texto="Los trabajos cerrados no se pueden editar. Puedes publicar uno nuevo."><Link className="boton primary" to="/app/publicar">Publicar uno nuevo</Link></Vacio></div>;
+    return <div className="cchAsistente"><Vacio icono="🔒" gesto="pucha" titulo="Este trabajo ya está cerrado" texto="Los trabajos cerrados no se pueden editar. Puedes publicar uno nuevo."><Link className="boton primary" to="/app/publicar">Publicar uno nuevo</Link></Vacio></div>;
   }
   const inicial: Borrador = original ? deTrabajo(original) : {
     titulo: "", descripcion: "", rubro: "", tipo: "ocasional", modalidad: "presencial",
@@ -66,6 +73,9 @@ function Asistente({ inicial, original }: { inicial: Borrador; original: Trabajo
   const navegar = useNavigate();
   const [d, setD] = useState<Borrador>(inicial);
   const [paso, setPaso] = useState<Paso>(0);
+  // Los consejos de Kusi en cada paso; «Entendido» los quita mientras publicas este trabajo.
+  const [conConsejos, setConConsejos] = useState(true);
+  const conKusi = usarKusi();
   const [hecho, setHecho] = useState<Paso | -1>(original ? 2 : -1);
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -161,6 +171,15 @@ function Asistente({ inicial, original }: { inicial: Borrador; original: Trabajo
       </ol>
 
       <section className="card pfSeccion cchFormulario" aria-label={PASOS[paso]}>
+        {conConsejos && (
+          <KusiGlobo key={paso} gesto="explica" className="cchKusiConsejo">
+            <p>{CONSEJO_KUSI[paso]}</p>
+            <div className="cchKusiAcciones">
+              {conKusi && <button type="button" className="enlace" onClick={() => cambiarKusi(false)}>Ocultar a Kusi</button>}
+              <button type="button" className="botonChico" onClick={() => setConConsejos(false)}>Entendido</button>
+            </div>
+          </KusiGlobo>
+        )}
         {paso === 0 && <>
           <label className={`pfCampo ${errores.titulo ? "conError" : ""}`}>¿Qué necesitas?
             <input autoFocus value={d.titulo} maxLength={L.titulo} onChange={(e) => cambiar({ titulo: e.target.value })} placeholder="Ej. Arreglar una fuga en el baño" />

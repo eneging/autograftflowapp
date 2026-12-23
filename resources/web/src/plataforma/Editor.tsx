@@ -21,6 +21,7 @@ import { GuiaProceso, usarGuia } from "./GuiaProceso";
 import { mostrarDocumentoParaMarcar } from "../componentes/irAlDocumento";
 import { EnBarraSuperior, usarBarraSuperior } from "../componentes/barraSuperior";
 import { enfatizar, usarPasivo } from "./asistido";
+import { Kusi, kusiDice, usarKusi, usarKusiEnEsquina } from "../componentes/Kusi";
 
 type CampoLocal = CampoEditor & { k: string };
 type ImagenPropia = "firma" | "sello" | "huella";
@@ -711,6 +712,8 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "", ane
       const det = await plataforma.enviar(inicial.id);
       recargarSesion(); // el saldo de la barra superior
       seguirDocumento(inicial.id, 5);
+      // Sin la guía (que ya acompaña el paso 5), Kusi celebra desde la esquina y dice qué sigue.
+      if (!guiaAqui && !firmoSoloYo) kusiDice("Comparte el enlace de cada firmante; aquí verás quién ya firmó.", { titulo: "¡Bacán, ya salió!", gesto: "celebra" });
       // Al guardar, el servidor da claves nuevas a los firmantes: el tuyo se reconoce por su posición.
       const iYo = lista.findIndex((f) => f.clave === miClave);
       const yo = iYo >= 0 ? det.firmantes.find((f) => f.orden === iYo + 1) : undefined;
@@ -901,6 +904,17 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "", ane
   // y solo avanza. No se usa si la guía (modo activo) acompaña este documento: ella ya lleva la vista a cada paso.
   const guiaAqui = (guia.estado === "activa" || guia.estado === "pendiente") && (!guia.documentoId || guia.documentoId === inicial.id);
   const asistir = pasivo && !guiaAqui && !esPlantilla;
+  // Kusi descansa chiquita en la esquina y despierta para decir qué toca («¡Ahora aquí!»). Con la guía no hace falta:
+  // la tarjeta de la guía ya trae a Kusi.
+  usarKusiEnEsquina(asistir);
+  const conKusi = usarKusi();
+  /** Lo que dice Kusi al llegar a cada paso del modo pasivo. */
+  const dichoDe = (p: PasoPasivo) => ({
+    nombre: "Ponle al documento un nombre fácil de reconocer.",
+    firmantes: soloYo ? "Ahora tu firma: hazla y marca dónde va." : "Ahora, quiénes firman y dónde va cada firma.",
+    orden: "Elige el orden y, si quieres, déjales un mensaje.",
+    enviar: firmoSoloYo ? "Todo listo: revisa y firma." : "Todo listo: revisa y dale «Guardar y enviar».",
+  })[p];
   // Solo tú: listo cuando tu firma está hecha (con DNI se hace al firmar, basta con marcar dónde va). Con otros: cuando
   // cada firmante tiene sus campos.
   const firmantesCompletos = soloYo ? (fActivo?.pedirDni ? camposDe(fActivo.clave, "firma") > 0 : !!misImagenes.firma)
@@ -919,7 +933,9 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "", ane
     if (senalados.current.has(clave)) return false;
     senalados.current.add(clave);
     // Se busca al final: «Apodo y envío» no existe si firmas solo tú, y mientras tanto pudo cerrarse una ventana.
-    setTimeout(() => enfatizar(document.querySelector(boton), 3), espera);
+    const dice = !asistir ? undefined : sinDatos ? "Ponle un apodo y elige cómo le llega su enlace."
+      : "Toca «Marcar dónde irá la firma» y luego el lugar en la hoja.";
+    setTimeout(() => enfatizar(document.querySelector(boton), 3, dice), espera);
     return true;
   }
   /** Avanza al paso p (nunca hacia atrás). Con parpadeo baja la vista hasta él; sin él solo recuerda dónde vas. */
@@ -930,7 +946,7 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "", ane
     pasoPasivo.current = p;
     if (!conParpadeo) return;
     if (p === "firmantes" && !soloYo && fActivo && senalarSiguiente(fActivo, 150)) return;
-    setTimeout(() => enfatizar(document.querySelector(`[data-paso="${p}"]`)), 150);
+    setTimeout(() => enfatizar(document.querySelector(`[data-paso="${p}"]`), 1, dichoDe(p)), 150);
   }
   /** Al salir de un paso: si vas a otro paso, avanza en silencio (no mueve la vista bajo tu clic); si no, va al siguiente. */
   const alSalirDe = (p: PasoPasivo) => (e: FocusEvent<HTMLElement>) => {
@@ -951,7 +967,7 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "", ane
     }
     if (!asistir || pasoPasivo.current) return;
     pasoPasivo.current = "nombre";
-    setTimeout(() => enfatizar(document.querySelector('[data-paso="nombre"]')), 300);
+    setTimeout(() => enfatizar(document.querySelector('[data-paso="nombre"]'), 1, dichoDe("nombre")), 300);
   }
 
   // Zoom: en la computadora, en la barra superior con «Vista previa» (a la izquierda de «Activar guía»), y así esa fila
@@ -1404,7 +1420,16 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "", ane
         )}
           </div>}
         </div>
-        {herramienta && <div className="avisoColocar">👆 Toca el documento donde va el campo «{ETIQUETA_TIPO[herramienta]}» {destino}. <button type="button" className="enlace" onClick={() => setHerramienta(null)}>Cancelar</button></div>}
+        {/* Kusi señala la hoja (o el dedo, si está oculta) y, con la firma en un documento de varias páginas, recuerda que
+            se puede copiar y pegar en todas. */}
+        {herramienta && (
+          <div className={`avisoColocar${conKusi ? " avisoColocarKusi" : ""}`}>
+            {conKusi ? <Kusi gesto="explica" tam={30} /> : "👆 "}
+            <span>Toca el documento donde va el campo «{ETIQUETA_TIPO[herramienta]}» {destino}.
+              {herramienta === "firma" && inicial.paginas.length > 1 && <> ¿Va en todas las páginas? Márcala, cópiala (⧉ Copiar) y dale «Pegar en todas las páginas», al toque.</>}
+              {" "}<button type="button" className="enlace" onClick={() => setHerramienta(null)}>Cancelar</button></span>
+          </div>
+        )}
         {/* Campo copiado: se pega en esta página (también pasando de una en una con las flechas) o en todas. */}
         {copiado && (
           <div className="barraPegar" role="group" aria-label="Campo copiado">

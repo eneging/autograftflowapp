@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { plataforma, type EstadoGuia, type Usuario } from "./api";
 import { usarSesion } from "./sesion";
 import { enfatizar, resaltar } from "./asistido";
+import { Kusi, usarKusi, type GestoKusi } from "../componentes/Kusi";
 import "./guia-proceso.css";
 
 const INICIAL: EstadoGuia = { estado: "pendiente", paso: 1, documentoId: null };
@@ -142,6 +143,7 @@ export function GuiaProceso({ etapa, documentoId, firmantesListos = false, campo
   completo?: boolean; plantilla?: boolean; cargando?: boolean; documentoDisponible?: boolean;
 }) {
   const { guia, cambiar, aviso } = usarGuia();
+  const conKusi = usarKusi();
   const activa = guia.estado === "pendiente" || guia.estado === "activa";
   const mismo = etapa === 'panel' || !guia.documentoId || guia.documentoId === documentoId;
   const paso = etapa === "panel" ? 1 : etapa === "editor" ? Math.max(2, Math.min(4, guia.paso)) : completo ? 6 : Math.max(5, guia.paso);
@@ -164,17 +166,23 @@ export function GuiaProceso({ etapa, documentoId, firmantesListos = false, campo
     return () => { clearTimeout(t); quitar(); };
   }, [visible, mismo, continuarDocumento, plantilla, objetivo]);
   if (!visible) return null;
+  // Kusi saluda al empezar, piensa cuando hay que decidir algo, explica cada paso y celebra el documento completado.
+  const gesto: GestoKusi = completo && etapa === "seguimiento" ? "celebra" : !mismo || plantilla ? "piensa"
+    : continuarDocumento || paso === 1 ? "hola" : "explica";
   function mostrar() {
     const elemento = document.querySelector<HTMLElement>(`[data-guia="${objetivo}"]`);
-    enfatizar(elemento, 3);
+    // La vista baja hasta el control y Kusi lo cuenta desde la esquina (la tarjeta queda arriba, fuera de la vista).
+    enfatizar(elemento, 3, objetivo === "descarga" ? "Descarga aquí el PDF firmado." : seleccionado.titulo);
     const control = elemento?.matches("button,a,input,[tabindex]") ? elemento : elemento?.querySelector<HTMLElement>("input,button,a,select,[tabindex]");
     control?.focus({ preventScroll: true });
   }
   const avanzar = (p: number) => cambiar({ estado: "activa", paso: p, documentoId: documentoId ?? null });
   return <aside className="guiaProceso" data-guia-tarjeta aria-labelledby="guiaProcesoTitulo">
-    <div className="guiaProcesoCabecera"><span>TE ACOMPAÑO · {continuarDocumento ? "CONTINUAR" : `${paso} DE 6`}</span><button type="button" onClick={() => cambiar({ ...guia, estado: "omitida", documentoId: null })}>Saltar guía ×</button></div>
+    <div className="guiaProcesoCabecera"><span>{conKusi ? "KUSI TE ACOMPAÑA" : "TE ACOMPAÑO"} · {continuarDocumento ? "CONTINUAR" : `${paso} DE 6`}</span><button type="button" onClick={() => cambiar({ ...guia, estado: "omitida", documentoId: null })}>Saltar guía ×</button></div>
     <div className="guiaProcesoProgreso" role="progressbar" aria-label="Progreso de la introducción" aria-valuemin={1} aria-valuemax={6} aria-valuenow={continuarDocumento ? guia.paso : paso}><span style={{ width: `${(continuarDocumento ? guia.paso : paso) / 6 * 100}%` }} /></div>
-    <div className="guiaProcesoCuerpo"><div>
+    <div className="guiaProcesoCuerpo"><div className="guiaProcesoConKusi">
+    <Kusi gesto={gesto} tam={90} className="guiaProcesoKusi" />
+    <div>
     <h2 id="guiaProcesoTitulo" aria-live="polite" aria-atomic="true">{continuarDocumento ? "Tu guía continúa en el documento" : !mismo ? "¿Seguimos con este documento?" : plantilla ? "Primero crea un documento desde tu plantilla" : seleccionado.titulo}</h2>
     <p className="guiaProcesoTexto">{continuarDocumento ? "Tu avance está guardado. Abre el documento para continuar con sus firmantes, campos y enlaces." : !mismo ? "Puedes continuar la introducción con este documento o volver al que estabas preparando." : plantilla ? "Usa «Usar esta plantilla» para crear una copia en borrador. Después puedes reiniciar la guía y preparar esa copia." : completo && etapa === "seguimiento" ? "Tu documento ya está completado. Puedes descargar el PDF firmado y su certificado con el botón resaltado." : seleccionado.texto}</p>
     <div className="guiaProcesoAcciones">
@@ -187,6 +195,7 @@ export function GuiaProceso({ etapa, documentoId, firmantesListos = false, campo
           {etapa === "seguimiento" && paso === 5 && <button type="button" className="primary" onClick={() => avanzar(6)}>Ya compartí los enlaces →</button>}
           {etapa === "seguimiento" && paso === 6 && <button type="button" className="primary" onClick={() => cambiar({ ...guia, estado: "completa", paso: 6, documentoId: documentoId! })}>Terminar introducción ✓</button>}
         </>}
+    </div>
     </div>
     </div>
     {!continuarDocumento && mismo && !plantilla && <DemoPaso paso={completo && etapa === "seguimiento" ? 6 : paso} />}

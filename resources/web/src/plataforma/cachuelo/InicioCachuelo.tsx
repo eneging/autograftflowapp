@@ -4,6 +4,7 @@ import { CACHUELO, type IdRubro, type Modo, type PerfilCachuelo, type Profesiona
 import type { Ubicacion } from "../../../../shared/geo";
 import { formatoPrecio, TARIFAS } from "../../../../shared/tarifas";
 import { LogoMarca } from "../../componentes/CargaLogo";
+import { KusiGlobo } from "../../componentes/Kusi";
 import { NotaLegalCachuelo } from "../../componentes/Legal";
 import { ErrorApi, cachuelo } from "../api";
 import { usarSesion } from "../sesion";
@@ -23,7 +24,7 @@ export function InicioCachuelo() {
   if (usuario.invitado || !perfil) {
     return (
       <div className="cchPagina">
-        <Vacio icono="👋" titulo="Crea tu cuenta para usar Cachuelo" texto="Con tu cuenta puedes publicar lo que necesitas o encontrar cachuelos cerca de ti. Es gratis.">
+        <Vacio icono="👋" gesto="hola" titulo="Crea tu cuenta para usar Cachuelo" texto="Con tu cuenta puedes publicar lo que necesitas o encontrar cachuelos cerca de ti. Es gratis.">
           <Link className="boton primary" to="/registro">Crear mi cuenta</Link>
         </Vacio>
         <Herramientas />
@@ -65,7 +66,9 @@ function PrimerosPasos({ perfil }: { perfil: PerfilCachuelo }) {
     <div className="cchBienvenida">
       <div>
         <h1>{saludo(usuario?.nombre ?? "")}</h1>
-        <p className="cchTenue">Dos datos y listo: así te mostramos lo que está cerca de ti.</p>
+        <KusiGlobo gesto="hola" className="cchKusiBienvenida">
+          <strong>¡Hola! Soy Kusi.</strong> ¿Buscas chamba o quieres que te hagan un cachuelo? Dos datos y te muestro lo que está cerca de ti.
+        </KusiGlobo>
       </div>
       <section className="card pfSeccion">
         <h2>1. ¿Cómo usarás Cachuelo?</h2>
@@ -89,7 +92,7 @@ function PrimerosPasos({ perfil }: { perfil: PerfilCachuelo }) {
       <section className="card pfSeccion">
         <h2>2. ¿Dónde estás?</h2>
         <SelectorLugar valor={ubicacion} alCambiar={setUbicacion} etiqueta="Tu distrito" error={errores.ubicacion}
-          ayuda="Las distancias se calculan desde el centro de tu distrito: nadie ve tu ubicación exacta." />
+          ayuda="Tranqui, nadie ve tu ubicación exacta: medimos las distancias desde el centro de tu distrito." />
       </section>
       {error && <div className="afAlerta" role="alert">{error}</div>}
       <NotaLegalCachuelo />

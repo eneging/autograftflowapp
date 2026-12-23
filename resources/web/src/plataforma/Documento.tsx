@@ -9,7 +9,8 @@ import { Editor, type Anexado } from "./Editor";
 import { InsigniaDoc, fechaHora } from "./Panel";
 import { usarSesion } from "./sesion";
 import { NavPaginas, PaginaPdf, posicion, usarPdf } from "./VisorPdf";
-import { GuiaProceso } from "./GuiaProceso";
+import { GuiaProceso, usarGuia } from "./GuiaProceso";
+import { KusiGlobo } from "../componentes/Kusi";
 
 /** Página de un documento: editor si es borrador, seguimiento si ya se envió. */
 export function DocumentoPagina() {
@@ -93,6 +94,9 @@ function Seguimiento({ d, recargar }: { d: DocumentoDetalle; recargar: () => voi
   const { usuario } = usarSesion();
   const navegar = useNavigate();
   const completo = d.estado === "completado";
+  // Con la guía activa, su tarjeta ya trae a Kusi celebrando: no se repite aquí.
+  const { guia } = usarGuia();
+  const conGuia = guia.estado === "pendiente" || guia.estado === "activa";
   const { doc, avance } = usarPdf(completo ? urls.final(d.id) : urls.original(d.id));
   const [pagina, setPagina] = useState(1);
   const [copiado, setCopiado] = useState<number | null>(null);
@@ -143,6 +147,11 @@ function Seguimiento({ d, recargar }: { d: DocumentoDetalle; recargar: () => voi
           {d.completadoEn && <> · completado {fechaHora(d.completadoEn)}</>}
           <div className="progreso"><span style={{ width: `${(firmados / Math.max(1, d.firmantes.length)) * 100}%` }} /></div>
         </div>
+        {completo && !conGuia && (
+          <KusiGlobo gesto="celebra" className="kusiDocumentoListo">
+            <strong>¡Bacán! {d.firmantes.length === 1 ? "Ya está firmado." : "Ya firmaron todos."}</strong> Descarga el PDF firmado aquí abajo o compártelo.
+          </KusiGlobo>
+        )}
         {/* Todos firmaron pero el servidor no pudo armar el PDF final: se reintenta cada vez que se abre esta página. */}
         {pdfPendiente && (
           <div className="afAlerta" role="alert">

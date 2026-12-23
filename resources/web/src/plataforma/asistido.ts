@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { kusiDice } from "../componentes/Kusi";
 
 /*
  * Modo asistido pasivo: mientras preparas un documento, al terminar cada paso la vista baja al siguiente y este parpadea
@@ -44,12 +45,14 @@ export function resaltar(el: Element | null | undefined) {
 
 /**
  * Lleva la vista al elemento y lo hace parpadear «veces» veces (0: solo lleva la vista). Con «reducir movimiento» el
- * desplazamiento no se anima; el parpadeo se mantiene (es un cambio de opacidad, no un movimiento).
+ * desplazamiento no se anima; el parpadeo se mantiene (es un cambio de opacidad, no un movimiento). Con `dice`, Kusi
+ * lo cuenta desde la esquina («¡Ahora aquí!» y qué toca hacer).
  */
-export function enfatizar(el: Element | null | undefined, veces = 1) {
+export function enfatizar(el: Element | null | undefined, veces = 1, dice?: string) {
   if (!(el instanceof HTMLElement)) return;
   // Con una ventana abierta (p. ej. «¿Quién firma?») no se mueve lo de atrás: quien la abre lleva la vista al cerrarla.
   if (document.querySelector('[aria-modal="true"]')) return;
+  if (dice && veces > 0) kusiDice(dice, { titulo: "¡Ahora aquí!", gesto: "explica" });
   // Un bloque alto (los firmantes y sus campos) se muestra desde su título; centrado se vería solo su mitad.
   const alto = el.getBoundingClientRect().height > window.innerHeight * 0.5;
   el.scrollIntoView({ block: alto ? "start" : "center", behavior: sinMovimiento() ? "auto" : "smooth" });

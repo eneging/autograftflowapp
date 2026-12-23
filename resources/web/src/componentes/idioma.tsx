@@ -29,6 +29,8 @@ export const rotuloDedo = (idioma: Idioma, d: { mano: Mano; dedo: Dedo }) => idi
   : `${DEDOS[d.dedo]} ${d.mano === "derecha" ? "derecho" : "izquierdo"}`;
 
 const EN: Record<string, string> = {
+  // Kusi, la vicuña que explica los pasos
+  "Cerrar lo que dice Kusi": "Close Kusi's message",
   // Página del firmante: estados
   "Este enlace no es válido.": "This link is not valid.",
   "Cargando documento...": "Loading document...",
