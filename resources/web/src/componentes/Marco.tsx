@@ -121,8 +121,8 @@ const enAplicacion = () =>
 const esIos = () => /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
 /** Portada, tarifas y acceso: página de presentación con su propia barra (ver PortadaMarco). */
 const RUTAS_PORTADA = /^\/(tarifas|ingresar|registro|olvide|restablecer|libro-de-reclamaciones|referidos|como-funciona|herramientas|cachuelos)?$/;
-/** Trabajos y perfiles de Cachuelo: sin sesión, con la barra de la portada (se abren desde enlaces compartidos). */
-const RUTAS_CACHUELO_PUBLICAS = /^\/(t|p)\/\d+$/;
+/** Trabajos, servicios y perfiles de Cachuelo: sin sesión, con la barra de la portada (se abren desde enlaces compartidos). */
+const RUTAS_CACHUELO_PUBLICAS = /^\/(t|s|p)\/\d+$/;
 /** Páginas de documentos: ahí tiene sentido la guía del proceso de firma. */
 const RUTAS_DOCUMENTOS = /^\/app\/(documentos|d\/\d+)$/;
 /** Páginas que abren los firmantes con su enlace: sin menú de cuenta. */

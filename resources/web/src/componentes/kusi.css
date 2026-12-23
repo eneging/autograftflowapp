@@ -128,10 +128,10 @@
 .asistidoKusi > span:not(.kusi) { flex: 1; min-width: 0; }
 .asistidoKusiDibujo { margin: -12px 0 -12px 4px; }
 /* Portada de AutograFlow: Kusi cuenta el recorrido. */
-.recorridoVista .demoKusi { align-self: stretch; margin: 20px 0 6px; text-align: left; }
-.recorridoVista .demoKusi .kusiGloboTexto { font-size: 14px; }
-.demoFinAcciones { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; }
-.demoFinAcciones .demoSiguiente { margin-top: 0; }
+/* Kusi en las escenas de «Cómo funciona» (HistoriaScroll): de las herramientas (demoKusi) y de Cachuelo (escenaKusi). */
+.historiaEscena :is(.demoKusi, .escenaKusi) { align-self: stretch; margin: 0; text-align: left; }
+.historiaEscena .demoKusi .kusiGloboTexto { font-size: 14px; }
+.historiaEscena .escenaKusi .kusiGloboTexto { font-size: 13.5px; }
 /* Documento firmado por todos. */
 .kusiDocumentoListo { margin: 14px 0 4px; }
 /* Cachuelo: bienvenida, consejos al publicar, el modo elegido, «¡Publicado!», reseñas y listas vacías. */

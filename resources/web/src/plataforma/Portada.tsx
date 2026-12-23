@@ -4,34 +4,49 @@ import { formatoPrecio, TARIFAS } from "../../../shared/tarifas";
 import { marcaDeRuta } from "../../../shared/marca";
 import { BotonTema, Logo, LogoMarca } from "../componentes/Marco";
 import { SimboloCachuelo } from "../componentes/marca";
+import { irASeccion, usarSeccionActiva, VolverArriba } from "../componentes/desplazamiento";
 import { ErrorApi, plataforma } from "./api";
 import { Recargar, TablaTarifas, usarTarifas } from "./Saldo";
 import { usarSesion } from "./sesion";
 import { Bienvenida } from "./Bienvenida";
 import { RegistroDinamico } from "./Registro";
 
+/** Una sección de una portada de una sola página: el menú lleva a ella. «opcional»: se oculta si el menú no cabe. */
+export type SeccionPortada = { id: string; texto: string; icono?: ReactNode; opcional?: boolean };
+
 /**
  * Portada, tarifas y acceso (estilo Notion): barra superior con el logo y los accesos, un titular opcional y el
  * contenido sobre el lienzo blanco. «angosta» centra una columna estrecha (iniciar sesión, crear cuenta…); «libre», sin
  * la tarjeta central (portada de Cachuelo y las páginas públicas de trabajos y perfiles).
+ * «inicio» (las portadas de cada marca) suma la barra de avance y «Volver arriba»; con «secciones», el menú lleva a las
+ * secciones de la misma página y marca la que se está leyendo (desplazamiento.tsx).
  */
-export function PortadaMarco({ children, despues, titular, angosta = false, inicio = false, libre = false }: {
+export function PortadaMarco({ children, despues, titular, angosta = false, inicio = false, libre = false, secciones }: {
   children: ReactNode; despues?: ReactNode; titular?: ReactNode; angosta?: boolean; inicio?: boolean; libre?: boolean;
+  secciones?: readonly SeccionPortada[];
 }) {
   const { usuario } = usarSesion();
   const { pathname } = useLocation();
   // El enlace a la otra marca lleva su símbolo: así se ve que Cachuelo y AutograFlow son dos cosas distintas.
   const cachuelo = marcaDeRuta(pathname) === "cachuelo";
+  const actual = usarSeccionActiva(!!secciones);
   return (
     <div className={`landing ${inicio ? "landingInicio" : ""}`}>
       <a className="saltarContenido" href="#contenidoPortada">Saltar al contenido</a>
       <nav className="landingNav" aria-label="Navegación principal">
         <Logo animar={30_000} />
         <div className="landingNavDer">
-          <Link className="navLink navLinkMarca soloEscritorio" to="/cachuelos">{!cachuelo && <SimboloCachuelo tam={16} />}Cachuelos</Link>
-          <Link className="navLink navLinkMarca soloEscritorio" to="/herramientas">{cachuelo && <LogoMarca tam={16} />}Herramientas</Link>
-          {inicio && <Link className="navLink soloEscritorio" to="/como-funciona">Cómo funciona</Link>}
-          <Link className="navLink soloEscritorio" to="/tarifas">Tarifas</Link>
+          {secciones
+            ? secciones.map((s) => (
+              <a key={s.id} href={`#${s.id}`} onClick={(e) => irASeccion(s.id, e)} aria-current={actual === s.id ? "true" : undefined}
+                className={`navLink navLinkMarca soloEscritorio${s.opcional ? " navOpcional" : ""}`}>{s.icono}{s.texto}</a>
+            ))
+            : <>
+              <Link className="navLink navLinkMarca soloEscritorio" to="/cachuelos">{!cachuelo && <SimboloCachuelo tam={16} />}Cachuelos</Link>
+              <Link className="navLink navLinkMarca soloEscritorio" to="/herramientas">{cachuelo && <LogoMarca tam={16} />}Herramientas</Link>
+              {inicio && <Link className="navLink soloEscritorio" to="/como-funciona">Cómo funciona</Link>}
+              <Link className="navLink soloEscritorio" to="/tarifas">Tarifas</Link>
+            </>}
           <BotonTema />
           {usuario
             ? <Link className="boton primary botonChico" to="/app">Ir a mi cuenta</Link>
@@ -40,14 +55,17 @@ export function PortadaMarco({ children, despues, titular, angosta = false, inic
                 <Link className="boton oscuro botonChico" to="/registro">Crear cuenta gratis</Link>
               </>}
         </div>
+        {inicio && <span className="landingProgreso" aria-hidden="true" />}
       </nav>
+      {/* tabIndex: «Saltar al contenido» y «Volver arriba» llevan el foco aquí. */}
       {libre
-        ? <div id="contenidoPortada" className="authWrap cchLibre">{children}</div>
-        : <div id="contenidoPortada" className={`authWrap ${angosta ? "angosta" : ""}`}>
+        ? <div id="contenidoPortada" tabIndex={-1} className="authWrap cchLibre">{children}</div>
+        : <div id="contenidoPortada" tabIndex={-1} className={`authWrap ${angosta ? "angosta" : ""}`}>
           {titular && <header className="authHeader">{titular}</header>}
           <div className="authCard">{children}</div>
           {despues}
         </div>}
+      {inicio && <VolverArriba />}
     </div>
   );
 }

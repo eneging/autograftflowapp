@@ -1,17 +1,28 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { costoEnvio, formatoPrecio, TARIFAS } from "../../../shared/tarifas";
 import { Icono } from "../componentes/Marco";
 import { KusiGlobo, usarKusi, type GestoKusi } from "../componentes/Kusi";
+import { HistoriaScroll, irASeccion, type PasoHistoria } from "../componentes/desplazamiento";
 import { CelularFirma } from "./CelularFirma";
 import { usarTarifas } from "./Saldo";
 import "./bienvenida.css";
 
+/** El recorrido, contado con el scroll: cada paso con el título y la nota de su escena de ejemplo. */
 const PASOS = [
-  { titulo: "Prepara tu PDF", texto: "Sube tu documento, añade a los firmantes y coloca los campos donde los necesitas.", icono: "doc" },
-  { titulo: "Comparte el enlace", texto: "Envía el enlace personal por WhatsApp. Cada persona abre el documento y firma desde su celular.", icono: "equipo" },
-  { titulo: "Recibe las firmas", texto: "Consulta quién ha firmado y descarga el PDF completo con su certificado de firmas.", icono: "verificar" },
+  { titulo: "Prepara tu PDF", texto: "Sube tu documento, añade a los firmantes y coloca los campos donde los necesitas.", icono: "doc",
+    escena: "Un PDF. Tu punto de partida.", nota: "En el editor eliges quién firma y dónde." },
+  { titulo: "Comparte el enlace", texto: "Envía el enlace personal por WhatsApp. Cada persona abre el documento y firma desde su celular.", icono: "equipo",
+    escena: "Un enlace. Sin instalar nada.", nota: "Cada persona ve y completa los campos que le asignaste." },
+  { titulo: "Recibe las firmas", texto: "Consulta quién ha firmado y descarga el PDF completo con su certificado de firmas.", icono: "verificar",
+    escena: "Todas las firmas, en un lugar.", nota: "El certificado registra la actividad de los firmantes." },
 ] as const;
+
+/** Lo que muestra la escena de cada paso. */
+const DEMOS = [
+  <div className="demoArchivo" key="archivo"><Icono n="doc" tam={26} /><span><strong>Acuerdo-de-servicios.pdf</strong><small>Ejemplo de documento</small></span><span className="demoEstado">PDF</span></div>,
+  <div className="demoMensaje" key="mensaje"><strong>Hola, María 👋</strong><p>Te comparto el documento para que lo revises y firmes desde tu celular.</p><span>Enlace personal de firma ↗</span></div>,
+  <div className="demoFinal" key="final"><span className="firmaCheck" aria-hidden>✓</span><strong>Firmas completadas</strong><p>PDF firmado + certificado</p><span className="demoEstado">Listo para descargar</span></div>,
+];
 
 /** Lo que cuenta Kusi en cada paso del recorrido. */
 const KUSI: readonly { gesto: GestoKusi; dice: string }[] = [
@@ -21,11 +32,25 @@ const KUSI: readonly { gesto: GestoKusi; dice: string }[] = [
 ];
 
 export function Bienvenida() {
-  const [paso, setPaso] = useState(0);
   const conKusi = usarKusi();
   const { moneda } = usarTarifas();
   const bono = formatoPrecio(TARIFAS.bienvenida.monto, moneda);
   const envio = formatoPrecio(costoEnvio(1), moneda);
+  // Kusi cuenta los tres pasos; oculta, vuelve el ícono de cada paso.
+  const pasos: PasoHistoria[] = PASOS.map((p, i) => ({
+    titulo: p.titulo,
+    texto: p.texto,
+    escena: (
+      <>
+        {conKusi
+          ? <KusiGlobo gesto={KUSI[i].gesto} tam={90} className="demoKusi">{KUSI[i].dice}</KusiGlobo>
+          : <div className="demoIcono"><Icono n={p.icono} tam={30} /></div>}
+        <p className="historiaEscenaTitulo">{p.escena}</p>
+        {DEMOS[i]}
+        <p className="demoNota">{p.nota}</p>
+      </>
+    ),
+  }));
   return (
     <div className="bienvenida">
       <section className="entradaHero" aria-labelledby="tituloEntrada">
@@ -35,7 +60,7 @@ export function Bienvenida() {
           <p>Envía tu PDF por WhatsApp y recibe las firmas desde el celular. Sin imprimir, escanear ni coordinar reuniones.</p>
           <div className="entradaAcciones">
             <Link className="boton primary" to="/registro?volver=/app/documentos">Empezar gratis <span aria-hidden>↗</span></Link>
-            <Link className="boton" to="/como-funciona">Ver cómo funciona <span aria-hidden>→</span></Link>
+            <a className="boton" href="#como-funciona" onClick={(e) => irASeccion("como-funciona", e)}>Ver cómo funciona <span aria-hidden>↓</span></a>
           </div>
           <p className="entradaMicro">{bono} de regalo al crear tu cuenta · Sin planes ni tarjeta</p>
         </div>
@@ -52,32 +77,15 @@ export function Bienvenida() {
         <span><Icono n="verificar" /> Sigue el estado de cada firma</span>
       </div>
 
-      <section id="como-funciona" className="entradaSeccion" aria-labelledby="tituloPasos">
+      {/* Los pasos avanzan al bajar: la escena de la derecha queda fija y cambia con el paso del centro de la pantalla. */}
+      <section id="como-funciona" tabIndex={-1} className="entradaSeccion" aria-labelledby="tituloPasos">
         <span className="entradaEyebrow">UN RECORRIDO SIMPLE</span>
         <h2 id="tituloPasos">Menos trámites. Más cosas hechas.</h2>
         <p>De tu archivo al documento firmado, en tres pasos.</p>
-        <div className="recorrido">
-          <div className="recorridoOpciones" aria-label="Explorar los pasos">
-            {PASOS.map((p, i) => <button type="button" key={p.titulo} className={paso === i ? "activo" : ""} aria-pressed={paso === i} aria-controls="vistaPaso" onClick={() => setPaso(i)}><span className="recorridoNumero">0{i + 1}</span><span><strong>{p.titulo}</strong><span>{p.texto}</span></span><span aria-hidden>↗</span></button>)}
-          </div>
-          <div id="vistaPaso" className="recorridoVista" aria-live="polite" aria-atomic="true">
-            <span className="demoEtiqueta">DEMOSTRACIÓN · PASO {paso + 1} DE 3</span>
-            {/* Kusi cuenta los tres pasos, uno por uno; oculta, vuelve el ícono del paso. */}
-            {conKusi
-              ? <KusiGlobo key={paso} gesto={KUSI[paso].gesto} tam={90} className="demoKusi">{KUSI[paso].dice}</KusiGlobo>
-              : <div className="demoIcono"><Icono n={PASOS[paso].icono} tam={30} /></div>}
-            <h3>{["Un PDF. Tu punto de partida.", "Un enlace. Sin instalar nada.", "Todas las firmas, en un lugar."][paso]}</h3>
-            {paso === 0 ? <div className="demoArchivo"><Icono n="doc" tam={26} /><span><strong>Acuerdo-de-servicios.pdf</strong><small>Ejemplo de documento</small></span><span className="demoEstado">PDF</span></div>
-              : paso === 1 ? <div className="demoMensaje"><strong>Hola, María 👋</strong><p>Te comparto el documento para que lo revises y firmes desde tu celular.</p><span>Enlace personal de firma ↗</span></div>
-              : <div className="demoFinal"><span className="firmaCheck" aria-hidden>✓</span><strong>Firmas completadas</strong><p>PDF firmado + certificado</p><span className="demoEstado">Listo para descargar</span></div>}
-            <p className="demoNota">{["En el editor eliges quién firma y dónde.", "Cada persona ve y completa los campos que le asignaste.", "El certificado registra la actividad de los firmantes."][paso]}</p>
-            {paso === 2 && conKusi
-              ? <div className="demoFinAcciones">
-                <Link className="boton primary" to="/registro?volver=/app/documentos">Empezar <span aria-hidden>↗</span></Link>
-                <button className="demoSiguiente" type="button" onClick={() => setPaso(0)}>Volver al primer paso</button>
-              </div>
-              : <button className="demoSiguiente" type="button" onClick={() => setPaso((paso + 1) % PASOS.length)}>{paso === 2 ? "Volver al primer paso" : "Ver siguiente paso"} <span aria-hidden>→</span></button>}
-          </div>
+        <HistoriaScroll pasos={pasos} etiqueta={(i) => `DEMOSTRACIÓN · PASO ${i + 1} DE ${pasos.length}`} className="historiaFirma" />
+        <div className="historiaFin">
+          <Link className="boton primary" to="/registro?volver=/app/documentos">Empezar gratis <span aria-hidden>↗</span></Link>
+          <Link className="enlace" to="/como-funciona">Ver la guía completa, paso a paso →</Link>
         </div>
       </section>
 

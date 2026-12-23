@@ -1,0 +1,94 @@
+/* ------------------------------------------------------------------ portadas que se recorren con el scroll
+   (desplazamiento.tsx). El menú lleva a cada sección y marca la actual, la barra fina muestra el avance, los bloques
+   aparecen al entrar en pantalla y «Cómo funciona» avanza al bajar. Sin «reducir movimiento», nada se anima. */
+
+/* Las secciones quedan debajo de la barra fija al saltar a ellas; el foco que reciben no se dibuja (no son controles). */
+.landing [data-seccion], .landing .entradaSeccion { scroll-margin-top: 72px; }
+.landing [data-seccion]:focus, .landing .entradaSeccion:focus, #contenidoPortada:focus { outline: none; }
+
+/* Sección actual en el menú. */
+.landingNav .navLink[aria-current="true"] { background: var(--hover2); }
+[data-marca="cachuelo"] .landingNav .navLink[aria-current="true"] { background: var(--cchLimaSuave); }
+@media (max-width: 1100px) { .landingNav .navOpcional { display: none; } }
+
+/* Barra de avance de la lectura, debajo del menú. Solo donde el navegador la mueve con el scroll (sin JavaScript). */
+.landingProgreso { display: none; }
+@supports (animation-timeline: scroll()) {
+  .landingProgreso {
+    display: block; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none;
+    background: var(--accent); transform-origin: 0 50%; transform: scaleX(0);
+    animation: progresoLectura auto linear both; animation-timeline: scroll(root block);
+  }
+  [data-marca="cachuelo"] .landingProgreso { background: var(--cchNaranja); }
+}
+@keyframes progresoLectura { to { transform: scaleX(1); } }
+
+/* Bloques que aparecen al entrar en pantalla: solo con animaciones ligadas al scroll. Usa «translate» y no «transform»
+   para no pisar el giro de una tarjeta ni su efecto al pasar el puntero; terminada la entrada, la regla deja de aplicarse. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .landingInicio :is(.cchSeccion > h2, .cchSeccion > .cchSub, .cchLista > *, .cchRubrosServicios, .cchLados > *, .cchComo > *,
+      .cchPrecios > *, .cchFaq > details, .cchFinal, .historiaEscenaMovil, .entradaBeneficios > span,
+      .entradaSeccion > :is(.entradaEyebrow, h2, p), .entradaGratis, .preguntasLista > details) {
+      animation: revelar auto linear backwards; animation-timeline: view(); animation-range: entry 0% entry 70%;
+    }
+  }
+}
+@keyframes revelar { from { opacity: 0; translate: 0 26px; } }
+
+/* «Volver arriba». */
+.volverArriba {
+  position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 40;
+  display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%;
+  background: var(--fondo); color: var(--ink); border: 1px solid var(--lineFuerte); box-shadow: var(--sombraMenu);
+  font-size: 18px; line-height: 1; cursor: pointer;
+  opacity: 0; visibility: hidden; translate: 0 8px; transition: opacity .2s ease, translate .2s ease, visibility 0s linear .2s;
+}
+.volverArriba.visible { opacity: 1; visibility: visible; translate: 0 0; transition: opacity .2s ease, translate .2s ease; }
+.volverArriba:hover { background: var(--hover); }
+.volverArriba:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+/* «Cómo funciona» contado con el scroll: pasos a la izquierda, escena fija a la derecha. */
+.historia {
+  --altoEscena: 430px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 64px); align-items: start; text-align: left;
+}
+.historiaPasos { list-style: none; margin: 0; padding: 0; }
+.historiaPasos > li {
+  min-height: max(40vh, 240px); display: grid; align-content: center; gap: 8px; padding: 18px 0 18px 22px;
+  border-left: 2px solid var(--line); opacity: .45; transition: opacity .3s ease, border-color .3s ease;
+}
+.historiaPasos > li.activo { opacity: 1; border-left-color: var(--historiaAcento, var(--accent)); }
+.historiaNumero { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--historiaAcento, var(--accent)); }
+.historiaPasos h3 { margin: 0; font-size: clamp(20px, 2.2vw, 26px); line-height: 1.2; letter-spacing: -.02em; }
+.historiaPasos p { margin: 0; max-width: 46ch; color: var(--ink2); font-size: 15.5px; line-height: 1.6; }
+.historiaEscenaMovil { display: none; }
+.historiaEscenario { position: sticky; top: max(72px, calc(50vh + 29px - var(--altoEscena) / 2)); display: grid; justify-items: center; gap: 12px; }
+.historiaEscena {
+  width: 100%; min-height: var(--altoEscena); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding: 26px; border-radius: 16px; background: var(--lateral); border: 1px solid var(--lineFuerte); text-align: center;
+  animation: escenaEntra .45s ease both;
+}
+.historiaEtiqueta { font-size: 10px; letter-spacing: .1em; color: var(--ink2); }
+.historiaEscenaTitulo { margin: 0; color: var(--ink); font-size: 19px; font-weight: 650; letter-spacing: -.02em; }
+.historiaPuntos { display: flex; gap: 6px; }
+.historiaPuntos > span { width: 7px; height: 7px; border-radius: 4px; background: var(--lineFuerte); transition: width .3s ease, background-color .3s ease; }
+.historiaPuntos > span.activo { width: 22px; background: var(--historiaAcento, var(--accent)); }
+.historiaLeyenda { margin: 0; font-size: 11px; color: var(--ink2); }
+.historiaFin { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 28px; }
+@keyframes escenaEntra { from { opacity: 0; translate: 0 10px; scale: .985; } }
+
+/* En pantallas angostas: una columna, y cada paso con su escena debajo. */
+@media (max-width: 900px) {
+  .historia { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .historiaEscenario { display: none; }
+  .historiaPasos > li { min-height: 0; opacity: 1; padding: 16px 0 24px 18px; }
+  .historiaEscenaMovil { display: block; margin-top: 10px; }
+  .historiaEscenaMovil .historiaEscena { min-height: 0; padding: 20px 16px; animation: none; }
+}
+@media (max-width: 640px) { .volverArriba { width: 40px; height: 40px; font-size: 16px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .volverArriba, .volverArriba.visible, .historiaPasos > li, .historiaPuntos > span { transition: none; }
+  .historiaEscena { animation: none; }
+}

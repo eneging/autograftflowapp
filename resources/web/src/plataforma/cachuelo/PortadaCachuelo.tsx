@@ -1,11 +1,13 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { CACHUELO, rubro as datosRubro, type IdRubro, type Servicio, type Trabajo } from "../../../../shared/cachuelo";
 import type { Ubicacion } from "../../../../shared/geo";
 import { formatoPrecio, TARIFAS } from "../../../../shared/tarifas";
 import { LogoMarca } from "../../componentes/CargaLogo";
+import { HistoriaScroll, irASeccion, usarSaltoInicial, type PasoHistoria } from "../../componentes/desplazamiento";
+import { KusiGlobo, usarKusi, type GestoKusi } from "../../componentes/Kusi";
 import { cachuelo } from "../api";
-import { PortadaMarco } from "../Portada";
+import { PortadaMarco, type SeccionPortada } from "../Portada";
 import { usarTarifas } from "../Saldo";
 import { usarSesion } from "../sesion";
 import { TarjetaServicio, TarjetaTrabajo } from "./comun";
@@ -18,11 +20,93 @@ type Lado = "trabajo" | "alguien" | "servicio";
 /** Los rubros con servicios sugeridos (notarías, talleres, limpieza…), para la franja de servicios. */
 const RUBROS_SERVICIOS = Object.keys(CACHUELO.serviciosSugeridos).map((id) => datosRubro(id)).filter((r) => r !== null);
 
+/**
+ * La portada es una sola página que se recorre con el scroll: el menú de arriba lleva a cada sección (en el orden en que
+ * aparecen) y marca la que se está leyendo. En el celular, donde el menú no cabe, un índice bajo el buscador.
+ */
+const SECCIONES: readonly SeccionPortada[] = [
+  { id: "cachuelos", texto: "Cachuelos" },
+  { id: "servicios", texto: "Servicios", opcional: true },
+  { id: "como-funciona", texto: "Cómo funciona", opcional: true },
+  { id: "herramientas", texto: "Herramientas", icono: <LogoMarca tam={16} /> },
+  { id: "tarifas", texto: "Tarifas" },
+];
+const INDICE_MOVIL: readonly SeccionPortada[] = [...SECCIONES, { id: "preguntas", texto: "Preguntas" }];
+
+/** «Así de simple», del pedido al trabajo terminado. Las escenas son un ejemplo ilustrativo (nombres y precios inventados). */
+const PASOS: readonly { titulo: string; texto: string; gesto: GestoKusi; kusi: string; escena: ReactNode }[] = [
+  {
+    titulo: "Publica lo que necesitas",
+    texto: "Cuéntalo en dos minutos: qué, dónde y cuánto pagas. Publicar es gratis, y antes de hacerlo ves cuántos profesionales lo verían.",
+    gesto: "hola", kusi: "¡Hola! Soy Kusi. ¿Necesitas a alguien? Publícalo gratis en un toque.",
+    escena: (
+      <div className="escenaTarjeta">
+        <span className="escenaRubro">🔧 Gasfitería</span>
+        <strong>Reparar una fuga en el baño</strong>
+        <span className="escenaMeta"><span>📍 Surco · Para hoy</span><b>S/ 80</b></span>
+        <span className="escenaAviso">👀 Lo verían unos 20 profesionales cerca</span>
+      </div>
+    ),
+  },
+  {
+    titulo: "Te escriben los que están cerca",
+    texto: "Los profesionales de tu zona ven tu pedido primero y te escriben. Antes de elegir, revisa su calificación, las fotos de sus trabajos y a qué distancia están.",
+    gesto: "explica", kusi: "Mira sus reseñas y sus fotos antes de elegir. ¡Sin apuro!",
+    escena: (
+      <div className="escenaPersonas">
+        {[["RH", "Rosa H.", "★ 4.9 · a 1 km", "Te escribió"], ["JQ", "Juan Q.", "★ 4.8 · a 3 km", "Te escribió"], ["MC", "Marco C.", "★ 5.0 · a 4 km", ""]].map(([iniciales, nombre, datos, estado]) => (
+          <div className="escenaPersona" key={nombre}>
+            <span className="escenaAvatar">{iniciales}</span>
+            <span><strong>{nombre}</strong><small>{datos}</small></span>
+            {estado && <span className="escenaNuevo">{estado}</span>}
+          </div>
+        ))}
+      </div>
+    ),
+  },
+  {
+    titulo: "Acuerdan el precio en el chat",
+    texto: "Conversan, se mandan fotos y cualquiera de los dos propone un precio. Cuando el otro lo acepta, se cierra el acuerdo y recién ven sus teléfonos.",
+    gesto: "piensa", kusi: "Conversen con calma: el teléfono se comparte recién al cerrar el acuerdo.",
+    escena: (
+      <div className="escenaChat">
+        <span className="escenaBurbuja otro">Hola, puedo ir hoy a las 4 p. m. ¿Me mandas una foto de la fuga?</span>
+        <span className="escenaBurbuja mio">¡Claro! Aquí está 📷</span>
+        <span className="escenaPropuesta"><span>💰 Propuesta: <b>S/ 80</b></span><em>✓ Aceptada</em></span>
+      </div>
+    ),
+  },
+  {
+    titulo: "Trabajo hecho, se califican",
+    texto: "El profesional lo marca como terminado, tú lo confirmas y los dos se dejan una reseña. Así cada perfil gana confianza.",
+    gesto: "celebra", kusi: "¡Chévere! Trabajo hecho. A calificar y al siguiente cachuelo.",
+    escena: (
+      <div className="escenaResena">
+        <span className="escenaListo">✓ Trabajo completado</span>
+        <span className="escenaEstrellas">★★★★★</span>
+        <q>Llegó puntual y dejó todo limpio.</q>
+        <small>Ana P. calificó a Rosa H.</small>
+      </div>
+    ),
+  },
+];
+
+/** Los cuatro pasos contados con el scroll; Kusi los acompaña si no está oculta. */
+function HistoriaCachuelo() {
+  const conKusi = usarKusi();
+  const pasos: PasoHistoria[] = PASOS.map((p) => ({
+    titulo: p.titulo,
+    texto: p.texto,
+    escena: <>{p.escena}{conKusi && <KusiGlobo gesto={p.gesto} tam={64} className="escenaKusi">{p.kusi}</KusiGlobo>}</>,
+  }));
+  return <HistoriaScroll pasos={pasos} etiqueta={(i) => `PASO ${i + 1} DE ${pasos.length}`} leyenda="Ejemplo ilustrativo" />;
+}
+
 /** «/»: portada de Cachuelo. Con sesión, lleva al inicio de la cuenta. */
 export function PortadaCachuelo() {
   const { usuario } = usarSesion();
   if (usuario) return <Navigate to="/app" replace />;
-  return <PortadaMarco libre inicio><Contenido /></PortadaMarco>;
+  return <PortadaMarco libre inicio secciones={SECCIONES}><Contenido /></PortadaMarco>;
 }
 
 function Contenido() {
@@ -37,6 +121,8 @@ function Contenido() {
     cachuelo.feed({ orden: "recientes" }).then((r) => setRecientes(r.trabajos.slice(0, 6))).catch(() => setRecientes([]));
     cachuelo.servicios({ orden: "recientes" }).then((r) => setServicios(r.servicios.slice(0, 4))).catch(() => setServicios([]));
   }, []);
+  // «/#tarifas» y compañía: lo publicado y los servicios cargan después y empujan las secciones de abajo.
+  usarSaltoInicial(recientes !== null && servicios !== null);
   const c = TARIFAS.comision;
   const bono = formatoPrecio(TARIFAS.bienvenida.monto, moneda);
 
@@ -84,9 +170,14 @@ function Contenido() {
           <span>✓ Te regalamos {bono} de saldo</span>
           <span>✓ Nadie ve tu ubicación exacta</span>
         </div>
+        {/* Lo que sigue queda debajo del borde de la pantalla: la invitación a bajar (computadora) o el índice (celular). */}
+        <a className="cchBajar soloEscritorio" href="#cachuelos" onClick={(e) => irASeccion("cachuelos", e)}>Mira lo último que se publicó <span aria-hidden="true">↓</span></a>
+        <nav className="cchIndice soloMovil" aria-label="Secciones de esta página">
+          {INDICE_MOVIL.map((s) => <a key={s.id} href={`#${s.id}`} onClick={(e) => irASeccion(s.id, e)}>{s.texto}</a>)}
+        </nav>
       </section>
 
-      <section className="cchSeccion" aria-labelledby="cchRecientes">
+      <section id="cachuelos" data-seccion tabIndex={-1} className="cchSeccion" aria-labelledby="cchRecientes">
         <h2 id="cchRecientes">Publicados hace poco</h2>
         {!recientes ? <p id="loading">Cargando…</p>
           : !recientes.length ? <p className="cchSub">Sé de los primeros: publica lo que necesitas y aparecerá aquí.</p>
@@ -94,7 +185,7 @@ function Contenido() {
         <div className="cchMas"><Link className="boton" to="/cachuelos">Ver todos los cachuelos →</Link></div>
       </section>
 
-      <section className="cchSeccion" aria-labelledby="cchServicios">
+      <section id="servicios" data-seccion tabIndex={-1} className="cchSeccion" aria-labelledby="cchServicios">
         <h2 id="cchServicios">Servicios especializados, cerca o a distancia</h2>
         <p className="cchSub">Notarías, talleres, empresas de limpieza y más ofrecen sus servicios con precio. Si viajas o te mudaste, encuentra rápido lo que necesitas en tu nueva ciudad.</p>
         <div className="cchChips cchRubrosServicios">
@@ -107,8 +198,10 @@ function Contenido() {
         </div>
       </section>
 
-      <section className="cchSeccion" aria-labelledby="cchComo">
+      <section id="como-funciona" data-seccion tabIndex={-1} className="cchSeccion" aria-labelledby="cchComo">
         <h2 id="cchComo">Así de simple</h2>
+        <p className="cchSub">Del pedido al trabajo terminado, en cuatro pasos.</p>
+        <HistoriaCachuelo />
         <div className="cchLados">
           <div>
             <h3>🛠️ Si trabajas</h3>
@@ -133,7 +226,7 @@ function Contenido() {
         </div>
       </section>
 
-      <section className="cchSeccion" aria-labelledby="cchHerr">
+      <section id="herramientas" data-seccion tabIndex={-1} className="cchSeccion" aria-labelledby="cchHerr">
         {/* Las herramientas son de AutograFlow, la otra marca: van con su logo. */}
         <span className="cchMarcaAf"><LogoMarca tam={22} />AutograFlow</span>
         <h2 id="cchHerr">Y además, herramientas para tu trabajo</h2>
@@ -154,7 +247,7 @@ function Contenido() {
         <div className="cchMas"><Link className="boton" to="/herramientas">Conocer las herramientas →</Link></div>
       </section>
 
-      <section className="cchSeccion" aria-labelledby="cchPrecio">
+      <section id="tarifas" data-seccion tabIndex={-1} className="cchSeccion" aria-labelledby="cchPrecio">
         <h2 id="cchPrecio">Sin planes ni mensualidades</h2>
         <p className="cchSub">Tu cuenta funciona con saldo: lo recargas cuando quieres y se gasta poco a poco. El saldo recargado no vence.</p>
         <div className="cchPrecios">
@@ -177,7 +270,7 @@ function Contenido() {
         <div className="cchMas"><Link className="enlace" to="/tarifas">Ver todas las tarifas</Link></div>
       </section>
 
-      <section className="cchSeccion" aria-labelledby="cchPreguntas">
+      <section id="preguntas" data-seccion tabIndex={-1} className="cchSeccion" aria-labelledby="cchPreguntas">
         <h2 id="cchPreguntas">Preguntas frecuentes</h2>
         <div className="cchFaq">
           <details><summary>¿Cuánto cuesta publicar un trabajo?</summary><p>Nada. Publicar, recibir mensajes y elegir a quién contratar es gratis para quien necesita el servicio.</p></details>
