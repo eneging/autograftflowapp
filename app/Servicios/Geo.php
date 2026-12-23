@@ -144,6 +144,15 @@ class Geo
         return 2 * self::R_TIERRA * asin(min(1, sqrt($h)));
     }
 
+    /** Rumbo en grados (0 = norte, 90 = este) de a → b, para el radar (como rumbo() en geo.ts). */
+    public static function rumbo(array $a, array $b): float
+    {
+        $dLng = deg2rad($b['lng'] - $a['lng']);
+        $y = sin($dLng) * cos(deg2rad($b['lat']));
+        $x = cos(deg2rad($a['lat'])) * sin(deg2rad($b['lat'])) - sin(deg2rad($a['lat'])) * cos(deg2rad($b['lat'])) * cos($dLng);
+        return fmod(rad2deg(atan2($y, $x)) + 360, 360);
+    }
+
     /** Recuadro de lat y lng que contiene el círculo de «km» alrededor del punto (filtro rápido en SQL antes de la distancia exacta). */
     public static function recuadro(array $p, float $km): array
     {

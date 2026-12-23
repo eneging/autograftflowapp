@@ -71,11 +71,11 @@ export function BotonGuia() {
     if (activa) {
       const tarjeta = document.querySelector("[data-guia-tarjeta]");
       if (tarjeta) tarjeta.scrollIntoView({ block: "center", behavior: "auto" });
-      else navegar(guia.documentoId ? `/app/d/${guia.documentoId}` : "/app");
+      else navegar(guia.documentoId ? `/app/d/${guia.documentoId}` : "/app/documentos");
       return;
     }
     cambiar({ estado: "activa", paso: id ? 2 : 1, documentoId: id ? Number(id) : null });
-    if (pathname !== "/app" && !id) navegar("/app");
+    if (pathname !== "/app/documentos" && !id) navegar("/app/documentos");
     else requestAnimationFrame(() => document.querySelector("[data-guia-tarjeta]")?.scrollIntoView({ block: "center", behavior: "auto" }));
   }}>{activa ? "Ver guía" : "Activar guía"}</button>{aviso && <span className="guiaError" role="status">{aviso}</span>}</span>;
 }

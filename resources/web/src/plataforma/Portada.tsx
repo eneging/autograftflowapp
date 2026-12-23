@@ -10,9 +10,12 @@ import { RegistroDinamico } from "./Registro";
 
 /**
  * Portada, tarifas y acceso (estilo Notion): barra superior con el logo y los accesos, un titular opcional y el
- * contenido sobre el lienzo blanco. «angosta» centra una columna estrecha (iniciar sesión, crear cuenta…).
+ * contenido sobre el lienzo blanco. «angosta» centra una columna estrecha (iniciar sesión, crear cuenta…); «libre», sin
+ * la tarjeta central (portada de Cachuelo y las páginas públicas de trabajos y perfiles).
  */
-export function PortadaMarco({ children, despues, titular, angosta = false, inicio = false }: { children: ReactNode; despues?: ReactNode; titular?: ReactNode; angosta?: boolean; inicio?: boolean }) {
+export function PortadaMarco({ children, despues, titular, angosta = false, inicio = false, libre = false }: {
+  children: ReactNode; despues?: ReactNode; titular?: ReactNode; angosta?: boolean; inicio?: boolean; libre?: boolean;
+}) {
   const { usuario } = usarSesion();
   return (
     <div className={`landing ${inicio ? "landingInicio" : ""}`}>
@@ -20,23 +23,26 @@ export function PortadaMarco({ children, despues, titular, angosta = false, inic
       <nav className="landingNav" aria-label="Navegación principal">
         <Logo animar={30_000} />
         <div className="landingNavDer">
+          <Link className="navLink soloEscritorio" to="/cachuelos">Cachuelos</Link>
+          <Link className="navLink soloEscritorio" to="/herramientas">Herramientas</Link>
           {inicio && <Link className="navLink soloEscritorio" to="/como-funciona">Cómo funciona</Link>}
           <Link className="navLink soloEscritorio" to="/tarifas">Tarifas</Link>
-          <Link className="navLink soloEscritorio" to="/verificar">Verificar PDF</Link>
           <BotonTema />
           {usuario
-            ? <Link className="boton primary botonChico" to="/app">Ir a mis documentos</Link>
+            ? <Link className="boton primary botonChico" to="/app">Ir a mi cuenta</Link>
             : <>
                 <Link className="navLink" to="/ingresar">Iniciar sesión</Link>
-                <Link className="boton oscuro botonChico" to="/registro">Probar gratis</Link>
+                <Link className="boton oscuro botonChico" to="/registro">Crear cuenta gratis</Link>
               </>}
         </div>
       </nav>
-      <div id="contenidoPortada" className={`authWrap ${angosta ? "angosta" : ""}`}>
-        {titular && <header className="authHeader">{titular}</header>}
-        <div className="authCard">{children}</div>
-        {despues}
-      </div>
+      {libre
+        ? <div id="contenidoPortada" className="authWrap cchLibre">{children}</div>
+        : <div id="contenidoPortada" className={`authWrap ${angosta ? "angosta" : ""}`}>
+          {titular && <header className="authHeader">{titular}</header>}
+          <div className="authCard">{children}</div>
+          {despues}
+        </div>}
     </div>
   );
 }
@@ -50,11 +56,13 @@ const TITULAR = (
   </>
 );
 
-/** Portada; con «soloTarifas», lo que cuesta cada herramienta. Con sesión, «/» lleva a «Mis documentos». */
+/**
+ * «/herramientas»: las herramientas de AutograFlow (firma de documentos, PDF, Flow Tools), que vienen incluidas en la
+ * cuenta de Cachuelo. Con «soloTarifas» («/tarifas»), lo que cuesta cada una. Se ve también con sesión.
+ */
 export function Inicio({ soloTarifas = false }: { soloTarifas?: boolean }) {
   const { usuario } = usarSesion();
   const { moneda, pagosActivos } = usarTarifas();
-  if (usuario && !soloTarifas) return <Navigate to="/app" replace />;
   if (!soloTarifas) return <PortadaMarco inicio despues={<Presentacion compacto />}><Bienvenida /></PortadaMarco>;
   return (
     <PortadaMarco titular={usuario ? undefined : TITULAR} despues={<Presentacion />}>

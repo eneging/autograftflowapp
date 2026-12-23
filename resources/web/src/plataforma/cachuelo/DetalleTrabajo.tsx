@@ -1,0 +1,124 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { CACHUELO, formaPago, modalidad, rubro, textoPresupuesto, tipo, urgencia, type Trabajo } from "../../../../shared/cachuelo";
+import { formatoMinutos } from "../../../../shared/geo";
+import { Avatar } from "../../componentes/Avatar";
+import { cachuelo } from "../api";
+import { PortadaMarco } from "../Portada";
+import { usarSesion } from "../sesion";
+import { BotonGuardar, Compartir, InsigniaCercania, emojiRubro, hace } from "./comun";
+import "../perfil.css";
+import "./cachuelo.css";
+
+/** «/t/:id»: un trabajo. Lo puede abrir cualquiera (se comparte por WhatsApp); con sesión, en el marco de la cuenta. */
+export function DetalleTrabajo() {
+  const { usuario } = usarSesion();
+  if (usuario === undefined) return <div className="card"><p id="loading">Cargando…</p></div>;
+  return usuario ? <Detalle /> : <PortadaMarco libre><Detalle /></PortadaMarco>;
+}
+
+function Detalle() {
+  const { id } = useParams();
+  const [p, setP] = useSearchParams();
+  const { usuario } = usarSesion();
+  const navegar = useNavigate();
+  const [t, setT] = useState<Trabajo | null>(null);
+  const [error, setError] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const aviso = p.get("publicado") ? "publicado" : p.get("editado") ? "editado" : null;
+  useEffect(() => {
+    setT(null); setError("");
+    cachuelo.trabajo(Number(id)).then(setT).catch((e) => setError((e as Error).message));
+  }, [id]);
+  if (error) {
+    return (
+      <div className="cchPerfil">
+        <div className="afAlerta">{error}</div>
+        <Link to={usuario ? "/app/explorar" : "/cachuelos"}>← Ver otros trabajos</Link>
+      </div>
+    );
+  }
+  if (!t) return <div className="card"><p id="loading">Cargando…</p></div>;
+
+  async function cerrar() {
+    if (!t || !confirm("¿Cerrar esta publicación? Ya no aparecerá a los profesionales.")) return;
+    setOcupado(true);
+    try { setT(await cachuelo.cerrar(t.id)); } catch (e) { alert((e as Error).message); } finally { setOcupado(false); }
+  }
+  async function eliminar() {
+    if (!t || !confirm("¿Eliminar esta publicación? Esto no se puede deshacer.")) return;
+    setOcupado(true);
+    try { await cachuelo.eliminar(t.id); navegar("/app/mis-trabajos"); } catch (e) { alert((e as Error).message); setOcupado(false); }
+  }
+
+  const u = urgencia(t.urgencia), r = rubro(t.rubro), c = t.cercania;
+  const fecha = t.fecha ? new Date(`${t.fecha}T12:00:00`).toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" }) : null;
+  const visibilidad = CACHUELO.visibilidadDireccion.find((v) => v.id === t.direccionVisible);
+  return (
+    <div className="cchDetalle">
+      <article className="cchDetalleCuerpo">
+        <nav className="cchMigas" aria-label="Ruta">
+          <Link to={usuario ? "/app/explorar" : "/cachuelos"}>Cachuelos</Link><span>/</span>
+          <Link to={`${usuario ? "/app/explorar" : "/cachuelos"}?rubro=${t.rubro}`}>{r?.emoji} {r?.nombre}</Link>
+        </nav>
+        {aviso && t.esMio && (
+          <div className="cchBanner" role="status">
+            <strong>{aviso === "publicado" ? "✓ ¡Publicado!" : "✓ Cambios guardados."}</strong>
+            <span>{aviso === "publicado" ? "Ya lo ven los profesionales de la zona. Compártelo para que llegue más rápido." : "Se ven al instante."}</span>
+            <span className="cchEspacio" />
+            <button type="button" className="botonChico" onClick={() => setP({}, { replace: true })}>Cerrar</button>
+          </div>
+        )}
+        <div className="cchTrabajoInsignias">
+          {t.esMio ? <span className="cchPastilla azul">Tu publicación</span> : <InsigniaCercania c={c} />}
+          {t.estado === "cerrado" && <span className="cchPastilla gris">Cerrado</span>}
+          {t.urgencia === "hoy" && t.estado !== "cerrado" && <span className="cchPastilla rojo">{u?.icono} Urgente</span>}
+          <span className="cchPastilla">{tipo(t.tipo)?.nombre}</span>
+          <span className="cchEspacio" />
+          <BotonGuardar t={t} />
+        </div>
+        <h1><span aria-hidden>{emojiRubro(t.rubro)}</span> {t.titulo}</h1>
+        <div className="cchDetallePrecio">{textoPresupuesto(t.presupuesto, t.formaPago)}</div>
+        {t.descripcion ? <p className="cchDetalleTexto">{t.descripcion}</p> : <p className="cchTenue">Sin más detalles.</p>}
+        <dl className="cchDatos">
+          <div><dt>Modalidad</dt><dd>{modalidad(t.modalidad)?.nombre}</dd></div>
+          <div><dt>Lugar</dt><dd>{t.modalidad === "remoto" ? "Remoto" : t.lugarTexto}</dd></div>
+          {t.modalidad !== "remoto" && <div><dt>Busca en</dt><dd>{t.alcanceTexto}</dd></div>}
+          {c?.km != null && <div><dt>Distancia aproximada</dt><dd>{c.texto}{c.minutos ? ` · ${formatoMinutos(c.minutos)} en movilidad` : ""}</dd></div>}
+          <div><dt>Para cuándo</dt><dd>{u?.icono} {u?.nombre}{fecha ? ` · ${fecha}` : ""}</dd></div>
+          <div><dt>Pago</dt><dd>{formaPago(t.formaPago)?.nombre}</dd></div>
+          {t.direccion && <div className="cchAncho"><dt>Dirección {t.esMio && visibilidad ? `(${visibilidad.icono} ${visibilidad.nombre.toLowerCase()})` : ""}</dt><dd>{t.direccion}</dd></div>}
+        </dl>
+        {c && !t.esMio && <p className="small cchTenue">La distancia es aproximada: se mide entre los centros de los distritos, nunca con la ubicación exacta de nadie.</p>}
+      </article>
+
+      <aside className="cchLado">
+        <div className="cchCaja">
+          <div className="cchProCabeza">
+            <Avatar codigo={t.cliente.avatar} inicial={(t.cliente.nombre[0] || "C").toUpperCase()} tam={40} />
+            <div className="cchProTexto"><strong>{t.esMio ? "Tú" : t.cliente.nombre}</strong><div className="cchCliente">Publicado {hace(t.publicadoEn)}</div></div>
+          </div>
+          {t.esMio
+            ? <div className="pfBotones">
+              {t.estado === "publicado" && <Link className="boton botonChico" to={`/app/publicar/${t.id}`}>✏️ Editar</Link>}
+              {t.estado === "publicado" && <button type="button" className="botonChico" disabled={ocupado} onClick={cerrar}>✓ Cerrar</button>}
+              <button type="button" className="botonChico danger" disabled={ocupado} onClick={eliminar}>Eliminar</button>
+            </div>
+            : t.estado === "cerrado"
+              ? <p className="cchProximamente">Este trabajo ya no recibe postulaciones.</p>
+              : usuario
+                ? <p className="cchProximamente">💬 Muy pronto podrás escribirle desde aquí. Mientras tanto, guárdalo con ♡ para no perderlo.</p>
+                : <>
+                  <p className="small">Crea tu cuenta gratis para guardar este trabajo y contactar a quien lo publicó.</p>
+                  <Link className="boton primary" to={`/registro?volver=${encodeURIComponent(`/t/${t.id}`)}`}>Crear mi cuenta gratis</Link>
+                  <Link className="boton botonChico" to={`/ingresar?volver=${encodeURIComponent(`/t/${t.id}`)}`}>Ya tengo cuenta</Link>
+                </>}
+        </div>
+        <div className="cchCaja">
+          <h2>Compartir</h2>
+          <Compartir ruta={`/t/${t.id}`} texto={`${t.titulo} · ${textoPresupuesto(t.presupuesto, t.formaPago)} · ${t.modalidad === "remoto" ? "Remoto" : t.lugarTexto}`} />
+        </div>
+      </aside>
+    </div>
+  );
+}

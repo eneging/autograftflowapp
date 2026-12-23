@@ -36,16 +36,20 @@ class Cercania
             'areas' => Geo::areasDe($perfil->place_id), 'clave' => $perfil->clave_distrito, 'lugarTexto' => $perfil->lugar_texto, 'rubro' => $rubro];
     }
 
-    /** {franja, km, minutos, enArea, texto} de un trabajo (fila de «trabajos»); null si no se sabe desde dónde mira. */
+    /**
+     * {franja, km, minutos, rumbo, enArea, texto} de un trabajo (fila de «trabajos»); null si no se sabe desde dónde mira.
+     * «rumbo» (grados desde el norte hacia el centro del lugar del trabajo) es para el radar: así la página no necesita el catálogo.
+     */
     public static function de(object $t, ?array $o): ?array
     {
         if ($t->modalidad === 'remoto') {
-            return ['franja' => 'remoto', 'km' => null, 'minutos' => null, 'enArea' => true, 'texto' => 'Remoto'];
+            return ['franja' => 'remoto', 'km' => null, 'minutos' => null, 'rumbo' => null, 'enArea' => true, 'texto' => 'Remoto'];
         }
         if (! $o) {
             return null;
         }
-        $km = Geo::haversine($o, ['lat' => (float) $t->lat, 'lng' => (float) $t->lng]);
+        $punto = ['lat' => (float) $t->lat, 'lng' => (float) $t->lng];
+        $km = Geo::haversine($o, $punto);
         $areas = $o['areas'];
         $mismoDistrito = ($t->nivel === 'distrito' && $t->place_id === $o['placeId'])
             || ($t->clave_distrito !== null && $t->clave_distrito === $o['clave']);
@@ -58,7 +62,8 @@ class Cercania
             $t->pais === $o['pais'] => 'pais',
             default => 'lejos',
         };
-        return ['franja' => $franja, 'km' => round($km, 1), 'minutos' => Geo::minutosHasta($km), 'enArea' => in_array($t->area_id, $areas, true),
+        return ['franja' => $franja, 'km' => round($km, 1), 'minutos' => Geo::minutosHasta($km),
+            'rumbo' => $km < 0.05 ? null : (int) round(Geo::rumbo($o, $punto)) % 360, 'enArea' => in_array($t->area_id, $areas, true),
             'texto' => $mismoDistrito ? 'En tu distrito' : 'A '.Geo::formatoKm($km)];
     }
 

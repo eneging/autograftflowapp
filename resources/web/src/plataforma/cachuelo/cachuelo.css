@@ -1,0 +1,366 @@
+/*
+ * Cachuelo: trabajos cerca. Usa las variables del tema (tema.css), así funciona en claro, oscuro y con las paletas.
+ * Clases con prefijo «cch» para no chocar con las del editor y la portada. Un solo color propio: el lima del radar y
+ * de la portada (--cchLima), para que Cachuelo se reconozca de un vistazo.
+ */
+:root { --cchLima: #c8f04b; --cchLimaInk: #1f2a05; --cchLimaSuave: rgba(200, 240, 75, .22); }
+[data-theme="dark"] { --cchLimaSuave: rgba(200, 240, 75, .14); }
+
+/* ---------------------------------------------------------------- páginas */
+.cchPagina { display: grid; gap: 18px; max-width: 1060px; margin: 0 auto; width: 100%; }
+.cchPagina > * { min-width: 0; }
+.cchPagina .card { margin: 0; }
+.cchCabeza { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; }
+.cchCabeza h1 { margin: 0; font-size: 28px; line-height: 1.2; letter-spacing: -.01em; }
+.cchCabeza p { margin: 4px 0 0; color: var(--muted); }
+.cchCabeza .pfBotones { align-items: center; }
+.cchRejillaInicio { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+.cchLado { display: grid; gap: 14px; position: sticky; top: 64px; }
+.cchCaja { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--fondo); min-width: 0; }
+.cchCaja h2 { margin: 0; font-size: 16px; }
+.cchCaja p { margin: 0; }
+.cchCajaCabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cchCajaCabeza a { font-size: 13px; }
+.cchLista { display: grid; gap: 10px; }
+.cchLista.cchColumna { gap: 24px; }
+.cchLista.dos { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.cchTenue { color: var(--muted); }
+.cchAncho { grid-column: 1 / -1; }
+.cchEspacio { flex: 1; }
+.cchNota { margin: 0; }
+.cchBanner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: 8px; background: var(--verdeBg); color: var(--verdeInk); }
+.cchBanner strong { color: inherit; }
+.cchBanner .cchEspacio { min-width: 8px; }
+.cchMas { display: flex; justify-content: center; padding: 4px 0 8px; }
+
+/* ---------------------------------------------------------------- pastillas y chips */
+.cchPastilla {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500;
+  background: var(--gris); color: var(--ink2); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; line-height: 1.6;
+}
+.cchPastilla.verde { background: var(--verdeBg); color: var(--verdeInk); }
+.cchPastilla.azul { background: var(--azulBg); color: var(--azulInk); }
+.cchPastilla.morado { background: var(--moradoBg); color: var(--moradoInk); }
+.cchPastilla.rojo { background: var(--rojoBg); color: var(--rojoInk); }
+.cchPastilla.gris { background: var(--gris); color: var(--muted); }
+.cchPastilla.lima { background: var(--cchLima); color: var(--cchLimaInk); }
+.cchPastilla button { border: 0; background: none; padding: 0 0 0 2px; min-height: 0; font-size: 14px; line-height: 1; color: inherit; cursor: pointer; }
+.cchChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cchChips button {
+  min-height: 32px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--lineFuerte); background: var(--fondo); color: var(--ink2);
+  font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.cchChips button:hover { background: var(--hover); }
+.cchChips button.activo { background: var(--oscuro); border-color: var(--oscuro); color: var(--sobreOscuro); }
+
+/* ---------------------------------------------------------------- tarjeta de trabajo y de profesional */
+.cchTrabajo {
+  display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--fondo);
+  color: var(--ink); text-decoration: none; transition: border-color .15s, box-shadow .15s; min-width: 0;
+}
+.cchTrabajo:hover { border-color: var(--lineFuerte); box-shadow: var(--sombraHoja); }
+.cchTrabajo.cerrado { opacity: .72; }
+.cchTrabajoInsignias { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 26px; }
+.cchGuardar {
+  border: 0; background: none; min-height: 32px; min-width: 32px; padding: 0; border-radius: 6px; font-size: 19px; line-height: 1;
+  color: var(--tenue); cursor: pointer;
+}
+.cchGuardar:hover { background: var(--hover); color: var(--rojoInk); }
+.cchGuardar.si { color: var(--rojoInk); }
+.cchTrabajoEnlace { display: grid; gap: 6px; color: inherit; text-decoration: none; min-width: 0; }
+.cchTrabajoEnlace:hover h3 { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--lineFuerte); }
+.cchTrabajoCabeza { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.cchTrabajoCabeza h3, .cchProTexto h3 { margin: 0; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.cchPrecio { font-weight: 700; white-space: nowrap; font-size: 15px; }
+.cchCliente { font-size: 13px; color: var(--muted); }
+.cchMeta { display: flex; gap: 6px; flex-wrap: wrap; }
+.cchDescripcion {
+  margin: 0; font-size: 14px; color: var(--ink2); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line;
+}
+.cchRazones { font-size: 12.5px; color: var(--verdeInk); }
+.cchTrabajoPie { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--line); }
+.cchTrabajoPie button, .cchTrabajoPie .boton { font-size: 13px; }
+.cchProCabeza { display: flex; align-items: center; gap: 12px; }
+.cchProTexto { flex: 1; min-width: 0; }
+.cchVerificado { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--azulInk); color: #fff; font-size: 11px; vertical-align: 2px; }
+
+.cchVacio { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 34px 16px; border: 1px dashed var(--lineFuerte); border-radius: 10px; color: var(--muted); }
+.cchVacio strong { color: var(--ink); font-size: 15px; }
+.cchVacio p { margin: 0; max-width: 46ch; }
+.cchVacio .pfBotones, .cchVacio > a, .cchVacio > button { margin-top: 6px; }
+.cchVacioIcono { font-size: 30px; }
+.cchCompartir { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+
+/* ---------------------------------------------------------------- selector de lugar */
+.cchLugar { display: grid; gap: 6px; position: relative; min-width: 0; }
+.cchEtiqueta { font-size: 13px; font-weight: 600; color: var(--ink2); }
+.cchLugarCaja { display: flex; align-items: center; gap: 0; border: 1px solid var(--campoBorde); border-radius: 8px; background: var(--campo); padding-left: 10px; }
+.cchLugarCaja:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accentSuave); }
+.cchLugar.conError .cchLugarCaja { border-color: var(--rojoInk); }
+.cchLugarPin { font-size: 15px; }
+.cchLugarCaja input { flex: 1; min-width: 0; border: 0 !important; box-shadow: none !important; background: transparent; outline: none; }
+.cchGps {
+  display: inline-flex; align-items: center; gap: 4px; margin: 3px; min-height: 34px; padding: 4px 10px; border-radius: 6px; border: 0;
+  background: var(--gris); color: var(--ink2); font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.cchGps:hover { background: var(--hover2); }
+.cchLugarAncla { position: relative; }
+.cchLugarLista {
+  position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; margin: 0; padding: 4px; list-style: none; max-height: 320px;
+  overflow: auto; background: var(--fondoMenu); border-radius: 8px; box-shadow: var(--sombraMenu);
+}
+.cchLugarLista li { display: grid; gap: 1px; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+.cchLugarLista li.activo { background: var(--hover2); }
+.cchLugarLista li small { color: var(--muted); font-size: 12px; }
+.cchLugarLista .cchLugarNada { cursor: default; color: var(--muted); }
+.cchLugarRuta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 13px; color: var(--ink2); }
+.cchLugarRuta em { font-style: normal; font-size: 12px; padding: 1px 7px; border-radius: 999px; background: var(--gris); color: var(--muted); }
+.cchLugarRuta em.cchGpsOk { background: var(--verdeBg); color: var(--verdeInk); }
+.cchManual { display: grid; gap: 4px; font-size: 13px; color: var(--ink2); }
+.cchManualBoton { justify-self: start; font-size: 13px; }
+.cchAviso { font-size: 13px; color: var(--amarilloInk); background: var(--amarilloBg); padding: 6px 10px; border-radius: 6px; }
+.cchAyuda { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.cchFuente { font-size: 11px; color: var(--tenue); }
+.cchFuente a { color: inherit; }
+.cchLugar .error { color: var(--rojoInk); font-size: 13px; }
+.cchFiltrosFila .cchCasilla { margin-top: 0; }
+.cchCajaCabeza h2.cchSubtitulo { font-size: 17px; }
+
+/* ---------------------------------------------------------------- radar */
+.cchRadar { margin: 0; display: grid; gap: 6px; justify-items: center; }
+.cchRadar svg { width: 100%; max-width: 280px; height: auto; display: block; }
+.cchRadarFondo { fill: var(--cchLimaSuave); stroke: var(--lineFuerte); }
+.cchRadarAnillo { fill: none; stroke: var(--lineFuerte); stroke-dasharray: 3 4; }
+.cchRadarEje { stroke: var(--line); }
+.cchRadarTexto { font-size: 9px; fill: var(--muted); }
+.cchRadarBarrido path { fill: var(--cchLima); opacity: .35; }
+.cchRadarBarrido { transform-origin: 120px 120px; animation: cchGirar 6s linear infinite; }
+@keyframes cchGirar { to { transform: rotate(360deg); } }
+.cchRadarPunto { cursor: pointer; outline: none; }
+.cchRadarPunto circle { fill: var(--fondo); stroke: var(--ink); stroke-width: 1.4; transition: r .15s; }
+.cchRadarPunto text { font-size: 10px; pointer-events: none; }
+.cchRadarPunto.urgente circle { stroke: var(--rojoInk); stroke-width: 2.2; }
+.cchRadarPunto:hover circle, .cchRadarPunto:focus-visible circle { r: 12; stroke: var(--accent); stroke-width: 2.4; }
+.cchRadarYo { fill: var(--accent); stroke: var(--fondo); stroke-width: 3; }
+.cchRadar figcaption { font-size: 12px; color: var(--muted); text-align: center; }
+.cchPuntoUrgente { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--rojoInk); vertical-align: -1px; margin-left: 4px; }
+
+/* ---------------------------------------------------------------- inicio */
+.cchSaludo { display: grid; gap: 4px; }
+.cchSaludo h1 { margin: 0; font-size: 28px; letter-spacing: -.01em; }
+.cchSaludo p { margin: 0; color: var(--muted); }
+.cchAccionGrande {
+  display: flex; align-items: center; gap: 14px; padding: 18px; border-radius: 12px; text-decoration: none; color: var(--cchLimaInk);
+  background: var(--cchLima); font-weight: 600;
+}
+.cchAccionGrande strong { display: block; font-size: 18px; color: inherit; }
+.cchAccionGrande small { display: block; font-weight: 400; opacity: .85; font-size: 13.5px; }
+.cchAccionGrande span[aria-hidden] { font-size: 30px; }
+.cchAccionGrande:hover { filter: brightness(.97); }
+.cchSaldoCifra { font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+.cchNotaComision { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.cchHerramientas { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.cchHerramientas a { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 6px; color: var(--ink); text-decoration: none; font-size: 14px; }
+.cchHerramientas a:hover { background: var(--hover); }
+.cchHerramientas small { display: block; color: var(--muted); font-size: 12px; }
+.cchHerramientas span[aria-hidden] { font-size: 18px; width: 22px; text-align: center; }
+.cchIncluido { font-size: 11.5px; font-weight: 600; color: var(--verdeInk); background: var(--verdeBg); padding: 1px 8px; border-radius: 999px; justify-self: start; }
+
+/* Primeros pasos (perfil sin ubicación) */
+.cchBienvenida { max-width: 640px; margin: 0 auto; width: 100%; display: grid; gap: 16px; }
+.cchBienvenida h1 { margin: 0; font-size: 26px; }
+.cchModos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cchModo {
+  display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1.5px solid var(--lineFuerte); border-radius: 10px; cursor: pointer;
+  background: var(--fondo);
+}
+.cchModo:hover { background: var(--hover); }
+.cchModo.activo { border-color: var(--ink); background: var(--cchLimaSuave); }
+.cchModo input { position: absolute; opacity: 0; pointer-events: none; }
+.cchModo:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cchModo strong { display: block; font-size: 15px; }
+.cchModo small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; margin-top: 2px; line-height: 1.4; }
+.cchModoIcono { font-size: 26px; }
+.cchEtiquetas {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px 6px; border: 1px solid var(--campoBorde); border-radius: 8px;
+  background: var(--campo); min-height: 40px;
+}
+.cchEtiquetas input { flex: 1; min-width: 140px; border: 0 !important; box-shadow: none !important; padding: 4px; background: transparent; outline: none; }
+.cchCasilla { display: flex; align-items: center; gap: 8px; font-weight: 400; font-size: 14px; margin-top: 6px; }
+.cchCasilla input[type="checkbox"], .pfCampo .cchCasilla input[type="checkbox"] { width: auto; height: auto; min-height: 0; flex: 0 0 auto; margin: 0; }
+.cchDetalles { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.cchDetalles > summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.cchDetalles > summary span { font-weight: 400; color: var(--muted); }
+.cchDetalles[open] > summary { margin-bottom: 10px; }
+.cchDetalles[open] { display: grid; gap: 10px; }
+.cchVisibilidad { display: grid; gap: 6px; }
+.cchVisibilidad label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.cchVisibilidad label.activo { border-color: var(--ink); background: var(--hover); }
+.cchVisibilidad input { margin-top: 3px; }
+.cchVisibilidad b { display: block; font-size: 14px; }
+.cchVisibilidad small { display: block; color: var(--muted); font-size: 12.5px; }
+
+/* ---------------------------------------------------------------- explorar */
+.cchPestanas { display: flex; gap: 2px; border-bottom: 1px solid var(--line); }
+.cchPestanas button, .cchPestanas a {
+  border: 0; background: none; border-radius: 0; min-height: 40px; padding: 8px 14px; font-size: 14px; font-weight: 500; color: var(--muted);
+  border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+}
+.cchPestanas button:hover, .cchPestanas a:hover { color: var(--ink); background: var(--hover); }
+.cchPestanas .activo { color: var(--ink); border-bottom-color: var(--ink); }
+.cchPestanas .cchCuenta { font-size: 12px; background: var(--gris); padding: 0 7px; border-radius: 999px; }
+.cchFiltros { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--suave); }
+.cchFiltrosFila { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.cchFiltrosFila > .cchLugar { flex: 1 1 300px; }
+.cchBuscar { flex: 1 1 220px; display: flex; align-items: center; gap: 6px; border: 1px solid var(--campoBorde); border-radius: 8px; background: var(--campo); padding-left: 10px; }
+.cchBuscar:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accentSuave); }
+.cchBuscar input { flex: 1; min-width: 0; border: 0 !important; box-shadow: none !important; background: transparent; outline: none; }
+.cchFiltros select { min-height: 38px; }
+.cchFiltrosEtiqueta { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.cchGrupo { display: grid; gap: 10px; }
+.cchGrupo > h2 { margin: 6px 0 0; font-size: 14px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.cchGrupo > h2 span.cchCuenta { font-weight: 500; font-size: 12px; background: var(--gris); padding: 0 7px; border-radius: 999px; }
+.cchResumen { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--muted); }
+.cchOcultos { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border-radius: 8px; background: var(--azulBg); color: var(--azulInk); font-size: 14px; }
+.cchOcultos button { font-size: 13px; }
+
+/* ---------------------------------------------------------------- publicar */
+.cchAsistente { max-width: 760px; margin: 0 auto; width: 100%; display: grid; gap: 16px; }
+.cchPasos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; counter-reset: paso; }
+.cchPasos li { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+.cchPasos li::before { content: ""; height: 4px; border-radius: 4px; background: var(--line); }
+.cchPasos li.hecho::before { background: var(--ink); }
+.cchPasos li.actual { color: var(--ink); font-weight: 600; }
+.cchPasos li.actual::before { background: var(--cchLima); box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+.cchPasos button { all: unset; cursor: pointer; }
+.cchPasos button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.cchFormulario { display: grid; gap: 16px; }
+.cchFormulario .pfCampo textarea { width: 100%; resize: vertical; min-height: 120px; }
+.cchOpciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.cchOpcion {
+  display: grid; gap: 2px; padding: 10px 12px; border: 1.5px solid var(--lineFuerte); border-radius: 8px; cursor: pointer; background: var(--fondo);
+  font-size: 14px; font-weight: 500; color: var(--ink);
+}
+.cchOpcion:hover { background: var(--hover); }
+.cchOpcion.activo { border-color: var(--ink); background: var(--cchLimaSuave); }
+.cchOpcion input { position: absolute; opacity: 0; pointer-events: none; }
+.cchOpcion:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cchOpcion small { color: var(--muted); font-weight: 400; font-size: 12.5px; }
+.cchOpcion b { font-size: 15px; }
+.cchAlcances { display: grid; gap: 8px; }
+.cchAlcance { display: flex; align-items: center; gap: 12px; }
+.cchAlcance .cchAlcanceIcono { font-size: 20px; width: 26px; text-align: center; color: var(--muted); }
+.cchAlcance.activo .cchAlcanceIcono { color: var(--ink); }
+.cchEstimado { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 8px; background: var(--cchLimaSuave); font-size: 14px; }
+.cchEstimado strong { font-size: 22px; }
+.cchEstimado.cargando { opacity: .6; }
+.cchBotonesPaso { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; padding-top: 4px; }
+.cchBotonesPaso .cchEspacio { min-width: 0; }
+.cchVistaPrevia { display: grid; gap: 8px; }
+.cchVistaPrevia > span { font-size: 12.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.cchVistaPrevia .cchTrabajo { pointer-events: none; }
+.cchContador { font-size: 12px; color: var(--muted); font-weight: 400; justify-self: end; }
+.cchPresupuesto { display: grid; grid-template-columns: minmax(0, 160px) minmax(0, 1fr); gap: 8px; }
+
+/* ---------------------------------------------------------------- detalle de un trabajo */
+.cchDetalle { max-width: 860px; margin: 0 auto; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; align-items: start; }
+.cchDetalle > * { min-width: 0; }
+.cchDetalleCuerpo { display: grid; gap: 14px; }
+.cchDetalleCuerpo h1 { margin: 0; font-size: 26px; line-height: 1.25; overflow-wrap: anywhere; }
+.cchDetallePrecio { font-size: 24px; font-weight: 700; }
+.cchDetalleTexto { white-space: pre-line; line-height: 1.6; margin: 0; overflow-wrap: anywhere; }
+.cchDatos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0; }
+.cchDatos div { display: grid; gap: 2px; }
+.cchDatos dt { font-size: 12px; color: var(--muted); font-weight: 600; }
+.cchDatos dd { margin: 0; font-size: 14px; }
+.cchMigas { font-size: 13px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; }
+.cchMigas a { color: inherit; }
+.cchProximamente { font-size: 13px; color: var(--muted); padding: 10px 12px; border-radius: 8px; background: var(--gris); line-height: 1.45; }
+
+/* ---------------------------------------------------------------- perfil público y portafolio */
+.cchPerfil { max-width: 860px; margin: 0 auto; width: 100%; display: grid; gap: 16px; }
+.cchPerfilCabeza { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.cchPerfilCabeza h1 { margin: 0; font-size: 26px; }
+.cchPerfilCabeza > div { flex: 1; min-width: 220px; display: grid; gap: 4px; }
+.cchGaleria { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.cchFoto { margin: 0; display: grid; gap: 6px; min-width: 0; }
+.cchFoto img, .cchFoto button.cchFotoAbrir { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: var(--gris); display: block; }
+.cchFoto button.cchFotoAbrir { padding: 0; border: 0; cursor: zoom-in; overflow: hidden; }
+.cchFoto button.cchFotoAbrir img { border-radius: 0; transition: transform .2s; }
+.cchFoto button.cchFotoAbrir:hover img { transform: scale(1.03); }
+.cchFoto figcaption { display: flex; gap: 4px; align-items: center; font-size: 13px; color: var(--ink2); min-width: 0; }
+.cchFoto figcaption input { flex: 1; min-width: 0; font-size: 13px; min-height: 32px; padding: 4px 8px; }
+.cchVisor {
+  position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, .86); display: grid; grid-template-rows: auto 1fr auto; padding: 12px;
+  color: #fff;
+}
+.cchVisor img { max-width: 100%; max-height: 100%; object-fit: contain; margin: auto; display: block; border-radius: 4px; min-height: 0; }
+.cchVisorBarra { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.cchVisor button { background: rgba(255, 255, 255, .12); color: #fff; border: 0; min-height: 40px; min-width: 40px; border-radius: 8px; font-size: 18px; cursor: pointer; }
+.cchVisor button:hover { background: rgba(255, 255, 255, .22); }
+.cchVisorCentro { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 0; }
+.cchVisorCentro > div { min-height: 0; height: 100%; display: grid; }
+
+/* ---------------------------------------------------------------- portada (/) */
+.cchPortada { display: grid; gap: 64px; padding-bottom: 32px; }
+.cchHero { display: grid; gap: 22px; justify-items: center; text-align: center; padding: 56px 16px 8px; }
+.cchHero h1 { margin: 0; font-size: clamp(34px, 6vw, 60px); line-height: 1.05; letter-spacing: -.025em; max-width: 18ch; text-wrap: balance; }
+.cchHero h1 mark { background: linear-gradient(transparent 58%, var(--cchLima) 58%, var(--cchLima) 92%, transparent 92%); color: inherit; padding: 0 .08em; }
+.cchHero > p { margin: 0; font-size: 18px; color: var(--muted); max-width: 56ch; line-height: 1.5; }
+.cchHeroCaja { width: 100%; max-width: 720px; display: grid; gap: 10px; padding: 10px; border-radius: 16px; background: var(--fondo); box-shadow: var(--sombraMenu); text-align: left; }
+.cchHeroPestanas { display: flex; gap: 4px; padding: 3px; background: var(--gris); border-radius: 10px; justify-self: start; }
+.cchHeroPestanas button { border: 0; background: none; min-height: 36px; padding: 6px 14px; border-radius: 8px; font-weight: 600; font-size: 14px; color: var(--muted); cursor: pointer; }
+.cchHeroPestanas button.activo { background: var(--fondo); color: var(--ink); box-shadow: var(--sombraHoja); }
+.cchHeroBuscar { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.cchHeroBuscar select { min-height: 42px; }
+.cchHeroBuscar .primary { min-height: 42px; padding: 0 20px; }
+.cchHeroBuscar .cchLugar .cchFuente, .cchHeroBuscar .cchLugarRuta, .cchHeroBuscar .cchManualBoton { display: none; }
+.cchConfianza { display: flex; gap: 8px 18px; flex-wrap: wrap; justify-content: center; font-size: 13.5px; color: var(--muted); }
+.cchSeccion { max-width: 1060px; margin: 0 auto; width: 100%; padding: 0 16px; display: grid; gap: 18px; }
+.cchSeccion > h2 { margin: 0; font-size: clamp(24px, 3.4vw, 32px); letter-spacing: -.015em; text-align: center; }
+.cchSeccion > p.cchSub { margin: -8px auto 0; text-align: center; color: var(--muted); max-width: 60ch; }
+.cchComo { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.cchComo > div { display: grid; gap: 6px; align-content: start; padding: 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--fondo); }
+.cchComo strong { font-size: 16px; }
+.cchComo p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.cchComo b.cchNumero {
+  width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--cchLima); color: var(--cchLimaInk); font-size: 14px;
+}
+.cchLados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.cchLados > div { display: grid; gap: 12px; align-content: start; padding: 20px; border-radius: 14px; border: 1px solid var(--line); }
+.cchLados h3 { margin: 0; font-size: 19px; }
+.cchLados ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ink2); font-size: 14.5px; }
+.cchLados .primary, .cchLados .boton { justify-self: start; }
+.cchPrecios { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.cchPrecios > div { display: grid; gap: 6px; align-content: start; padding: 18px; border-radius: 12px; border: 1px solid var(--line); }
+.cchPrecios > div.destacado { border-color: var(--ink); background: var(--cchLimaSuave); }
+.cchPrecios .cchCifra { font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
+.cchPrecios p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.cchFaq { display: grid; gap: 6px; max-width: 760px; margin: 0 auto; width: 100%; }
+.cchFaq details { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.cchFaq summary { cursor: pointer; font-weight: 600; }
+.cchFaq details p { margin: 8px 0 0; color: var(--ink2); line-height: 1.55; }
+.cchFinal { text-align: center; display: grid; justify-items: center; gap: 12px; padding: 36px 16px; border-radius: 18px; background: var(--cchLima); color: var(--cchLimaInk); }
+.cchFinal h2 { margin: 0; font-size: clamp(24px, 3.4vw, 34px); color: inherit; }
+.cchFinal p { margin: 0; opacity: .85; }
+.cchFinal .oscuro { background: var(--cchLimaInk); color: var(--cchLima); border-color: var(--cchLimaInk); }
+
+/* ---------------------------------------------------------------- pantallas angostas */
+@media (max-width: 900px) {
+  .cchRejillaInicio, .cchDetalle { grid-template-columns: minmax(0, 1fr); }
+  .cchLado { position: static; }
+}
+@media (max-width: 640px) {
+  .cchCabeza h1, .cchSaludo h1 { font-size: 23px; }
+  .cchModos, .cchLados, .cchDatos { grid-template-columns: minmax(0, 1fr); }
+  .cchHero { padding-top: 32px; }
+  .cchHeroBuscar { grid-template-columns: minmax(0, 1fr); }
+  .cchPresupuesto { grid-template-columns: minmax(0, 1fr); }
+  .cchPortada { gap: 44px; }
+  .cchTrabajoCabeza { flex-direction: column; gap: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cchRadarBarrido { animation: none; }
+  .cchTrabajo, .cchFoto button.cchFotoAbrir img { transition: none; }
+}

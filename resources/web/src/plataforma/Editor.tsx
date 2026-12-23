@@ -549,7 +549,7 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
   async function eliminar() {
     if (!confirm(esPlantilla ? "¿Eliminar esta plantilla? Ya no aparecerá en «Plantillas». Los documentos que creaste con ella no cambian. No se puede deshacer." : "¿Eliminar este borrador? No se puede deshacer.")) return;
     await plataforma.eliminar(inicial.id);
-    navegar("/app");
+    navegar("/app/documentos");
   }
 
   const iActivo = Math.max(0, firmantes.findIndex((f) => f.clave === activo));
@@ -782,7 +782,7 @@ export function Editor({ inicial, alEnviar, alCambiarPdf, avisoInicial = "" }: {
           <div className="stepTitle"><span className="stepNumber">1</span>Documento PDF</div>
           <div className="docCargado">
             <span>📄 <strong>PDF cargado</strong> · {inicial.paginas.length} página{inicial.paginas.length === 1 ? "" : "s"}{camposPdf.length ? ` · ${camposPdf.length} campo(s) del PDF` : ""}</span>
-            <Link className="boton botonChico" to="/app" title="Vuelve a «Mis documentos» para subir otro PDF; este borrador queda guardado">Usar otro PDF</Link>
+            <Link className="boton botonChico" to="/app/documentos" title="Vuelve a «Mis documentos» para subir otro PDF; este borrador queda guardado">Usar otro PDF</Link>
           </div>
         </div>
 

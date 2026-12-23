@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Servicios\Cachuelo\Perfiles;
+use App\Servicios\Cachuelo\Portafolio;
 use App\Servicios\Cachuelo\Trabajos;
 use App\Servicios\ErrorUso;
+use App\Servicios\Imagenes;
 use Illuminate\Http\Request;
 
 /**
@@ -98,5 +100,41 @@ class CachueloController extends Controlador
     public function alcance(Request $r)
     {
         return Perfiles::alcance($this->persona($r), $r->query());
+    }
+
+    // Perfil público y portafolio
+
+    public function profesional(Request $r, int $id)
+    {
+        return Portafolio::perfilPublico($r->user(), $id);
+    }
+
+    public function portafolio(Request $r)
+    {
+        return ['fotos' => Portafolio::lista($r->user()->id)];
+    }
+
+    /** La foto llega como cuerpo de la petición (como el logo); el título, en ?titulo=. */
+    public function subirFoto(Request $r)
+    {
+        return response()->json(Portafolio::subir($this->persona($r), $r->getContent(), $r->query('titulo')), 201);
+    }
+
+    public function titularFoto(Request $r, int $id)
+    {
+        return Portafolio::titular($this->persona($r), $id, $r->input('titulo'));
+    }
+
+    public function quitarFoto(Request $r, int $id)
+    {
+        Portafolio::quitar($this->persona($r), $id);
+        return ['ok' => true];
+    }
+
+    /** Foto del portafolio: pública mientras su dueño trabaje como profesional; el navegador la guarda un día. */
+    public function foto(Request $r, int $id)
+    {
+        $bytes = Portafolio::imagen($r->user(), $id);
+        return response($bytes, 200, ['Content-Type' => Imagenes::tipoMime($bytes), 'Cache-Control' => 'public, max-age=86400', 'X-Content-Type-Options' => 'nosniff']);
     }
 }

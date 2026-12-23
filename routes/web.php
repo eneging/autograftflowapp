@@ -102,7 +102,13 @@ Route::prefix('api')->middleware(CabeceraAutograFlow::class)->group(function () 
     Route::prefix('cachuelo')->controller(CachueloController::class)->group(function () {
         Route::get('trabajos', 'feed')->middleware('throttle:60,1');
         Route::get('trabajos/{id}', 'trabajo')->whereNumber('id')->middleware('throttle:120,1');
+        Route::get('profesionales/{id}', 'profesional')->whereNumber('id')->middleware('throttle:120,1');
+        Route::get('portafolio/{id}/imagen', 'foto')->whereNumber('id')->middleware('throttle:240,1');
         Route::middleware(ConSesion::class)->group(function () {
+            Route::get('portafolio', 'portafolio');
+            Route::post('portafolio', 'subirFoto')->middleware('throttle:30,1');
+            Route::put('portafolio/{id}', 'titularFoto')->whereNumber('id');
+            Route::delete('portafolio/{id}', 'quitarFoto')->whereNumber('id');
             Route::get('perfil', 'perfil');
             Route::put('perfil', 'guardarPerfil')->middleware('throttle:30,1');
             Route::post('trabajos', 'publicar')->middleware('throttle:20,1');

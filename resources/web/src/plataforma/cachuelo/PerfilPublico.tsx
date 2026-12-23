@@ -1,0 +1,116 @@
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { rubro, textoPresupuesto, type PerfilPublico as Perfil } from "../../../../shared/cachuelo";
+import { formatoKm } from "../../../../shared/geo";
+import { Avatar } from "../../componentes/Avatar";
+import { cachuelo } from "../api";
+import { PortadaMarco } from "../Portada";
+import { usarSesion } from "../sesion";
+import { Compartir } from "./comun";
+import "../perfil.css";
+import "./cachuelo.css";
+
+/** «/p/:id»: perfil público de un profesional, con su portafolio. Lo puede abrir cualquiera. */
+export function PerfilPublico() {
+  const { usuario } = usarSesion();
+  if (usuario === undefined) return <div className="card"><p id="loading">Cargando…</p></div>;
+  return usuario ? <Contenido /> : <PortadaMarco libre><Contenido /></PortadaMarco>;
+}
+
+function Contenido() {
+  const { id } = useParams();
+  const { usuario } = usarSesion();
+  const [p, setP] = useState<Perfil | null>(null);
+  const [error, setError] = useState("");
+  const [abierta, setAbierta] = useState<number | null>(null);
+  useEffect(() => {
+    setP(null); setError("");
+    cachuelo.profesional(Number(id)).then(setP).catch((e) => setError((e as Error).message));
+  }, [id]);
+  if (error) return <div className="cchPerfil"><div className="afAlerta">{error}</div><Link to="/">← Ir al inicio</Link></div>;
+  if (!p) return <div className="card"><p id="loading">Cargando…</p></div>;
+  const r = rubro(p.rubro);
+  const desde = p.miembroDesde ? new Date(p.miembroDesde).toLocaleDateString("es", { month: "long", year: "numeric" }) : null;
+  return (
+    <div className="cchPerfil">
+      {p.esMio && (
+        <div className="cchOcultos">
+          <span>Así ven tu perfil los demás. Tu teléfono y tu dirección no se muestran.</span>
+          <Link className="boton botonChico" to="/app/perfil#cachuelo">Editar mi perfil</Link>
+        </div>
+      )}
+      <section className="card pfSeccion">
+        <div className="cchPerfilCabeza">
+          <Avatar codigo={p.avatar} inicial={(p.nombre[0] || "P").toUpperCase()} tam={72} />
+          <div>
+            <h1>{p.nombre} {p.verificado && <span className="cchVerificado" title="Identidad verificada">✓</span>}</h1>
+            <div className="cchCliente">{r?.emoji} {p.oficio}{p.lugarTexto ? ` · ${p.lugarTexto}` : ""}</div>
+            <div className="cchMeta">
+              {p.km != null && !p.esMio && <span className={`cchPastilla ${p.km <= 5 ? "verde" : p.km <= 15 ? "azul" : "gris"}`}>📍 A {formatoKm(p.km)} de ti</span>}
+              {p.aceptaRemoto && <span className="cchPastilla morado">💻 También remoto</span>}
+              {desde && <span className="cchPastilla gris">En Cachuelo desde {desde}</span>}
+            </div>
+          </div>
+          <div style={{ flex: "0 0 auto", minWidth: 0, textAlign: "right" }}>
+            <div className="cchTenue small">Tarifa</div>
+            <div className="cchDetallePrecio">{p.tarifaDesde != null ? `Desde ${textoPresupuesto(p.tarifaDesde, "convenir")}` : "A convenir"}</div>
+          </div>
+        </div>
+        {p.sobreMi && <p className="cchDetalleTexto">{p.sobreMi}</p>}
+        {p.habilidades.length > 0 && <div className="cchMeta">{p.habilidades.map((h) => <span key={h} className="cchPastilla">{h}</span>)}</div>}
+        <div className="pfBotones">
+          {!p.esMio && (usuario
+            ? <span className="cchProximamente">💬 Muy pronto podrás escribirle desde aquí. Mientras, publica tu trabajo: le llegará si está en su zona.</span>
+            : <Link className="boton primary" to={`/registro?volver=${encodeURIComponent(`/p/${p.id}`)}`}>Crear mi cuenta para contactarlo</Link>)}
+          <Compartir ruta={`/p/${p.id}`} texto={`${p.nombre} · ${p.oficio}${p.lugarTexto ? ` en ${p.lugarTexto}` : ""}`} />
+        </div>
+      </section>
+
+      <section className="card pfSeccion" aria-labelledby="cchPortafolio">
+        <h2 id="cchPortafolio">Trabajos realizados</h2>
+        {!p.portafolio.length ? <p className="cchTenue">{p.esMio ? "Aún no subes fotos. Agrégalas desde «Mi perfil»." : "Aún no hay fotos en su portafolio."}</p>
+          : <div className="cchGaleria">
+            {p.portafolio.map((f, i) => (
+              <figure key={f.id} className="cchFoto">
+                <button type="button" className="cchFotoAbrir" onClick={() => setAbierta(i)} aria-label={`Ver foto${f.titulo ? `: ${f.titulo}` : ""}`}>
+                  <img src={f.url} alt={f.titulo ?? ""} loading="lazy" />
+                </button>
+                {f.titulo && <figcaption>{f.titulo}</figcaption>}
+              </figure>
+            ))}
+          </div>}
+      </section>
+      {abierta !== null && p.portafolio[abierta] && <Visor fotos={p.portafolio} indice={abierta} alCambiar={setAbierta} />}
+    </div>
+  );
+}
+
+/** Visor de fotos a pantalla completa (← → para pasar, Esc para cerrar). */
+function Visor({ fotos, indice, alCambiar }: { fotos: Perfil["portafolio"]; indice: number; alCambiar: (i: number | null) => void }) {
+  const f = fotos[indice];
+  useEffect(() => {
+    const teclas = (e: KeyboardEvent) => {
+      if (e.key === "Escape") alCambiar(null);
+      else if (e.key === "ArrowRight") alCambiar((indice + 1) % fotos.length);
+      else if (e.key === "ArrowLeft") alCambiar((indice - 1 + fotos.length) % fotos.length);
+    };
+    document.addEventListener("keydown", teclas);
+    const desborde = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", teclas); document.body.style.overflow = desborde; };
+  }, [indice, fotos.length, alCambiar]);
+  return (
+    <div className="cchVisor" role="dialog" aria-modal="true" aria-label="Foto del portafolio" onClick={(e) => { if (e.target === e.currentTarget) alCambiar(null); }}>
+      <div className="cchVisorBarra">
+        <span>{indice + 1} / {fotos.length}{f.titulo ? ` · ${f.titulo}` : ""}</span>
+        <button type="button" autoFocus onClick={() => alCambiar(null)} aria-label="Cerrar">×</button>
+      </div>
+      <div className="cchVisorCentro">
+        {fotos.length > 1 ? <button type="button" onClick={() => alCambiar((indice - 1 + fotos.length) % fotos.length)} aria-label="Foto anterior">‹</button> : <span />}
+        <div><img src={f.url} alt={f.titulo ?? "Foto del portafolio"} /></div>
+        {fotos.length > 1 ? <button type="button" onClick={() => alCambiar((indice + 1) % fotos.length)} aria-label="Foto siguiente">›</button> : <span />}
+      </div>
+      <span />
+    </div>
+  );
+}

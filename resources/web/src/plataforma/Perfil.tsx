@@ -7,6 +7,7 @@ import {
 import { ErrorApi, plataforma, type Facturacion, type Perfil } from "./api";
 import { fechaHora } from "./Panel";
 import { usarSesion } from "./sesion";
+import { EditorPerfilCachuelo } from "./cachuelo/PerfilCachuelo";
 import "./perfil.css";
 
 const BASE: PiezasAvatar = { f: 0, p: 1, h: 1, c: 0, a: 0, e: 0 };
@@ -128,6 +129,8 @@ export function PerfilPagina() {
           <p>{perfil.email} · {perfil.cuenta}</p>
         </div>
       </header>
+
+      <EditorPerfilCachuelo />
 
       <section className="card pfSeccion" aria-labelledby="pfAvatar">
         <div className="pfSeccionCabecera">

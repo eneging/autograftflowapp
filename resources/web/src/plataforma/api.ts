@@ -1,7 +1,8 @@
 import type { DatosGuardarDocumento, DocumentoDetalle, EstadoDocumento, EstadoFirmante, Evidencias, VistaFirmante } from "../../../shared/plataforma";
 import type { EstadoSaldo, Movimiento, PagoFila, Tarifas } from "../../../shared/tarifas";
 import type {
-  Alcance, AlcanceEstimado, DatosPerfil, DatosTrabajo, FiltrosFeed, IdModalidad, IdRubro, PerfilCachuelo, RespuestaFeed, RespuestaProfesionales, Trabajo,
+  Alcance, AlcanceEstimado, DatosPerfil, DatosTrabajo, FiltrosFeed, FotoPortafolio, IdModalidad, IdRubro, PerfilCachuelo, PerfilPublico,
+  RespuestaFeed, RespuestaProfesionales, Trabajo,
 } from "../../../shared/cachuelo";
 import { prepararPdf } from "./prepararPdf";
 
@@ -184,6 +185,13 @@ export const cachuelo = {
     pedir<RespuestaProfesionales>(`/api/cachuelo/profesionales${consulta(f)}`),
   alcance: (d: { placeId: string; alcance?: Alcance; rubro?: IdRubro; modalidad?: IdModalidad }) =>
     pedir<AlcanceEstimado>(`/api/cachuelo/alcance${consulta(d)}`),
+  profesional: (id: number) => pedir<PerfilPublico>(`/api/cachuelo/profesionales/${id}`),
+  portafolio: () => pedir<{ fotos: FotoPortafolio[] }>("/api/cachuelo/portafolio"),
+  /** La foto va como cuerpo de la petición (ya reducida en el navegador). */
+  subirFoto: (foto: Blob, titulo: string) =>
+    pedir<FotoPortafolio>(`/api/cachuelo/portafolio${consulta({ titulo })}`, { method: "POST", body: foto, headers: { "Content-Type": foto.type || "image/jpeg" } }),
+  titularFoto: (id: number, titulo: string) => pedir<FotoPortafolio>(`/api/cachuelo/portafolio/${id}`, json("PUT", { titulo })),
+  quitarFoto: (id: number) => pedir<{ ok: true }>(`/api/cachuelo/portafolio/${id}`, { method: "DELETE" }),
 };
 
 /** origen: «Celular|id» o «Computadora|id» (tipo de dispositivo y quién lo envió, para no mostrarse sus propios envíos). */

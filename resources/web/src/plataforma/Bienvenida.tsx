@@ -25,7 +25,7 @@ export function Bienvenida() {
           <h1 id="tituloEntrada">Tu documento.<br />Su firma.<br /><em>Todo más fácil.</em></h1>
           <p>Envía tu PDF por WhatsApp y recibe las firmas desde el celular. Sin imprimir, escanear ni coordinar reuniones.</p>
           <div className="entradaAcciones">
-            <Link className="boton primary" to="/registro">Empezar gratis <span aria-hidden>↗</span></Link>
+            <Link className="boton primary" to="/registro?volver=/app/documentos">Empezar gratis <span aria-hidden>↗</span></Link>
             <Link className="boton" to="/como-funciona">Ver cómo funciona <span aria-hidden>→</span></Link>
           </div>
           <p className="entradaMicro">{bono} de regalo al crear tu cuenta · Sin planes ni tarjeta</p>
@@ -66,7 +66,7 @@ export function Bienvenida() {
 
       <section className="entradaGratis" aria-labelledby="tituloGratis">
         <div><span className="entradaEyebrow">EMPIEZA A TU RITMO</span><h2 id="tituloGratis">Tu primer documento empieza aquí.</h2><p>Sin planes ni mensualidades: recargas saldo cuando quieres y cada envío a firmar cuesta {envio} (hasta {TARIFAS.firmantesIncluidos} firmantes, con sello, huella y tu logo). Al crear tu cuenta recibes {bono} para empezar. Las herramientas de PDF, el escáner y la pizarra son gratis.</p><Link to="/tarifas">Ver todas las tarifas →</Link></div>
-        <div className="gratisAccion"><Link className="boton primary" to="/registro">Crear mi cuenta gratis <span aria-hidden>↗</span></Link><span>Sin tarjeta · Sin pagos mensuales</span></div>
+        <div className="gratisAccion"><Link className="boton primary" to="/registro?volver=/app/documentos">Crear mi cuenta gratis <span aria-hidden>↗</span></Link><span>Sin tarjeta · Sin pagos mensuales</span></div>
       </section>
 
       <section className="entradaPreguntas entradaSeccion" aria-labelledby="tituloPreguntas">

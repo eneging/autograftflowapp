@@ -1,0 +1,269 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Link } from "react-router-dom";
+import { CACHUELO, type FotoPortafolio, type IdRubro, type Modo, type PerfilCachuelo, type VisibilidadDireccion } from "../../../../shared/cachuelo";
+import type { Ubicacion } from "../../../../shared/geo";
+import { ErrorApi, cachuelo } from "../api";
+import { usarSesion } from "../sesion";
+import { usarCachuelo } from "./contexto";
+import { SelectorLugar } from "./lugar";
+import "../perfil.css";
+import "./cachuelo.css";
+
+const L = CACHUELO.limites;
+export const RADIOS: [number, string][] = [[5, "5 km"], [10, "10 km"], [15, "15 km"], [25, "25 km"], [50, "50 km"], [0, "Sin límite"]];
+
+/** Elegir modo: trabajar como profesional o buscar quién lo haga. */
+export function ElegirModo({ valor, alCambiar }: { valor: Modo; alCambiar: (m: Modo) => void }) {
+  const opciones: [Modo, string, string, string][] = [
+    ["profesional", "🛠️", "Busco cachuelos", "Trabajo como profesional y quiero ver trabajos cerca de mí."],
+    ["cliente", "🙋", "Necesito a alguien", "Publico gratis lo que necesito y encuentro quién lo haga."],
+  ];
+  return (
+    <div className="cchModos" role="radiogroup" aria-label="¿Cómo usarás Cachuelo?">
+      {opciones.map(([m, icono, titulo, texto]) => (
+        <label key={m} className={`cchModo ${valor === m ? "activo" : ""}`}>
+          <input type="radio" name="modoCachuelo" value={m} checked={valor === m} onChange={() => alCambiar(m)} />
+          <span className="cchModoIcono" aria-hidden>{icono}</span>
+          <span><strong>{titulo}</strong><small>{texto}</small></span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** Lista de habilidades: Enter o coma agrega; × quita. */
+function Habilidades({ valor, alCambiar }: { valor: string[]; alCambiar: (h: string[]) => void }) {
+  const [texto, setTexto] = useState("");
+  function agregar() {
+    const h = texto.trim().slice(0, L.habilidad);
+    if (h && !valor.some((x) => x.toLowerCase() === h.toLowerCase()) && valor.length < L.habilidades) alCambiar([...valor, h]);
+    setTexto("");
+  }
+  const teclas = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter" || e.key === ",") { e.preventDefault(); agregar(); }
+    else if (e.key === "Backspace" && !texto && valor.length) alCambiar(valor.slice(0, -1));
+  };
+  return (
+    <div className="cchEtiquetas">
+      {valor.map((h) => (
+        <span key={h} className="cchPastilla">{h}<button type="button" aria-label={`Quitar ${h}`} onClick={() => alCambiar(valor.filter((x) => x !== h))}>×</button></span>
+      ))}
+      {valor.length < L.habilidades && (
+        <input value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={teclas} onBlur={agregar} maxLength={L.habilidad}
+          placeholder={valor.length ? "Otra habilidad…" : "Ej. Termas, tuberías, drywall"} aria-label="Agregar una habilidad" />
+      )}
+    </div>
+  );
+}
+
+/** Perfil de Cachuelo (sección de «Mi perfil»): modo, oficio, ubicación, radio, teléfono privado y portafolio. */
+export function EditorPerfilCachuelo() {
+  const { perfil, guardar } = usarCachuelo();
+  const [d, setD] = useState<PerfilCachuelo | null>(null);
+  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [estado, setEstado] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  useEffect(() => { if (perfil && !d) setD(perfil); }, [perfil, d]);
+  if (perfil === undefined || (perfil && !d)) return <section className="card pfSeccion"><p id="loading">Cargando tu perfil de Cachuelo…</p></section>;
+  if (!perfil || !d) return null;
+
+  const cambiar = (x: Partial<PerfilCachuelo>) => { setD({ ...d, ...x }); setEstado(null); };
+  const pro = d.modo === "profesional";
+  const cambios = JSON.stringify(d) !== JSON.stringify(perfil);
+  async function enviar() {
+    if (!d) return;
+    setGuardando(true); setErrores({}); setEstado(null);
+    try {
+      const p = await guardar({
+        modo: d.modo, oficio: d.oficio, rubro: d.rubro, tarifaDesde: d.tarifaDesde, sobreMi: d.sobreMi, habilidades: d.habilidades,
+        telefono: d.telefono, ubicacion: d.ubicacion, direccion: d.direccion, direccionVisible: d.direccionVisible,
+        radioKm: d.radioKm, aceptaRemoto: d.aceptaRemoto,
+      });
+      setD(p);
+      setEstado({ tipo: "ok", texto: "✓ Perfil de Cachuelo guardado." });
+    } catch (e) {
+      setErrores(e instanceof ErrorApi ? e.campos : {});
+      setEstado({ tipo: "error", texto: (e as Error).message });
+    } finally { setGuardando(false); }
+  }
+
+  return (
+    <>
+      <section className="card pfSeccion" id="cachuelo" aria-labelledby="pfCachuelo">
+        <div className="pfSeccionCabecera">
+          <div><h2 id="pfCachuelo">Tu perfil en Cachuelo</h2><p>Así te encuentran cerca. Puedes cambiar de modo cuando quieras.</p></div>
+        </div>
+        <ElegirModo valor={d.modo} alCambiar={(modo) => cambiar({ modo })} />
+
+        {pro && (
+          <div className="pfRejilla">
+            <label className={`pfCampo ${errores.oficio ? "conError" : ""}`}>Tu oficio o lo que haces
+              <input value={d.oficio ?? ""} maxLength={L.oficio} onChange={(e) => cambiar({ oficio: e.target.value })} placeholder="Ej. Gasfitero, profesora de inglés, diseñador" />
+              {errores.oficio && <small className="pfError">{errores.oficio}</small>}
+            </label>
+            <label className={`pfCampo ${errores.rubro ? "conError" : ""}`}>Rubro
+              <select value={d.rubro ?? ""} onChange={(e) => cambiar({ rubro: (e.target.value || null) as IdRubro | null })}>
+                <option value="">Elige tu rubro…</option>
+                {CACHUELO.rubros.map((r) => <option key={r.id} value={r.id}>{r.emoji} {r.nombre}</option>)}
+              </select>
+              {errores.rubro && <small className="pfError">{errores.rubro}</small>}
+            </label>
+            <label className={`pfCampo ${errores.tarifaDesde ? "conError" : ""}`}>Tarifa desde (S/, opcional)
+              <input type="number" min={0} max={L.presupuestoMaximo} step="1" inputMode="decimal" value={d.tarifaDesde ?? ""}
+                onChange={(e) => cambiar({ tarifaDesde: e.target.value === "" ? null : Number(e.target.value) })} placeholder="Ej. 40" />
+              {errores.tarifaDesde && <small className="pfError">{errores.tarifaDesde}</small>}
+            </label>
+            <div className="pfCampo">Habilidades (hasta {L.habilidades})
+              <Habilidades valor={d.habilidades} alCambiar={(habilidades) => cambiar({ habilidades })} />
+              {errores.habilidades && <small className="pfError">{errores.habilidades}</small>}
+            </div>
+            <label className={`pfCampo cchAncho ${errores.sobreMi ? "conError" : ""}`}>Sobre ti
+              <textarea rows={4} maxLength={L.sobreMi} value={d.sobreMi ?? ""} onChange={(e) => cambiar({ sobreMi: e.target.value })}
+                placeholder="Tu experiencia, qué trabajos haces, horarios, garantía…" />
+              <small>{(d.sobreMi ?? "").length} / {L.sobreMi}</small>
+            </label>
+          </div>
+        )}
+
+        <div id="cch-ubicacion">
+          <SelectorLugar valor={d.ubicacion} texto={d.lugarTexto} alCambiar={(ubicacion: Ubicacion | null) => cambiar({ ubicacion })}
+            etiqueta={pro ? "¿Dónde trabajas?" : "¿Dónde estás? (aproximado)"} error={errores.ubicacion}
+            ayuda="Usamos el centro de tu distrito para calcular distancias: nadie ve tu ubicación exacta. Con «Mi ubicación», el GPS se guarda redondeado (~110 m) y solo sirve para tus propias distancias." />
+        </div>
+
+        {pro && (
+          <div className="pfCampo">Hasta qué distancia quieres ver trabajos
+            <div className="cchChips" role="radiogroup" aria-label="Radio">
+              {RADIOS.map(([km, texto]) => (
+                <button type="button" key={km} role="radio" aria-checked={d.radioKm === km} className={d.radioKm === km ? "activo" : ""} onClick={() => cambiar({ radioKm: km })}>{texto}</button>
+              ))}
+            </div>
+            <label className="cchCasilla"><input type="checkbox" checked={d.aceptaRemoto} onChange={(e) => cambiar({ aceptaRemoto: e.target.checked })} /> También quiero ver trabajos remotos</label>
+          </div>
+        )}
+
+        <div className="pfRejilla">
+          <label className={`pfCampo ${errores.telefono ? "conError" : ""}`}>Teléfono o WhatsApp (privado)
+            <input type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={d.telefono ?? ""} onChange={(e) => cambiar({ telefono: e.target.value || null })} placeholder="+51 987 654 321" />
+            {errores.telefono ? <small className="pfError">{errores.telefono}</small> : <small>Nadie lo ve. Se comparte solo con la otra persona cuando cierren un acuerdo.</small>}
+          </label>
+        </div>
+
+        <details className="cchDetalles">
+          <summary>🏠 Dirección exacta <span>(opcional · tú decides quién la ve)</span></summary>
+          <label className={`pfCampo ${errores.direccion ? "conError" : ""}`}>Dirección o referencia
+            <input maxLength={L.direccion} autoComplete="street-address" value={d.direccion ?? ""} onChange={(e) => cambiar({ direccion: e.target.value || null })}
+              placeholder="Ej. Av. Primavera 123, dpto. 402 · frente al parque" />
+          </label>
+          <VisibilidadDireccionCampo valor={d.direccionVisible} alCambiar={(direccionVisible) => cambiar({ direccionVisible })} />
+        </details>
+
+        {estado && <div className={estado.tipo === "ok" ? "okNotice cchNota" : "afAlerta"} role={estado.tipo === "ok" ? "status" : "alert"}>{estado.texto}</div>}
+        <div className="pfBotones">
+          <button type="button" className="primary" disabled={guardando || !cambios} onClick={enviar}>{guardando ? "Guardando…" : "Guardar perfil de Cachuelo"}</button>
+        </div>
+      </section>
+      {perfil.modo === "profesional" && <AdministrarPortafolio />}
+    </>
+  );
+}
+
+export function VisibilidadDireccionCampo({ valor, alCambiar }: { valor: VisibilidadDireccion; alCambiar: (v: VisibilidadDireccion) => void }) {
+  return (
+    <div className="cchVisibilidad" role="radiogroup" aria-label="¿Quién puede ver tu dirección exacta?">
+      {CACHUELO.visibilidadDireccion.map((v) => (
+        <label key={v.id} className={valor === v.id ? "activo" : ""}>
+          <input type="radio" name="visibilidadDireccion" checked={valor === v.id} onChange={() => alCambiar(v.id as VisibilidadDireccion)} />
+          <span><b>{v.icono} {v.nombre}</b><small>{v.detalle}</small></span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Reduce una foto en el navegador antes de subirla: JPG, lado mayor 1600 px y menos de ~880 KB (el servidor acepta
+ * hasta 900 KB). Respeta la orientación de la cámara.
+ */
+export async function reducirFoto(archivo: File, lado = 1600): Promise<Blob> {
+  const bmp = await createImageBitmap(archivo, { imageOrientation: "from-image" }).catch(() => null);
+  if (!bmp) throw new Error("No se pudo leer la foto. Usa una imagen JPG o PNG.");
+  const escala = Math.min(1, lado / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * escala);
+  c.height = Math.round(bmp.height * escala);
+  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  for (const calidad of [0.85, 0.72, 0.6]) {
+    const b = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", calidad));
+    if (b && b.size <= 880 * 1024) return b;
+  }
+  if (lado > 1000) return reducirFoto(archivo, 1000);
+  throw new Error("La foto es demasiado pesada. Prueba con otra.");
+}
+
+/** Portafolio: fotos de trabajos hechos (hasta 12), visibles en el perfil público. */
+function AdministrarPortafolio() {
+  const [fotos, setFotos] = useState<FotoPortafolio[] | null>(null);
+  const [error, setError] = useState("");
+  const [subiendo, setSubiendo] = useState(false);
+  const entrada = useRef<HTMLInputElement>(null);
+  const { perfil } = usarCachuelo();
+  useEffect(() => { cachuelo.portafolio().then((r) => setFotos(r.fotos)).catch((e) => setError((e as Error).message)); }, []);
+
+  async function subir(archivos: FileList | null) {
+    if (!archivos?.length || !fotos) return;
+    setSubiendo(true); setError("");
+    try {
+      for (const a of Array.from(archivos).slice(0, 12 - fotos.length)) {
+        const f = await cachuelo.subirFoto(await reducirFoto(a), "");
+        setFotos((x) => [...(x ?? []), f]);
+      }
+    } catch (e) { setError((e as Error).message); }
+    finally { setSubiendo(false); if (entrada.current) entrada.current.value = ""; }
+  }
+  async function titular(f: FotoPortafolio, titulo: string) {
+    if ((f.titulo ?? "") === titulo.trim()) return;
+    try { const n = await cachuelo.titularFoto(f.id, titulo); setFotos((x) => x?.map((y) => (y.id === f.id ? n : y)) ?? null); }
+    catch (e) { setError((e as Error).message); }
+  }
+  async function quitar(f: FotoPortafolio) {
+    if (!confirm("¿Quitar esta foto de tu portafolio?")) return;
+    try { await cachuelo.quitarFoto(f.id); setFotos((x) => x?.filter((y) => y.id !== f.id) ?? null); }
+    catch (e) { setError((e as Error).message); }
+  }
+
+  return (
+    <section className="card pfSeccion" aria-labelledby="pfPortafolio">
+      <div className="pfSeccionCabecera">
+        <div><h2 id="pfPortafolio">Tu portafolio</h2><p>Fotos de trabajos que hiciste. Las ve cualquiera que abra tu perfil público.</p></div>
+        <span className="pfBotones">
+          {perfil?.oficio && <PerfilPublicoEnlace />}
+          <button type="button" className="primary" disabled={subiendo || !fotos || fotos.length >= 12} onClick={() => entrada.current?.click()}>{subiendo ? "Subiendo…" : "＋ Agregar fotos"}</button>
+        </span>
+        <input ref={entrada} type="file" accept="image/jpeg,image/png,image/*" multiple hidden onChange={(e) => subir(e.target.files)} />
+      </div>
+      {error && <div className="afAlerta">{error}</div>}
+      {!fotos ? <p id="loading">Cargando…</p>
+        : !fotos.length ? <p className="cchTenue">Aún no tienes fotos. Los perfiles con fotos de trabajos reales generan más confianza.</p>
+        : <div className="cchGaleria">
+          {fotos.map((f) => (
+            <figure key={f.id} className="cchFoto">
+              <img src={f.url} alt={f.titulo ?? "Foto del portafolio"} loading="lazy" />
+              <figcaption>
+                <input defaultValue={f.titulo ?? ""} maxLength={80} placeholder="Título (opcional)" aria-label="Título de la foto" onBlur={(e) => titular(f, e.target.value)} />
+                <button type="button" className="botonIcono" aria-label="Quitar foto" title="Quitar foto" onClick={() => quitar(f)}>🗑️</button>
+              </figcaption>
+            </figure>
+          ))}
+        </div>}
+      <p className="small">{fotos?.length ?? 0} de 12 fotos · JPG o PNG; se reducen en tu celular antes de subir.</p>
+    </section>
+  );
+}
+
+/** «Ver mi perfil público». */
+function PerfilPublicoEnlace() {
+  const { usuario } = usarSesion();
+  return usuario ? <Link className="boton botonChico" to={`/p/${usuario.id}`}>Ver mi perfil público →</Link> : null;
+}

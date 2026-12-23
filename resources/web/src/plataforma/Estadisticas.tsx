@@ -143,7 +143,7 @@ export function Estadisticas() {
                 </tr>
               ))}
               {contactos && lista.length === 0 && (
-                <tr><td colSpan={8} className="small centro">{contactos.length ? "No hay contactos que coincidan con la búsqueda." : <>Aún no tienes contactos. <a href="#" onClick={(e) => { e.preventDefault(); setEditando({ id: null, nombre: "", telefono: "", email: "", categoria: "" }); }}>Crea uno</a> o se agregarán solos cuando envíes un documento. <Link to="/app">Preparar uno</Link></>}</td></tr>
+                <tr><td colSpan={8} className="small centro">{contactos.length ? "No hay contactos que coincidan con la búsqueda." : <>Aún no tienes contactos. <a href="#" onClick={(e) => { e.preventDefault(); setEditando({ id: null, nombre: "", telefono: "", email: "", categoria: "" }); }}>Crea uno</a> o se agregarán solos cuando envíes un documento. <Link to="/app/documentos">Preparar uno</Link></>}</td></tr>
               )}
             </tbody>
           </table>

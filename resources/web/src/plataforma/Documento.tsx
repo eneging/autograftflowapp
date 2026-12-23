@@ -24,7 +24,7 @@ export function DocumentoPagina() {
     setError("");
     plataforma.documento(id).then(setD).catch((e) => setError(e.message));
   }, [id]);
-  if (error) return <div className="card"><div className="afAlerta">{error}</div><Link to="/app">← Mis documentos</Link></div>;
+  if (error) return <div className="card"><div className="afAlerta">{error}</div><Link to="/app/documentos">← Mis documentos</Link></div>;
   if (!d) return <div className="card"><p id="loading">Cargando documento…</p></div>;
   // La clave reinicia el editor al pasar a otro documento (p. ej. a la copia de una plantilla).
   return d.estado === "borrador"
@@ -121,7 +121,7 @@ function Seguimiento({ d, recargar }: { d: DocumentoDetalle; recargar: () => voi
   /** Completado, rechazado o anulado: se borra del todo (también el PDF firmado y su verificación). */
   async function eliminarDefinitivo() {
     if (!confirm(`¿Eliminar «${d.nombre}» definitivamente? Se borran el PDF${d.estado === "completado" ? " firmado" : ""}, las firmas y el historial, y ya no se podrá verificar en AutograFlow. Descárgalo antes si lo necesitas. No se puede deshacer.`)) return;
-    try { await plataforma.eliminar(d.id); navegar("/app"); }
+    try { await plataforma.eliminar(d.id); navegar("/app/documentos"); }
     catch (e) { alert((e as Error).message); }
   }
 
@@ -135,7 +135,7 @@ function Seguimiento({ d, recargar }: { d: DocumentoDetalle; recargar: () => voi
     <>
       <GuiaProceso etapa="seguimiento" documentoId={d.id} completo={completo} />
       <div className="card">
-        <Link to="/app" className="enlace">← Mis documentos</Link>
+        <Link to="/app/documentos" className="enlace">← Mis documentos</Link>
         <h1>{d.nombre}</h1>
         <div className="notice" data-guia="seguimiento">
           <InsigniaDoc estado={d.estado} /> {firmados} de {d.firmantes.length} firmaron · enviado {fechaHora(d.enviadoEn)}

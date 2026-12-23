@@ -196,6 +196,15 @@ main.mainPortada { max-width: none; margin: 0; padding: 0; }
 .previewCard .preview, .previewCard .avisoColocar { scroll-margin-top: 56px; }
 .chipPlan { padding: 2px 8px; border-radius: 4px; background: var(--gris); color: var(--muted); font-size: 12px; font-weight: 500; text-decoration: none; }
 .chipPlan:hover { background: var(--hover2); color: var(--ink); }
+/* Ubicación de Cachuelo en la barra superior (Marco.tsx). */
+.chipLugar {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 220px; min-height: 24px; padding: 2px 8px; border-radius: 4px; font-size: 12px;
+  font-weight: 500; color: var(--muted); background: var(--gris); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.chipLugar:hover { background: var(--hover2); color: var(--ink); }
+.chipLugar.falta { background: var(--amarilloBg); color: var(--amarilloInk); }
+.chipLugar .icono { flex: 0 0 auto; }
+@media (max-width: 640px) { .chipLugar { max-width: 120px; } }
 .soloMovil { display: none !important; }
 @media (min-width: 901px) {
   .afShell.plegada { grid-template-columns: minmax(0, 1fr); }

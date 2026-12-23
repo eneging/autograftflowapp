@@ -49,7 +49,18 @@ export interface ProfesionalCercano {
   sobreMi: string | null; habilidades: string[]; lugarTexto: string | null; verificado: boolean; km: number | null;
 }
 
-export interface Cercania { franja: Franja; km: number | null; minutos: number | null; enArea: boolean; texto: string }
+/** Foto del portafolio de un profesional. */
+export interface FotoPortafolio { id: number; titulo: string | null; url: string; creadoEn: string | null }
+
+/** Perfil público de un profesional («/p/:id»): sin teléfono, dirección ni coordenadas. */
+export interface PerfilPublico {
+  id: number; nombre: string; avatar: string | null; oficio: string; rubro: IdRubro | null; tarifaDesde: number | null;
+  sobreMi: string | null; habilidades: string[]; lugarTexto: string | null; aceptaRemoto: boolean; verificado: boolean;
+  miembroDesde: string | null; km: number | null; esMio: boolean; portafolio: FotoPortafolio[];
+}
+
+/** rumbo: grados desde el norte hacia el centro del lugar del trabajo (para el radar); null si es remoto o el mismo lugar. */
+export interface Cercania { franja: Franja; km: number | null; minutos: number | null; rumbo: number | null; enArea: boolean; texto: string }
 
 /** Un trabajo publicado, como lo devuelve el servidor (feed, detalle y «mis trabajos»). */
 export interface Trabajo {

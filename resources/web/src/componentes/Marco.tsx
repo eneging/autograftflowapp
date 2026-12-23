@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { alcanzaPara, costoEnvio, formatoPrecio } from "../../../shared/tarifas";
 import { plataforma, type FilaDocumento } from "../plataforma/api";
 import { usarSesion } from "../plataforma/sesion";
+import { usarCachuelo } from "../plataforma/cachuelo/contexto";
 import { Footer } from "./Footer";
 import { BotonGuia } from "../plataforma/GuiaProceso";
 import { CargaLogoPantalla, LogoMarca } from "./CargaLogo";
@@ -68,6 +69,10 @@ const ICONOS: Record<string, ReactNode> = {
   menu: <path d="M3.5 6h13M3.5 10h13M3.5 14h13" {...trazo} />,
   plegar: <path d="M10.5 5.5 6 10l4.5 4.5M15 5.5 10.5 10l4.5 4.5" {...trazo} />,
   usuario: <><circle cx="10" cy="7" r="3" {...trazo} /><path d="M4 17c.8-3.2 3.2-5 6-5s5.2 1.8 6 5" {...trazo} /></>,
+  explorar: <><circle cx="10" cy="10" r="6.5" {...trazo} /><path d="m12.8 7.2-1.6 4-4 1.6 1.6-4z" {...trazo} /></>,
+  maletin: <><rect x="3" y="6.5" width="14" height="9.5" rx="1.8" {...trazo} /><path d="M7.5 6.5V5a1.2 1.2 0 0 1 1.2-1.2h2.6A1.2 1.2 0 0 1 12.5 5v1.5M3 10.5h14" {...trazo} /></>,
+  pin: <><path d="M10 17s5-4.6 5-8.7A5 5 0 0 0 5 8.3C5 12.4 10 17 10 17z" {...trazo} /><circle cx="10" cy="8.3" r="1.8" {...trazo} /></>,
+  megafono: <><path d="M4 8.2v3.6h2.5L13 15V5L6.5 8.2z" {...trazo} /><path d="M15.5 8a3 3 0 0 1 0 4M6.5 11.8 7.6 16" {...trazo} /></>,
 };
 export const Icono = ({ n, tam = 18 }: { n: keyof typeof ICONOS; tam?: number }) => (
   <svg className="icono" viewBox="0 0 20 20" width={tam} height={tam} aria-hidden>{ICONOS[n]}</svg>
@@ -97,7 +102,11 @@ const enAplicacion = () =>
   /WhatsApp|FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Telegram|; wv\)/i.test(navigator.userAgent || "");
 const esIos = () => /iPhone|iPad|iPod/i.test(navigator.userAgent || "");
 /** Portada, tarifas y acceso: página de presentación con su propia barra (ver PortadaMarco). */
-const RUTAS_PORTADA = /^\/(tarifas|ingresar|registro|olvide|restablecer|libro-de-reclamaciones|referidos|como-funciona)?$/;
+const RUTAS_PORTADA = /^\/(tarifas|ingresar|registro|olvide|restablecer|libro-de-reclamaciones|referidos|como-funciona|herramientas|cachuelos)?$/;
+/** Trabajos y perfiles de Cachuelo: sin sesión, con la barra de la portada (se abren desde enlaces compartidos). */
+const RUTAS_CACHUELO_PUBLICAS = /^\/(t|p)\/\d+$/;
+/** Páginas de documentos: ahí tiene sentido la guía del proceso de firma. */
+const RUTAS_DOCUMENTOS = /^\/app\/(documentos|d\/\d+)$/;
 /** Páginas que abren los firmantes con su enlace: sin menú de cuenta. */
 const RUTAS_FIRMANTE = /^\/(f|s|a)\/|^\/reembolso$/;
 const CLAVE_LATERAL = "autograflow_lateral_plegada";
@@ -107,7 +116,7 @@ export function Marco({ children }: { children: ReactNode }) {
   const [verAviso, setVerAviso] = useState(enAplicacion);
   const { usuario } = usarSesion();
   const { pathname } = useLocation();
-  const portada = RUTAS_PORTADA.test(pathname);
+  const portada = RUTAS_PORTADA.test(pathname) || (usuario === null && RUTAS_CACHUELO_PUBLICAS.test(pathname));
   const firmante = RUTAS_FIRMANTE.test(pathname);
   // Editor y «Organizar PDF»: usan todo el ancho que deja la barra lateral (abierta o plegada).
   const ancho = pathname.startsWith("/app/d/") || pathname.startsWith("/app/pdf") || pathname.startsWith("/app/flow-tools");
@@ -149,7 +158,15 @@ export function Marco({ children }: { children: ReactNode }) {
 
 /** Nombre de la página para la barra superior (como la ruta de una página en Notion). */
 function tituloRuta(pathname: string) {
-  if (pathname === "/app") return "Mis documentos";
+  if (pathname === "/app") return "Inicio";
+  if (pathname === "/app/documentos") return "Mis documentos";
+  if (pathname === "/app/explorar") return "Explorar";
+  if (pathname.startsWith("/app/publicar")) return pathname === "/app/publicar" ? "Publicar un trabajo" : "Editar publicación";
+  if (pathname === "/app/mis-trabajos") return "Mis trabajos";
+  if (pathname.startsWith("/t/")) return "Trabajo";
+  if (pathname.startsWith("/p/")) return "Perfil público";
+  if (pathname.startsWith("/app/pdf")) return "Organizar PDF";
+  if (pathname.startsWith("/app/flow-tools")) return "Flow Tools";
   if (pathname.startsWith("/app/d/")) return "Documento";
   if (pathname === "/app/saldo") return "Mi saldo";
   if (pathname === "/app/perfil") return "Mi perfil";
@@ -201,7 +218,8 @@ function ConLateral({ ancho, children }: { ancho: boolean; children: ReactNode }
           </nav>
           <div className="afTopbarDer">
             {/^\/app\/d\/\d+$/.test(pathname) && <BotonVerDocumento />}
-            <BotonGuia />
+            {RUTAS_DOCUMENTOS.test(pathname) && <BotonGuia />}
+            {usuario && !usuario.invitado && <ChipLugar />}
             {usuario && !usuario.invitado && <ChipSaldo saldo={usuario.saldo} moneda={usuario.moneda} />}
           </div>
         </div>
@@ -209,6 +227,15 @@ function ConLateral({ ancho, children }: { ancho: boolean; children: ReactNode }
       </div>
     </div>
   );
+}
+
+/** Ubicación de Cachuelo en la barra superior: desde ahí se calculan las distancias. Sin ubicación, invita a elegirla. */
+function ChipLugar() {
+  const { perfil } = usarCachuelo();
+  if (!perfil) return null;
+  return perfil.lugarTexto
+    ? <Link className="chipLugar" to="/app/perfil#cachuelo" title={`Tu ubicación: ${perfil.lugarTexto} (cambiar)`}><Icono n="pin" tam={14} />{perfil.lugarTexto}</Link>
+    : <Link className="chipLugar falta" to="/app" title="Elige tu ubicación para ver trabajos cerca"><Icono n="pin" tam={14} />Elegir ubicación</Link>;
 }
 
 /** Saldo en la barra superior; se marca en ámbar cuando alcanza para 2 envíos o menos. */
@@ -283,8 +310,8 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
     return () => document.removeEventListener("pointerdown", fuera);
   }, [menuCuenta]);
   if (!usuario) return null;
-  const item = (icono: keyof typeof ICONOS, texto: string, a: string) => (
-    <Link to={a} className={`navItem ${pathname === a ? "activo" : ""}`}><Icono n={icono} /><span>{texto}</span></Link>
+  const item = (icono: keyof typeof ICONOS, texto: string, a: string, activo = pathname === a) => (
+    <Link to={a} className={`navItem ${activo ? "activo" : ""}`}><Icono n={icono} /><span>{texto}</span></Link>
   );
   const inicial = (usuario.invitado ? "I" : usuario.nombre.trim()[0] || "A").toUpperCase();
   return (
@@ -324,12 +351,30 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
         )}
       </div>
 
-      <nav className="navGrupo">
-        {item("inicio", "Mis documentos", "/app")}
-        {!usuario.invitado && item("plan", "Mi saldo", "/app/saldo")}
-        {item("verificar", "Cómo funciona", "/como-funciona?desde=panel")}
-        {!usuario.invitado && item("equipo", "Invita y gana", "/app/referidos")}
-        {item("graficos", "Estadísticas y directorio", "/app/estadisticas")}
+      <nav className="navGrupo" aria-label="Cachuelo">
+        {item("inicio", "Inicio", "/app")}
+        {item("explorar", "Explorar", "/app/explorar")}
+        {!usuario.invitado && item("megafono", "Publicar", "/app/publicar", pathname.startsWith("/app/publicar"))}
+        {!usuario.invitado && item("maletin", "Mis trabajos", "/app/mis-trabajos")}
+        {!usuario.invitado && item("usuario", "Mi perfil", "/app/perfil")}
+      </nav>
+
+      <nav className="navGrupo" aria-label="Herramientas">
+        <div className="navTitulo">Herramientas</div>
+        {item("doc", "Documentos y firma", "/app/documentos")}
+        <button type="button" className={`navItem navEspecial ${pathname.startsWith("/app/pdf") ? "activo" : ""}`} aria-haspopup="dialog" onClick={() => setVerOrganizar(true)}>
+          {/* La hoja de la derecha va abierta arriba: ahí titilan las estrellas. */}
+          <IconoDegradado tam={18}><rect x="2.5" y="3" width="6" height="7.5" rx="1.2" {...trazo} /><path d="M11 6.5v2.8a1.2 1.2 0 0 0 1.2 1.2h3.6a1.2 1.2 0 0 0 1.2-1.2" {...trazo} /><path d="M2.5 14h15M2.5 17h9" {...trazo} /></IconoDegradado>
+          <span className="hrNombreEspecial">Organizar PDF</span><EtiquetaNueva />
+        </button>
+        {verOrganizar && <PanelOrganizarPdf alCerrar={() => setVerOrganizar(false)} />}
+        <Link to="/app/flow-tools" className={`navItem navEspecial ${pathname.startsWith("/app/flow-tools") ? "activo" : ""}`}>
+          {/* El cuadro de arriba a la derecha va abierto: ahí titilan las estrellas. */}
+          <IconoDegradado tam={18}><rect x="3" y="3" width="6" height="6" rx="1.5" {...trazo} /><path d="M11 5.5v2a1.5 1.5 0 0 0 1.5 1.5H16" {...trazo} /><rect x="3" y="11" width="6" height="6" rx="1.5" {...trazo} /><path d="M14 10.5v7M10.5 14h7" {...trazo} /></IconoDegradado>
+          <span className="hrNombreEspecial">Flow Tools</span><EtiquetaEspecial texto="Demos" />
+        </Link>
+        {item("verificar", "Verificar un PDF", "/verificar")}
+        {!reembolsoOculto && item("recibo", "Plantilla de reembolso", "/reembolso")}
       </nav>
 
       {recientes.length > 0 && (
@@ -366,26 +411,19 @@ function Lateral({ alPlegar }: { alPlegar: () => void }) {
           : <p className="navFavoritosVacio">Marca con ☆ una herramienta de Organizar PDF o de Flow Tools para tenerla aquí a un clic.</p>}
       </nav>
 
-      <nav className="navGrupo">
-        <div className="navTitulo">Herramientas</div>
-        <button type="button" className={`navItem navEspecial ${pathname.startsWith("/app/pdf") ? "activo" : ""}`} aria-haspopup="dialog" onClick={() => setVerOrganizar(true)}>
-          {/* La hoja de la derecha va abierta arriba: ahí titilan las estrellas. */}
-          <IconoDegradado tam={18}><rect x="2.5" y="3" width="6" height="7.5" rx="1.2" {...trazo} /><path d="M11 6.5v2.8a1.2 1.2 0 0 0 1.2 1.2h3.6a1.2 1.2 0 0 0 1.2-1.2" {...trazo} /><path d="M2.5 14h15M2.5 17h9" {...trazo} /></IconoDegradado>
-          <span className="hrNombreEspecial">Organizar PDF</span><EtiquetaNueva />
-        </button>
-        {verOrganizar && <PanelOrganizarPdf alCerrar={() => setVerOrganizar(false)} />}
-        <Link to="/app/flow-tools" className={`navItem navEspecial ${pathname.startsWith("/app/flow-tools") ? "activo" : ""}`}>
-          {/* El cuadro de arriba a la derecha va abierto: ahí titilan las estrellas. */}
-          <IconoDegradado tam={18}><rect x="3" y="3" width="6" height="6" rx="1.5" {...trazo} /><path d="M11 5.5v2a1.5 1.5 0 0 0 1.5 1.5H16" {...trazo} /><rect x="3" y="11" width="6" height="6" rx="1.5" {...trazo} /><path d="M14 10.5v7M10.5 14h7" {...trazo} /></IconoDegradado>
-          <span className="hrNombreEspecial">Flow Tools</span><EtiquetaEspecial texto="Demos" />
-        </Link>
+      <nav className="navGrupo" aria-label="Cuenta">
+        <div className="navTitulo">Cuenta</div>
+        {!usuario.invitado && item("plan", "Mi saldo", "/app/saldo")}
+        {!usuario.invitado && item("equipo", "Invita y gana", "/app/referidos")}
+        {item("graficos", "Estadísticas y directorio", "/app/estadisticas")}
         {item("planes", "Tarifas", "/tarifas")}
-        {item("verificar", "Verificar un PDF", "/verificar")}
-        {!reembolsoOculto && item("recibo", "Plantilla de reembolso", "/reembolso")}
+        {item("verificar", "Cómo funciona", "/como-funciona?desde=panel")}
       </nav>
 
       <div className="lateralPie">
-        <Link to="/app" className="navItem nuevoDoc"><Icono n="mas" /><span>Nuevo documento</span></Link>
+        {!usuario.invitado
+          ? <Link to="/app/publicar" className="navItem nuevoDoc"><Icono n="mas" /><span>Publicar un trabajo</span></Link>
+          : <Link to="/app/documentos" className="navItem nuevoDoc"><Icono n="mas" /><span>Nuevo documento</span></Link>}
         <BotonPaletas />
         <BotonTema conTexto />
       </div>
@@ -452,7 +490,7 @@ export function AdministrarPlantillaIncluida() {
             : <button type="button" className="danger" onClick={() => {
                 if (!confirm("¿Quitar «Plantilla de reembolso» de tu barra lateral? Podrás volver a mostrarla desde el menú de tu espacio.")) return;
                 setOculto(true);
-                navegar("/app");
+                navegar("/app/documentos");
               }}>🗑️ Quitar de mi barra lateral</button>}
         </div>
       </div>

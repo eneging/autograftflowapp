@@ -136,6 +136,17 @@ Primero, porque es independiente y ya cambia el modelo de cobro.
 - **Navegación principal**: Inicio (feed), Explorar, Publicar, Mensajes, Mis trabajos y Perfil. Un apartado secundario, **Herramientas**, reúne Documentos y firma, PDF y Flow Tools. En la cabecera: ubicación, saldo y campana.
 - Pantallas de Cachuelo pasadas a React: asistente para publicar con alcance y alcance estimado en vivo, feed agrupado por cercanía, radar y perfil público con portafolio.
 
+**Estado (22 de diciembre de 2026): hecha** en la rama `fase-3-app-cachuelo` (sin commit todavía). Detalles de lo construido:
+- **Direcciones**: `/` es la portada de Cachuelo (con sesión lleva a `/app`); la portada anterior de las herramientas pasa a `/herramientas`. `/cachuelos` (explorar sin sesión), `/t/:id` (un trabajo) y `/p/:id` (perfil público) se abren sin cuenta, para compartirlos por WhatsApp. Con sesión: `/app` (inicio de Cachuelo), `/app/explorar`, `/app/publicar` y `/app/publicar/:id` (editar) y `/app/mis-trabajos`. **«Mis documentos» pasa de `/app` a `/app/documentos`**; se actualizaron todos los enlaces internos (editor, guía, asistente, pie de página…).
+- **Inicio** (`/app`): la primera vez pide el modo (busco cachuelos o necesito a alguien), el distrito y, si trabaja, el oficio y el rubro. El profesional ve sus 5 trabajos de mayor prioridad, el radar, su saldo con la nota de la comisión y las herramientas. El cliente ve el botón para publicar, sus publicaciones abiertas y los profesionales cercanos.
+- **Explorar**: pestañas Trabajos y Profesionales (esta solo con sesión). Los filtros (lugar, distancia, rubro, búsqueda, orden, remotos y guardados) viven en la dirección, así se pueden compartir. Los resultados se agrupan por franja de cercanía, avisan cuántos quedan fuera del radio y cargan de 30 en 30.
+- **Publicar**: asistente de 3 pasos (qué, dónde, cuánto y cuándo) con alcances según el lugar elegido, alcance estimado en vivo, vista previa y los errores del servidor llevados al paso que corresponde.
+- **Radar**: el servidor devuelve el `rumbo` (grados hacia el centro del lugar del trabajo), así la página dibuja el radar sin descargar el catálogo de lugares.
+- **Perfil**: «Mi perfil» suma la sección de Cachuelo (modo, oficio, rubro, tarifa, habilidades, ubicación con GPS opcional, radio, remotos, teléfono privado, dirección y quién la ve) y el **portafolio** (hasta 12 fotos; se reducen en el navegador a JPG de 1600 px antes de subir). Tabla nueva `portafolio`; las fotos de otros se ven solo si su dueño es profesional.
+- **Navegación**: la barra lateral se ordena en Cachuelo (Inicio, Explorar, Publicar, Mis trabajos, Mi perfil), Herramientas (Documentos y firma, Organizar PDF, Flow Tools, Verificar, Reembolso) y Cuenta. La barra superior muestra la ubicación y el saldo; el botón de la guía solo aparece en las páginas de documentos.
+- **Atribución ODbL / INEI**: debajo de cada buscador de lugares.
+- **Pendiente**: «Mensajes» y el contacto entre personas llegan en la Fase 4 (por ahora las pantallas dicen «muy pronto podrás escribirle»); la campana, en la Fase 5. **Conviene publicar las Fases 3 y 4 juntas**: la portada ya promete que los profesionales te escriben.
+
 ### Fase 4: conversaciones, propuestas y comisión
 - Chat con archivos e imágenes, propuestas, contraofertas, aceptar o rechazar, llamada y videollamada.
 - Cierre del acuerdo con cobro de la comisión (sección 5), datos de contacto revelados y estado «esperando saldo».

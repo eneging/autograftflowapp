@@ -239,7 +239,7 @@ export function ResultadoPago() {
               "No se te cobró nada. Puedes intentarlo de nuevo con otro medio de pago."}
           </div>
           <div className="readyBar">
-            <Link className="boton primary" to="/app">Ir a mis documentos</Link>
+            <Link className="boton primary" to="/app">Ir a mi cuenta</Link>
             <Link className="boton" to="/app/saldo">Ver mi saldo</Link>
           </div>
         </>

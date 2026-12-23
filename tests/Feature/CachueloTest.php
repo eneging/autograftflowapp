@@ -6,9 +6,10 @@ use App\Models\User;
 use App\Servicios\Geo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
-/** API de Cachuelo: perfil, publicar y administrar trabajos, feed por cercanía, guardados, profesionales y alcance estimado. */
+/** API de Cachuelo: perfil, publicar y administrar trabajos, feed por cercanía, guardados, profesionales, alcance estimado y portafolio. */
 class CachueloTest extends TestCase
 {
     use RefreshDatabase;
@@ -206,6 +207,11 @@ class CachueloTest extends TestCase
         $this->assertSame($enMiraflores, $f['trabajos'][0]['id'], 'prioridad: primero su distrito');
         $this->assertSame('En tu distrito', $f['trabajos'][0]['cercania']['texto']);
         $this->assertArrayNotHasKey('lat', $f['trabajos'][0]);
+        // Rumbo para el radar: Barranco queda al sur de Miraflores; en el mismo lugar o remoto, sin rumbo.
+        $cercania = fn (int $id) => collect($f['trabajos'])->firstWhere('id', $id)['cercania'];
+        $this->assertSame(166, $cercania($enBarranco)['rumbo']);
+        $this->assertNull($cercania($enMiraflores)['rumbo']);
+        $this->assertNull($cercania($remoto)['rumbo']);
 
         // Sin radio: todo, también Argentina («lejos»).
         $todo = $this->feed($beto, ['radio' => 0]);
@@ -290,5 +296,65 @@ class CachueloTest extends TestCase
         // Remoto: quienes aceptan remotos.
         $this->assertSame(['total' => 2, 'mismoRubro' => 1], $alcance(['placeId' => self::SURCO, 'modalidad' => 'remoto', 'rubro' => 'oficios']));
         $this->getJson('/api/cachuelo/alcance', self::H)->assertStatus(400);
+    }
+
+    /** Sube una foto con el cuerpo de la petición, como hace la página. */
+    private function subirFoto(string $bytes, string $titulo = ''): \Illuminate\Testing\TestResponse
+    {
+        return $this->call('POST', '/api/cachuelo/portafolio?titulo='.rawurlencode($titulo), [], [], [],
+            ['HTTP_X_AUTOGRAFLOW' => '1', 'CONTENT_TYPE' => 'image/png', 'HTTP_ACCEPT' => 'application/json'], $bytes);
+    }
+
+    public function test_portafolio_y_perfil_publico(): void
+    {
+        Storage::fake('local');
+        config(['autograflow.cloudinary' => ['nube' => '', 'clave' => '', 'secreto' => '', 'carpeta' => '', 'api' => '']]);
+        $png = file_get_contents(base_path('tests/fixtures/firma.png'));
+        $beto = $this->profesional('Beto Ramos Díaz', self::MIRAFLORES, ['sobreMi' => 'Diez años de experiencia', 'habilidades' => ['Termas'], 'telefono' => '987654321']);
+
+        $this->actingAs($beto);
+        $foto = $this->subirFoto($png, "  Baño\nnuevo ")->assertStatus(201)->json();
+        $this->assertSame('Baño nuevo', $foto['titulo']);
+        $this->assertStringStartsWith("/api/cachuelo/portafolio/{$foto['id']}/imagen?v=", $foto['url']);
+        $this->subirFoto('no es una imagen')->assertStatus(400);
+        $this->subirFoto('')->assertStatus(400);
+        $this->putJson("/api/cachuelo/portafolio/{$foto['id']}", ['titulo' => 'Baño remodelado'], self::H)->assertOk()->assertJsonPath('titulo', 'Baño remodelado');
+        $this->assertCount(1, $this->getJson('/api/cachuelo/portafolio', self::H)->json('fotos'));
+
+        // Perfil público: sin sesión, con nombre corto, sin teléfono ni coordenadas; la foto se ve.
+        $this->app['auth']->forgetGuards();
+        $pub = $this->getJson("/api/cachuelo/profesionales/{$beto->id}", self::H)->assertOk()->json();
+        $this->assertSame(['Beto R.', 'Gasfitero', 'Miraflores, Lima', ['Termas'], null], [$pub['nombre'], $pub['oficio'], $pub['lugarTexto'], $pub['habilidades'], $pub['km']]);
+        $this->assertSame('Baño remodelado', $pub['portafolio'][0]['titulo']);
+        $this->assertArrayNotHasKey('telefono', $pub);
+        $this->assertFalse($pub['esMio']);
+        $imagen = $this->get($pub['portafolio'][0]['url'], self::H)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->assertSame($png, $imagen->getContent());
+        $this->assertStringContainsString('public', $imagen->headers->get('Cache-Control'));
+
+        // Con sesión y ubicación: la distancia hasta el centro de su lugar.
+        $ana = $this->usuario('Ana Pérez');
+        $this->actingAs($ana)->putJson('/api/cachuelo/perfil', ['modo' => 'cliente', 'ubicacion' => ['placeId' => self::SURCO]], self::H)->assertOk();
+        $this->assertEqualsWithDelta(3.7, $this->getJson("/api/cachuelo/profesionales/{$beto->id}", self::H)->json('km'), 0.1);
+        // Solo su dueño cambia o quita sus fotos. Una cliente no tiene perfil público.
+        $this->putJson("/api/cachuelo/portafolio/{$foto['id']}", ['titulo' => 'Mío'], self::H)->assertStatus(404);
+        $this->deleteJson("/api/cachuelo/portafolio/{$foto['id']}", [], self::H)->assertStatus(404);
+        $this->getJson("/api/cachuelo/profesionales/{$ana->id}", self::H)->assertStatus(404);
+
+        // Si deja de trabajar como profesional, su perfil y sus fotos dejan de verse (él sigue viéndolas).
+        $this->actingAs($beto)->putJson('/api/cachuelo/perfil', ['modo' => 'cliente'], self::H)->assertOk();
+        $this->get($foto['url'], self::H)->assertOk();
+        $this->actingAs($ana)->getJson("/api/cachuelo/profesionales/{$beto->id}", self::H)->assertStatus(404);
+        $this->get($foto['url'], self::H)->assertStatus(404);
+
+        // Hasta 12 fotos; quitar una borra también el archivo.
+        $this->actingAs($beto);
+        for ($i = 1; $i < 12; $i++) {
+            $this->subirFoto($png)->assertStatus(201);
+        }
+        $this->subirFoto($png)->assertStatus(409);
+        $this->assertCount(12, Storage::disk('local')->allFiles('imagenes'));
+        $this->deleteJson("/api/cachuelo/portafolio/{$foto['id']}", [], self::H)->assertOk();
+        $this->assertCount(11, Storage::disk('local')->allFiles('imagenes'));
     }
 }

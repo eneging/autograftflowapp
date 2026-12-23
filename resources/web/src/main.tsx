@@ -14,6 +14,7 @@ import { Estadisticas } from "./plataforma/Estadisticas";
 import { Verificar } from "./plataforma/Verificar";
 import { Olvide, Restablecer } from "./plataforma/Recuperar";
 import { GuiaProveedor } from "./plataforma/GuiaProceso";
+import { CachueloProveedor } from "./plataforma/cachuelo/contexto";
 const LibroReclamaciones = lazy(() => import("./reclamaciones/Libro").then(m => ({ default: m.LibroReclamaciones })));
 const AdminReclamaciones = lazy(() => import("./reclamaciones/AdminReclamaciones").then(m => ({ default: m.AdminReclamaciones })));
 const ReferidosPagina = lazy(() => import("./plataforma/Referidos").then(m => ({ default: m.ReferidosPagina })));
@@ -24,6 +25,14 @@ const FlowTools = lazy(() => import("./plataforma/flow/FlowTools").then((m) => (
 const HerramientasPdf = lazy(() => import("./plataforma/pdf/HerramientasPdf").then((m) => ({ default: m.HerramientasPdf })));
 const PerfilPagina = lazy(() => import("./plataforma/Perfil").then((m) => ({ default: m.PerfilPagina })));
 const Firmar = lazy(() => import("./plataforma/Firmar").then((m) => ({ default: m.Firmar })));
+// Cachuelo: trabajos cerca (la portada y el inicio de la cuenta).
+const PortadaCachuelo = lazy(() => import("./plataforma/cachuelo/PortadaCachuelo").then((m) => ({ default: m.PortadaCachuelo })));
+const InicioCachuelo = lazy(() => import("./plataforma/cachuelo/InicioCachuelo").then((m) => ({ default: m.InicioCachuelo })));
+const Explorar = lazy(() => import("./plataforma/cachuelo/Explorar").then((m) => ({ default: m.Explorar })));
+const Publicar = lazy(() => import("./plataforma/cachuelo/Publicar").then((m) => ({ default: m.Publicar })));
+const MisTrabajos = lazy(() => import("./plataforma/cachuelo/MisTrabajos").then((m) => ({ default: m.MisTrabajos })));
+const DetalleTrabajo = lazy(() => import("./plataforma/cachuelo/DetalleTrabajo").then((m) => ({ default: m.DetalleTrabajo })));
+const PerfilPublico = lazy(() => import("./plataforma/cachuelo/PerfilPublico").then((m) => ({ default: m.PerfilPublico })));
 const cargando = <div className="card"><p id="loading">Cargando…</p></div>;
 import "./estilos.css";
 import "./plataforma/plataforma.css";
@@ -34,18 +43,28 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
       <SesionProveedor>
+      <CachueloProveedor>
       <GuiaProveedor>
         <Marco>
           <Suspense fallback={cargando}>
           <Routes>
-            {/* Plataforma: firma de cualquier PDF */}
-            <Route path="/" element={<Inicio />} />
+            {/* Cachuelo: trabajos cerca. Trabajos y perfiles se abren sin sesión (se comparten por WhatsApp). */}
+            <Route path="/" element={<PortadaCachuelo />} />
+            <Route path="/cachuelos" element={<Explorar publico />} />
+            <Route path="/t/:id" element={<DetalleTrabajo />} />
+            <Route path="/p/:id" element={<PerfilPublico />} />
+            <Route path="/app" element={<ConSesion><InicioCachuelo /></ConSesion>} />
+            <Route path="/app/explorar" element={<ConSesion><Explorar /></ConSesion>} />
+            <Route path="/app/publicar/:id?" element={<ConSesion><Publicar /></ConSesion>} />
+            <Route path="/app/mis-trabajos" element={<ConSesion><MisTrabajos /></ConSesion>} />
+            {/* Herramientas de AutograFlow (incluidas en la cuenta): firma de cualquier PDF */}
+            <Route path="/herramientas" element={<Inicio />} />
             <Route path="/como-funciona" element={<Asistente />} />
             <Route path="/ingresar" element={<Acceso modo="ingresar" />} />
             <Route path="/registro" element={<Acceso modo="registro" />} />
             <Route path="/olvide" element={<Olvide />} />
             <Route path="/restablecer" element={<Restablecer />} />
-            <Route path="/app" element={<ConSesion><Panel /></ConSesion>} />
+            <Route path="/app/documentos" element={<ConSesion><Panel /></ConSesion>} />
             <Route path="/app/flow-tools/:app?" element={<ConSesion><FlowTools /></ConSesion>} />
             <Route path="/app/pdf/:herramienta?"element={<ConSesion><HerramientasPdf /></ConSesion>} />
             <Route path="/app/d/:id"element={<ConSesion><DocumentoPagina /></ConSesion>} />
@@ -64,6 +83,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="/app/cuenta" element={<Navigate to="/app/saldo" replace />} />
             <Route path="/app/suscripcion" element={<Navigate to="/app/saldo" replace />} />
             <Route path="/app/equipo" element={<Navigate to="/app" replace />} />
+            <Route path="/trabajos" element={<Navigate to="/cachuelos" replace />} />
             {/* Plantilla: Solicitud de reembolso */}
             <Route path="/reembolso" element={<NuevaSolicitud />} />
             <Route path="/s/:token" element={<VerSolicitud />} />
@@ -76,6 +96,7 @@ createRoot(document.getElementById("root")!).render(
           </Suspense>
         </Marco>
       </GuiaProveedor>
+      </CachueloProveedor>
       </SesionProveedor>
     </BrowserRouter>
   </StrictMode>,
