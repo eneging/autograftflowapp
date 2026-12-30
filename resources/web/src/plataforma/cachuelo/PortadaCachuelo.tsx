@@ -5,7 +5,7 @@ import type { Ubicacion } from "../../../../shared/geo";
 import { formatoPrecio, TARIFAS } from "../../../../shared/tarifas";
 import { LogoMarca } from "../../componentes/CargaLogo";
 import { HistoriaScroll, irASeccion, usarSaltoInicial, type PasoHistoria } from "../../componentes/desplazamiento";
-import { KusiGlobo, usarKusi, type GestoKusi } from "../../componentes/Kusi";
+import { KusiCompania, KusiGlobo, usarKusi, type GestoKusi } from "../../componentes/Kusi";
 import { cachuelo } from "../api";
 import { PortadaMarco, type SeccionPortada } from "../Portada";
 import { usarTarifas } from "../Saldo";
@@ -148,6 +148,7 @@ function Contenido() {
           : lado === "servicio"
           ? "Notarías, talleres, limpieza, belleza, mudanzas… Negocios verificados y profesionales que atienden en su local, a domicilio o a distancia."
           : "Publica gratis lo que necesitas y te escriben profesionales de tu zona. Tú eliges con quién trabajar."}</p>
+        <div className="cchHeroBusqueda">
         <form className="cchHeroCaja" onSubmit={buscar}>
           <div className="cchHeroPestanas" role="tablist" aria-label="¿Qué buscas?">
             <button type="button" role="tab" aria-selected={lado === "trabajo"} className={lado === "trabajo" ? "activo" : ""} onClick={() => setLado("trabajo")}>🛠️ Busco trabajo</button>
@@ -165,6 +166,9 @@ function Contenido() {
             <button type="submit" className="primary">{lado === "trabajo" ? "Ver cachuelos" : lado === "servicio" ? "Ver servicios" : "Publicar gratis"}</button>
           </div>
         </form>
+        {/* De pie sobre el buscador (en el celular, junto a la pastilla de arriba). */}
+        <KusiCompania className="cchHeroKusi" />
+        </div>
         <div className="cchConfianza">
           <span>✓ Registrarse y publicar es gratis</span>
           <span>✓ Te regalamos {bono} de saldo</span>

@@ -5,12 +5,18 @@
  * alrededor de todo lo pintado y al final los detalles (bufanda, brazos, ojos, boca y extras de cada gesto). El
  * resultado es un trazo SVG por color, hecho de cuadros de 1×1, que se ve nítido a cualquier tamaño con
  * shape-rendering="crispEdges". No usa el DOM: lo usan los componentes, el CSS (como imagen) y las pruebas.
+ *
+ * El distintivo de cada fecha (gorro, corona, lentes…) va encima, sin cambiar a Kusi: sus dibujos están en
+ * kusiAdornos.ts y qué fecha toca, en fiestas.ts.
  */
 
-export type GestoKusi = "hola" | "explica" | "piensa" | "celebra" | "pucha" | "duerme";
+export type GestoKusi = "hola" | "explica" | "piensa" | "celebra" | "pucha" | "duerme" | "camina" | "baila" | "acompana";
 /** La bufanda cambia según dónde está: lima en Cachuelo, azul en AutograFlow. */
 export type ZonaKusi = "cachuelo" | "autograflow";
-export type ColorKusi = "H" | "K" | "O" | "D" | "T" | "R" | "C" | "W" | "P" | "L" | "G" | "A" | "B" | "S" | "Q";
+/** Las mayúsculas son los colores de Kusi; las minúsculas, los que suman los distintivos de cada fecha. */
+export type ColorKusi =
+  | "H" | "K" | "O" | "D" | "T" | "R" | "C" | "W" | "P" | "L" | "G" | "A" | "B" | "S" | "Q"
+  | "r" | "e" | "y" | "u" | "v" | "j" | "m" | "i" | "n" | "b" | "t" | "g";
 
 /** Qué cambia de un cuadro de la animación a otro. */
 export interface CuadroKusi {
@@ -26,7 +32,36 @@ export interface CuadroKusi {
   /** Cuántas zetas se ven al dormir (1 o 2). */
   zetas: number;
   gotaBaja: boolean;
+  /** Respira (o asiente al hablar): de las patas para arriba, todo baja un cuadro. */
+  baja: boolean;
+  /** Hacia dónde mira: -1 izquierda, 1 derecha. */
+  miraX: number;
+  /** Hacia dónde mira: -1 arriba, 1 abajo. */
+  miraY: number;
+  /** La oreja que sacude: 0 ninguna, 1 la izquierda, 2 la derecha. */
+  oreja: number;
+  /** Mastica, como toda vicuña: 0 no, 1 y 2 a cada lado. */
+  mastica: number;
+  /** Las patas al caminar o bailar: 0 quietas, 1 y 2 alternadas. */
+  paso: number;
+  /** La segunda posición del distintivo (la hélice que gira, la llama de la vela…). */
+  adornoAlt: boolean;
 }
+
+/**
+ * Una pieza del distintivo de una fecha: filas de letras (una por cuadro, la del color; «.» deja ver lo de atrás y «s»
+ * es la sombra que hace sobre el pelaje). Va con la cabeza y el cuerpo, o quieta en el piso junto a ella.
+ */
+export interface PiezaAdorno {
+  x: number;
+  y: number;
+  filas: readonly string[];
+  /** Segunda posición (adornoAlt): otras filas o un corrimiento. */
+  alt?: { filas?: readonly string[]; dx?: number; dy?: number };
+  /** «encima» (por defecto): delante de todo. «cara»: detrás de los ojos y la boca. «piso»: no salta ni respira con ella. */
+  capa?: "encima" | "cara" | "piso";
+}
+export type AdornoKusi = readonly PiezaAdorno[];
 
 export const ANCHO_KUSI = 30;
 export const ALTO_KUSI = 33;
@@ -38,11 +73,14 @@ export const TICKS_ACTIVA = 20;
 export const TICKS_HABLA = 8;
 /** Parpadea una vez cada tantos ticks. */
 export const TICKS_PARPADEO = 18;
+/** En reposo, cada tantos ticks se le ocurre algo (mirar a un lado, mover una oreja, masticar, repetir su gesto). */
+export const TICKS_OCURRENCIA = 28;
 
-export const GESTOS_KUSI: readonly GestoKusi[] = ["hola", "explica", "piensa", "celebra", "pucha", "duerme"];
+export const GESTOS_KUSI: readonly GestoKusi[] = ["hola", "explica", "piensa", "celebra", "pucha", "duerme", "camina", "baila", "acompana"];
 
-/** Orden en que se pintan los colores (la sombra primero, el gris de pensar al final). */
-export const ORDEN_COLORES: readonly ColorKusi[] = ["H", "K", "O", "D", "T", "R", "C", "W", "P", "L", "G", "A", "B", "S", "Q"];
+/** Orden en que se pintan los colores (la sombra primero; después de Kusi, los de los distintivos). */
+export const ORDEN_COLORES: readonly ColorKusi[] = ["H", "K", "O", "D", "T", "R", "C", "W", "P", "L", "G", "A", "B", "S", "Q",
+  "r", "e", "y", "u", "v", "j", "m", "i", "n", "b", "t", "g"];
 
 export const COLORES_KUSI: Readonly<Record<ColorKusi, string>> = {
   H: "#19251b", // sombra (con opacidad)
@@ -60,6 +98,18 @@ export const COLORES_KUSI: Readonly<Record<ColorKusi, string>> = {
   B: "#a9d0f7", // rayas de la bufanda de AutograFlow
   S: "#8ec5ff", // gota de «¡pucha!»
   Q: "#8b958c", // burbujas de pensar y zetas
+  r: "#e63946", // rojo
+  e: "#b3232f", // rojo en sombra
+  y: "#ffd23f", // amarillo y dorado
+  u: "#e39b12", // dorado en sombra
+  v: "#4caf50", // verde de hojas
+  j: "#2b7a3a", // verde en sombra
+  m: "#8e5bd0", // morado
+  i: "#c9a7ff", // lila
+  n: "#ff8fb3", // rosa
+  b: "#8b5a2b", // marrón
+  t: "#e8b878", // paja y mimbre
+  g: "#cfd6d1", // gris claro
 };
 export const OPACIDAD_SOMBRA = 0.14;
 
@@ -71,6 +121,9 @@ export const ACCION_KUSI: Readonly<Record<GestoKusi, string>> = {
   celebra: "celebrando",
   pucha: "preocupada",
   duerme: "descansando",
+  camina: "caminando",
+  baila: "bailando",
+  acompana: "a tu lado",
 };
 
 export const esGestoKusi = (v: unknown): v is GestoKusi => typeof v === "string" && (GESTOS_KUSI as readonly string[]).includes(v);
@@ -87,20 +140,57 @@ export const CUADRO_QUIETO: Readonly<CuadroKusi> = Object.freeze({
   pensamientos: 3,
   zetas: 2,
   gotaBaja: false,
+  baja: false,
+  miraX: 0,
+  miraY: 0,
+  oreja: 0,
+  mastica: 0,
+  paso: 0,
+  adornoAlt: false,
 });
 
 const HABLAN: ReadonlySet<GestoKusi> = new Set<GestoKusi>(["hola", "explica", "celebra"]);
+/** Los gestos que se mueven todo el tiempo que duran (los demás, solo al empezar). */
+const SIN_PARAR: ReadonlySet<GestoKusi> = new Set<GestoKusi>(["camina", "baila"]);
+
+/** Un número que parece al azar pero siempre es el mismo para el mismo `n` (así la animación se puede probar). */
+const azar = (n: number) => {
+  let h = Math.imul(n + 1, 0x9e3779b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  return (h ^ (h >>> 13)) >>> 0;
+};
+
+/** Lo que se le puede ocurrir en reposo; las repetidas salen más seguido. */
+const OCURRENCIAS = ["mira", "oreja", "mastica", "gesto", "mira", "oreja"] as const;
+
+/** Kusi en reposo: respira siempre y, una vez cada TICKS_OCURRENCIA, hace algo cortito. `s` son los ticks en reposo. */
+function vidaKusi(gesto: GestoKusi, s: number, desfase: number): Partial<CuadroKusi> {
+  if (gesto === "duerme") return { baja: Math.floor(s / 8) % 2 === 1, zetas: Math.floor(s / 6) % 2 ? 2 : 1 };
+  const respira = { baja: (s + desfase) % 12 >= 8 };
+  const vuelta = Math.floor(s / TICKS_OCURRENCIA), k = s % TICKS_OCURRENCIA - 6;
+  if (k < 0) return respira; // primero un rato tranquila
+  const cual = OCURRENCIAS[azar(vuelta * 97 + desfase) % OCURRENCIAS.length], par = Math.floor(k / 2) % 2;
+  if (cual === "mira" && k < 12) return { ...respira, miraX: k < 6 ? -1 : 1 };
+  if (cual === "oreja" && k < 6) return { ...respira, oreja: par ? 0 : 1 + (vuelta + desfase) % 2 };
+  if (cual === "mastica" && k < 14 && (gesto === "hola" || gesto === "explica" || gesto === "acompana")) return { ...respira, mastica: 1 + par };
+  if (cual === "gesto" && k < 8 && gesto === "acompana") return { ...respira, paso: par }; // golpea el piso con las patas
+  if (cual === "gesto" && k < 8) return { ...respira, brazoAlt: par === 1, confetiAlt: par === 1, salto: gesto === "celebra" && par === 1, gotaBaja: par === 1 };
+  return respira;
+}
 
 /**
  * El cuadro que toca `t` ticks después de que Kusi apareció o cambió de gesto. Los primeros TICKS_ACTIVA mueve el
- * gesto completo (y habla los primeros TICKS_HABLA); después se queda en su pose y solo parpadea. `desfase` corre el
- * parpadeo para que dos Kusis en la misma pantalla no parpadeen a la vez.
+ * gesto completo (y habla los primeros TICKS_HABLA); después se queda en su pose y solo parpadea o, si está `viva`,
+ * respira y cada tanto se le ocurre algo. Al caminar y al bailar no para. `desfase` corre todo para que dos Kusis en
+ * la misma pantalla no se muevan a la vez.
  */
-export function cuadroKusi(gesto: GestoKusi, t: number, mover = true, desfase = 0): CuadroKusi {
+export function cuadroKusi(gesto: GestoKusi, t: number, mover = true, desfase = 0, viva = false): CuadroKusi {
   if (!mover || t < 0) return { ...CUADRO_QUIETO };
-  const activa = t < TICKS_ACTIVA;
+  const sigue = SIN_PARAR.has(gesto);
+  const activa = sigue || t < TICKS_ACTIVA;
   const fase = (n: number) => Math.floor(t / n) % 2 === 1;
   return {
+    ...CUADRO_QUIETO,
     parpadeo: (t + desfase) % TICKS_PARPADEO === TICKS_PARPADEO - 1,
     hablando: HABLAN.has(gesto) && t < TICKS_HABLA && t % 2 === 1,
     brazoAlt: activa && fase(gesto === "explica" ? 3 : 2),
@@ -109,12 +199,16 @@ export function cuadroKusi(gesto: GestoKusi, t: number, mover = true, desfase = 
     pensamientos: activa ? [1, 2, 3, 3][Math.floor(t / 3) % 4] : 3,
     zetas: activa ? (fase(4) ? 2 : 1) : 2,
     gotaBaja: activa && fase(3),
+    baja: sigue && t % 2 === 1,
+    paso: sigue ? 1 + Math.floor(t / (gesto === "baila" ? 2 : 1)) % 2 : 0,
+    ...(viva && !activa ? vidaKusi(gesto, t - TICKS_ACTIVA, desfase) : {}),
+    adornoAlt: viva && fase(2),
   };
 }
 
 /** Una clave corta del cuadro, para saber si cambió algo y no volver a pintar. */
 export const claveCuadro = (c: CuadroKusi) =>
-  `${+c.parpadeo}${+c.hablando}${+c.brazoAlt}${+c.salto}${+c.confetiAlt}${c.pensamientos}${c.zetas}${+c.gotaBaja}`;
+  [+c.parpadeo, +c.hablando, +c.brazoAlt, +c.salto, +c.confetiAlt, c.pensamientos, c.zetas, +c.gotaBaja, +c.baja, c.miraX, c.miraY, c.oreja, c.mastica, c.paso, +c.adornoAlt].join();
 
 type Fila = readonly [y: number, desde: number, hasta: number];
 type Tramo = readonly [desde: number, hasta: number];
@@ -130,7 +224,7 @@ const punta = (filas: readonly Fila[]): [number, number][] => {
 };
 
 type Ojos = "abiertos" | "arriba" | "felices" | "cerrados";
-type Boca = "sonrisa" | "abierta" | "o" | "ondulada" | "dormida";
+type Boca = "sonrisa" | "abierta" | "o" | "ondulada" | "dormida" | "mastica1" | "mastica2";
 const CARA: Readonly<Record<GestoKusi, readonly [Ojos, Boca]>> = {
   hola: ["abiertos", "sonrisa"],
   explica: ["abiertos", "abierta"],
@@ -138,6 +232,9 @@ const CARA: Readonly<Record<GestoKusi, readonly [Ojos, Boca]>> = {
   celebra: ["felices", "abierta"],
   pucha: ["abiertos", "ondulada"],
   duerme: ["cerrados", "dormida"],
+  camina: ["abiertos", "sonrisa"],
+  baila: ["felices", "abierta"],
+  acompana: ["abiertos", "sonrisa"],
 };
 const CONFETI_A: readonly (readonly [number, number, ColorKusi])[] = [
   [-4, 3, "L"], [-3, 4, "L"], [21, 1, "A"], [22, 2, "A"], [-4, 10, "O"], [23, 9, "L"], [-3, 18, "P"], [23, 16, "O"], [9, -3, "P"],
@@ -145,12 +242,14 @@ const CONFETI_A: readonly (readonly [number, number, ColorKusi])[] = [
 const CONFETI_B: readonly (readonly [number, number, ColorKusi])[] = [
   [-3, 5, "L"], [-2, 6, "L"], [22, 3, "A"], [23, 4, "A"], [-4, 12, "O"], [23, 11, "L"], [-4, 20, "P"], [22, 18, "O"], [11, -2, "P"],
 ];
+/** Las notas musicales de cuando baila (se turnan). */
+const NOTA: readonly (readonly [number, number])[] = [[1, 0], [2, 0], [1, 1], [1, 2], [0, 3], [1, 3]];
 
 /**
  * Pinta a Kusi y devuelve, por color, el trazo SVG de sus cuadros («M x y h n v1 h-n z» por cada tramo seguido del
- * mismo color en una fila). Un color que no se usa queda vacío.
+ * mismo color en una fila). Un color que no se usa queda vacío. `adorno` es el distintivo de la fecha, si lo hay.
  */
-export function pintarKusi(gesto: GestoKusi, zona: ZonaKusi, cuadro: CuadroKusi = CUADRO_QUIETO): Record<ColorKusi, string> {
+export function pintarKusi(gesto: GestoKusi, zona: ZonaKusi, cuadro: CuadroKusi = CUADRO_QUIETO, adorno: AdornoKusi | null = null): Record<ColorKusi, string> {
   const W = ANCHO_KUSI, H = ALTO_KUSI, ox = 5, oy = cuadro.salto ? 3 : 4;
   const g: (ColorKusi | null)[][] = Array.from({ length: H }, () => new Array<ColorKusi | null>(W).fill(null));
   const dentro = (gx: number, gy: number) => gx >= 0 && gx < W && gy >= 0 && gy < H;
@@ -163,19 +262,39 @@ export function pintarKusi(gesto: GestoKusi, zona: ZonaKusi, cuadro: CuadroKusi 
     });
   const bufanda: ColorKusi = zona === "autograflow" ? "A" : "L";
   const raya: ColorKusi = zona === "autograflow" ? "B" : "G";
-  const pata = gesto === "hola" ? "saluda" : gesto === "explica" ? "apunta" : gesto === "celebra" ? "arriba" : null;
+  const pata = gesto === "hola" ? "saluda" : gesto === "explica" ? "apunta" : gesto === "celebra" || gesto === "baila" ? "arriba" : null;
+  /** Las filas del distintivo de una capa; con `alto` se corrige la altura (el piso no salta con ella). */
+  const adornar = (capa: "encima" | "cara" | "piso", alto = 0) => {
+    for (const p of adorno ?? []) {
+      if ((p.capa ?? "encima") !== capa) continue;
+      const alt = cuadro.adornoAlt ? p.alt : undefined;
+      (alt?.filas ?? p.filas).forEach((fila, i) => {
+        for (let j = 0; j < fila.length; j++) {
+          if (fila[j] === ".") continue;
+          const x = p.x + (alt?.dx ?? 0) + j, y = p.y + (alt?.dy ?? 0) + i + alto;
+          if (fila[j] !== "s") P(x, y, fila[j] as ColorKusi);
+          else if (dentro(x + ox, y + oy) && g[y + oy][x + ox] === "O") P(x, y, "D");
+        }
+      });
+    }
+  };
 
-  // Orejas, cabeza, copete, hocico, cuello, cuerpo, patas, pecho y bufanda.
-  F(0, repetir([5, 6], 6), "O"); F(0, repetir([13, 14], 6), "O");
-  F(1, repetir([6, 6], 4), "R"); F(1, repetir([13, 13], 4), "R");
+  // Orejas, cabeza, copete, hocico, cuello, cuerpo, patas, pecho y bufanda. La oreja que sacude dobla la punta hacia afuera.
+  const izq = cuadro.oreja === 1 ? 1 : 0, der = cuadro.oreja === 2 ? 1 : 0;
+  F(0, repetir([5 - izq, 6 - izq], 2), "O"); F(2, repetir([5, 6], 4), "O");
+  F(0, repetir([13 + der, 14 + der], 2), "O"); F(2, repetir([13, 14], 4), "O");
+  P(6 - izq, 1, "R"); F(2, repetir([6, 6], 3), "R"); P(13 + der, 1, "R"); F(2, repetir([13, 13], 3), "R");
   F(5, [[5, 14], [4, 15], [3, 16], [3, 16], [3, 16], [3, 16], [3, 16], [4, 15], [5, 14]], "O");
   F(4, [[8, 11], [7, 12]], "T");
   F(10, [[7, 12], [6, 13], [6, 13], [6, 13], [7, 12]], "C");
   F(15, repetir([6, 13], 5), "O");
   F(19, [[4, 15], [2, 17], [1, 18], [1, 18], [2, 17]], "O");
-  F(24, repetir([2, 3], 3), "D"); F(24, repetir([16, 17], 3), "D");
-  if (pata !== "arriba") F(24, repetir([5, 6], 3), "O");
-  if (!pata) F(24, repetir([13, 14], 3), "O");
+  // Las patas: al caminar levanta una de cada lado; las que ocupa de brazo no se dibujan abajo.
+  const patas: readonly (readonly [x: number, color: ColorKusi, paso: number])[] = [
+    [2, "D", 1], [16, "D", 2], ...(pata !== "arriba" ? [[5, "O", 2] as const] : []), ...(!pata ? [[13, "O", 1] as const] : []),
+  ];
+  const largo = (paso: number) => (cuadro.paso === paso ? 2 : 3);
+  for (const [x, color, paso] of patas) F(24, repetir([x, x + 1], largo(paso)), color);
   F(17, [[7, 12], [7, 12], [8, 11], [8, 11], [9, 10]], "C");
   F(15, [[5, 14], [5, 14]], bufanda);
 
@@ -192,9 +311,7 @@ export function pintarKusi(gesto: GestoKusi, zona: ZonaKusi, cuadro: CuadroKusi 
   // Rayas y punta de la bufanda, y pezuñas.
   for (let x = 6; x <= 14; x += 2) P(x, 16, raya);
   F(17, repetir([12, 13], 3), bufanda); P(12, 19, raya); P(13, 19, raya);
-  P(2, 26, "K"); P(3, 26, "K"); P(16, 26, "K"); P(17, 26, "K");
-  if (pata !== "arriba") { P(5, 26, "K"); P(6, 26, "K"); }
-  if (!pata) { P(13, 26, "K"); P(14, 26, "K"); }
+  for (const [x, , paso] of patas) F(23 + largo(paso), [[x, x + 1]], "K");
 
   // Brazos por delante del cuerpo, con su propio contorno (que no tapa el cuerpo desde la raíz para abajo).
   const brazo = (filas: readonly Fila[], pezuna: readonly (readonly [number, number])[]) => {
@@ -223,33 +340,45 @@ export function pintarKusi(gesto: GestoKusi, zona: ZonaKusi, cuadro: CuadroKusi 
     brazo([[20, 14, xf], [21, 14, xf]], [[xf, 20], [xf, 21]]);
   }
   if (pata === "arriba") {
-    brazo(SALUDA, punta(SALUDA));
-    const iz = espejo(SALUDA);
+    // Al bailar, los brazos van de un lado al otro.
+    const baila = gesto === "baila";
+    const de = baila && cuadro.brazoAlt ? SALUDA2 : SALUDA, iz = espejo(baila && !cuadro.brazoAlt ? SALUDA2 : SALUDA);
+    brazo(de, punta(de));
     brazo(iz, punta(iz));
   }
 
-  // Cachetes y nariz.
+  // Cachetes, nariz y lo que va detrás de los ojos (un antifaz, unos lentes).
   P(3, 10, "P"); P(4, 10, "P"); P(15, 10, "P"); P(16, 10, "P");
+  adornar("cara");
   P(8, 11, "K"); P(11, 11, "K");
 
   const [ojos, boca] = CARA[gesto];
   const ojosAhora: Ojos = cuadro.parpadeo && ojos !== "felices" && ojos !== "cerrados" ? "cerrados" : ojos;
-  if (ojosAhora === "abiertos") { F(7, repetir([5, 6], 3), "K"); F(7, repetir([13, 14], 3), "K"); P(6, 7, "W"); P(14, 7, "W"); }
-  if (ojosAhora === "arriba") { F(6, repetir([5, 6], 2), "K"); F(6, repetir([13, 14], 2), "K"); P(6, 6, "W"); P(14, 6, "W"); }
+  const mx = cuadro.miraX, my = cuadro.miraY;
+  if (ojosAhora === "abiertos") { F(7 + my, repetir([5 + mx, 6 + mx], 3), "K"); F(7 + my, repetir([13 + mx, 14 + mx], 3), "K"); P(6 + mx, 7 + my, "W"); P(14 + mx, 7 + my, "W"); }
+  if (ojosAhora === "arriba") { F(6, repetir([5 + mx, 6 + mx], 2), "K"); F(6, repetir([13 + mx, 14 + mx], 2), "K"); P(6 + mx, 6, "W"); P(14 + mx, 6, "W"); }
   if (ojosAhora === "felices") { P(4, 9, "K"); P(5, 8, "K"); P(6, 8, "K"); P(7, 9, "K"); P(12, 9, "K"); P(13, 8, "K"); P(14, 8, "K"); P(15, 9, "K"); }
   if (ojosAhora === "cerrados") { F(9, [[4, 7]], "K"); F(9, [[12, 15]], "K"); }
 
-  const bocaAhora: Boca = cuadro.hablando ? (boca === "abierta" ? "sonrisa" : "abierta") : boca;
+  const bocaAhora: Boca = cuadro.hablando ? (boca === "abierta" ? "sonrisa" : "abierta") : cuadro.mastica ? (cuadro.mastica === 1 ? "mastica1" : "mastica2") : boca;
   if (bocaAhora === "sonrisa") { P(8, 12, "K"); P(11, 12, "K"); P(9, 13, "K"); P(10, 13, "K"); }
   if (bocaAhora === "abierta") { F(12, [[8, 11], [9, 10]], "K"); P(9, 13, "P"); P(10, 13, "P"); }
   if (bocaAhora === "o") F(12, [[9, 10], [9, 10]], "K");
   if (bocaAhora === "ondulada") { P(7, 13, "K"); P(8, 12, "K"); P(9, 13, "K"); P(10, 12, "K"); P(11, 13, "K"); P(12, 12, "K"); }
   if (bocaAhora === "dormida") F(13, [[9, 10]], "K");
+  if (bocaAhora === "mastica1") F(13, [[8, 9]], "K");
+  if (bocaAhora === "mastica2") F(13, [[10, 11]], "K");
+  if (gesto === "pucha") { P(3, 5, "K"); P(4, 4, "K"); P(15, 4, "K"); P(16, 5, "K"); }
+  adornar("encima");
 
-  if (gesto === "pucha") {
-    P(3, 5, "K"); P(4, 4, "K"); P(15, 4, "K"); P(16, 5, "K");
-    F(cuadro.gotaBaja ? 3 : 2, [[19, 19], [18, 20], [18, 20], [19, 19]], "S");
+  // Respira: todo lo que está sobre las patas baja un cuadro (la panza se achata). Lo que flota y lo del piso, no.
+  if (cuadro.baja) {
+    for (let y = 23 + oy; y > 0; y--) g[y] = g[y - 1];
+    g[0] = new Array<ColorKusi | null>(W).fill(null);
   }
+  if (gesto !== "camina") adornar("piso", 4 - oy); // lo que está en el piso no camina con ella
+
+  if (gesto === "pucha") F(cuadro.gotaBaja ? 3 : 2, [[19, 19], [18, 20], [18, 20], [19, 19]], "S");
   if (gesto === "piensa") {
     P(18, 3, "Q");
     if (cuadro.pensamientos >= 2) F(0, repetir([20, 21], 2), "Q");
@@ -259,7 +388,13 @@ export function pintarKusi(gesto: GestoKusi, zona: ZonaKusi, cuadro: CuadroKusi 
     F(1, [[17, 21]], "Q"); P(20, 2, "Q"); P(19, 3, "Q"); P(18, 4, "Q"); F(5, [[17, 21]], "Q");
     if (cuadro.zetas >= 2) { F(-4, [[21, 24]], "Q"); P(23, -3, "Q"); P(22, -2, "Q"); F(-1, [[21, 24]], "Q"); }
   }
-  if (gesto === "celebra") for (const [x, y, c] of cuadro.confetiAlt ? CONFETI_B : CONFETI_A) P(x, y, c);
+  /** Confeti y notas: solo donde no hay nada (un gorro alto queda delante). */
+  const flota = (x: number, y: number, c: ColorKusi) => { if (dentro(x + ox, y + oy) && !g[y + oy][x + ox]) P(x, y, c); };
+  if (gesto === "celebra") for (const [x, y, c] of cuadro.confetiAlt ? CONFETI_B : CONFETI_A) flota(x, y, c);
+  if (gesto === "baila") {
+    const [a, b] = cuadro.brazoAlt ? [1, -1] : [0, 0];
+    for (const [x, y] of NOTA) { flota(-5 + x, 5 + y + a, bufanda); flota(20 + x, 3 + y + b, "P"); }
+  }
 
   // Sombra en el piso (más corta cuando está en el aire).
   const [s0, s1] = cuadro.salto ? [3, 16] : [1, 18];
@@ -281,8 +416,8 @@ export function pintarKusi(gesto: GestoKusi, zona: ZonaKusi, cuadro: CuadroKusi 
 }
 
 /** Kusi como documento SVG completo (para usarla como imagen, por ejemplo en el CSS). */
-export function svgKusi(gesto: GestoKusi, zona: ZonaKusi, cuadro: CuadroKusi = CUADRO_QUIETO): string {
-  const d = pintarKusi(gesto, zona, cuadro);
+export function svgKusi(gesto: GestoKusi, zona: ZonaKusi, cuadro: CuadroKusi = CUADRO_QUIETO, adorno: AdornoKusi | null = null): string {
+  const d = pintarKusi(gesto, zona, cuadro, adorno);
   const trazos = ORDEN_COLORES.filter((c) => d[c])
     .map((c) => `<path d="${d[c]}" fill="${COLORES_KUSI[c]}"${c === "H" ? ` fill-opacity="${OPACIDAD_SOMBRA}"` : ""}/>`)
     .join("");
@@ -290,5 +425,5 @@ export function svgKusi(gesto: GestoKusi, zona: ZonaKusi, cuadro: CuadroKusi = C
 }
 
 /** La misma imagen como data URI, lista para un `url(...)` de CSS o un `src`. */
-export const urlKusi = (gesto: GestoKusi, zona: ZonaKusi, cuadro: CuadroKusi = CUADRO_QUIETO) =>
-  `data:image/svg+xml,${encodeURIComponent(svgKusi(gesto, zona, cuadro))}`;
+export const urlKusi = (gesto: GestoKusi, zona: ZonaKusi, cuadro: CuadroKusi = CUADRO_QUIETO, adorno: AdornoKusi | null = null) =>
+  `data:image/svg+xml,${encodeURIComponent(svgKusi(gesto, zona, cuadro, adorno))}`;

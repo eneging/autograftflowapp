@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   CACHUELO, type IdRubro, type Modo, type PerfilCachuelo, type ProfesionalCercano, type RespuestaFeed, type Servicio, type Trabajo,
@@ -6,7 +6,7 @@ import {
 import type { Ubicacion } from "../../../../shared/geo";
 import { formatoPrecio, TARIFAS } from "../../../../shared/tarifas";
 import { LogoMarca } from "../../componentes/CargaLogo";
-import { KusiGlobo } from "../../componentes/Kusi";
+import { KusiCompania, KusiGlobo } from "../../componentes/Kusi";
 import { NotaLegalCachuelo } from "../../componentes/Legal";
 import { ErrorApi, cachuelo } from "../api";
 import { usarSesion } from "../sesion";
@@ -106,8 +106,21 @@ function PrimerosPasos({ perfil }: { perfil: PerfilCachuelo }) {
   );
 }
 
-function InicioProfesional({ perfil }: { perfil: PerfilCachuelo }) {
+/** «¡Buen día, Ana!», con Kusi de pie al lado. */
+function Saludo({ children }: { children: ReactNode }) {
   const { usuario } = usarSesion();
+  return (
+    <div className="cchSaludo">
+      <KusiCompania />
+      <div className="cchSaludoTexto" data-cede-a-kusi>
+        <h1>{saludo(usuario?.nombre ?? "")}</h1>
+        <p>{children}</p>
+      </div>
+    </div>
+  );
+}
+
+function InicioProfesional({ perfil }: { perfil: PerfilCachuelo }) {
   const [feed, setFeed] = useState<RespuestaFeed | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -118,10 +131,7 @@ function InicioProfesional({ perfil }: { perfil: PerfilCachuelo }) {
   return (
     <div className="cchPagina">
       <div className="cchCabeza">
-        <div className="cchSaludo">
-          <h1>{saludo(usuario?.nombre ?? "")}</h1>
-          <p>{feed ? (feed.total ? `${feed.total} ${feed.total === 1 ? "cachuelo" : "cachuelos"} para ti cerca de ${perfil.lugarTexto}` : `Cerca de ${perfil.lugarTexto}`) : "Buscando cachuelos cerca de ti…"}</p>
-        </div>
+        <Saludo>{feed ? (feed.total ? `${feed.total} ${feed.total === 1 ? "cachuelo" : "cachuelos"} para ti cerca de ${perfil.lugarTexto}` : `Cerca de ${perfil.lugarTexto}`) : "Buscando cachuelos cerca de ti…"}</Saludo>
         <Link className="boton primary" to="/app/explorar">Explorar todos →</Link>
       </div>
       {!completo && (
@@ -136,7 +146,7 @@ function InicioProfesional({ perfil }: { perfil: PerfilCachuelo }) {
           {error ? <div className="afAlerta">{error}</div>
             : !feed ? <p id="loading">Cargando…</p>
             : !feed.trabajos.length
-              ? <Vacio icono="🧭" titulo="Aún no hay cachuelos en tu radio" texto={feed.ocultosPorRadio ? `Hay ${feed.ocultosPorRadio} más lejos de ${perfil.radioKm} km.` : "Amplía tu radio o vuelve pronto: los trabajos nuevos aparecen aquí primero."}>
+              ? <Vacio icono="🧭" sinKusi titulo="Aún no hay cachuelos en tu radio" texto={feed.ocultosPorRadio ? `Hay ${feed.ocultosPorRadio} más lejos de ${perfil.radioKm} km.` : "Amplía tu radio o vuelve pronto: los trabajos nuevos aparecen aquí primero."}>
                 <Link className="boton" to={`/app/explorar${feed.ocultosPorRadio ? "?radio=0" : ""}`}>{feed.ocultosPorRadio ? "Ver sin límite de distancia" : "Explorar"}</Link>
               </Vacio>
               : feed.trabajos.slice(0, 5).map((t) => <TarjetaTrabajo key={t.id} t={t} />)}
@@ -162,7 +172,6 @@ function InicioProfesional({ perfil }: { perfil: PerfilCachuelo }) {
 }
 
 function InicioCliente({ perfil }: { perfil: PerfilCachuelo }) {
-  const { usuario } = usarSesion();
   const [mios, setMios] = useState<Trabajo[] | null>(null);
   const [pros, setPros] = useState<ProfesionalCercano[] | null>(null);
   const [servicios, setServicios] = useState<Servicio[] | null>(null);
@@ -173,10 +182,7 @@ function InicioCliente({ perfil }: { perfil: PerfilCachuelo }) {
   }, [perfil.ubicacion?.placeId]);
   return (
     <div className="cchPagina">
-      <div className="cchSaludo">
-        <h1>{saludo(usuario?.nombre ?? "")}</h1>
-        <p>¿Qué necesitas hoy? Publícalo gratis y te escriben los profesionales cerca de {perfil.lugarTexto}.</p>
-      </div>
+      <Saludo>¿Qué necesitas hoy? Publícalo gratis y te escriben los profesionales cerca de {perfil.lugarTexto}.</Saludo>
       <div className="cchRejillaInicio">
         <div className="cchLista cchColumna">
           <Link to="/app/publicar" className="cchAccionGrande">

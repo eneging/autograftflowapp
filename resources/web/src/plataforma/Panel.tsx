@@ -7,6 +7,7 @@ import { usarSesion } from "./sesion";
 import { SaldoPanel } from "./Saldo";
 import { GuiaProceso, usarGuia } from "./GuiaProceso";
 import { CargaLogoPantalla } from "../componentes/CargaLogo";
+import { KusiCompania } from "../componentes/Kusi";
 
 export const InsigniaDoc = ({ estado }: { estado: EstadoDocumento }) => <span className={`insignia doc-${estado}`}>{ETIQUETA_ESTADO[estado]}</span>;
 export const fechaHora = (iso: string | null) =>
@@ -72,8 +73,14 @@ export function Panel() {
       {subiendo && <CargaLogoPantalla avance={avance}
         texto={avance < 0.4 ? "Leyendo el PDF y detectando sus campos…" : avance < 0.95 ? "Subiendo el documento…" : "Preparando el editor…"} />}
       <div className="card">
-        <h1>Preparar documento</h1>
-        <p>Hola{usuario && !usuario.invitado ? `, ${usuario.nombre}` : ""}. Sube un PDF, marca dónde firma cada persona y envíalo por WhatsApp.</p>
+        <div className="cabezaConKusi">
+          <div>
+            <h1>Preparar documento</h1>
+            <p>Hola{usuario && !usuario.invitado ? `, ${usuario.nombre}` : ""}. Sube un PDF, marca dónde firma cada persona y envíalo por WhatsApp.</p>
+          </div>
+          {/* Con la guía activa, Kusi ya está en su tarjeta, aquí arriba. */}
+          {filas && guia.estado !== "pendiente" && guia.estado !== "activa" && <KusiCompania tam={60} />}
+        </div>
         <SaldoPanel estado={estado} />
         {usuario?.invitado && <div className="guestAltRow">Entrar sin cuenta ya no está disponible. <Link to="/registro">Crea tu cuenta gratis</Link> para enviar este documento: conservas lo que preparaste y recibes un bono de bienvenida.</div>}
         {filas && filas.length === 0 && <section className="primerDocumento" aria-labelledby="primerDocumentoTitulo">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ALTO_KUSI, ANCHO_KUSI, COLORES_KUSI, CUADRO_QUIETO, GESTOS_KUSI, ORDEN_COLORES, TICKS_ACTIVA, TICKS_HABLA, TICKS_PARPADEO,
+  ALTO_KUSI, ANCHO_KUSI, COLORES_KUSI, CUADRO_QUIETO, GESTOS_KUSI, ORDEN_COLORES, TICKS_ACTIVA, TICKS_HABLA, TICKS_OCURRENCIA, TICKS_PARPADEO,
   claveCuadro, cuadroKusi, esGestoKusi, etiquetaKusi, pintarKusi, svgKusi, urlKusi,
   type ColorKusi, type CuadroKusi, type ZonaKusi,
 } from "./kusi";
@@ -27,8 +27,8 @@ const colorEn = (p: Record<ColorKusi, string>, x: number, y: number) =>
 describe("Kusi en pixel art", () => {
   it("cada gesto, en cada zona y en cada cuadro de su animación, se pinta dentro de la cuadrícula y sin cuadros repetidos", () => {
     const problemas: string[] = [];
-    for (const gesto of GESTOS_KUSI) for (const zona of ZONAS) for (let t = 0; t <= TICKS_ACTIVA + TICKS_PARPADEO; t++) {
-      const p = pintarKusi(gesto, zona, cuadroKusi(gesto, t));
+    for (const gesto of GESTOS_KUSI) for (const zona of ZONAS) for (const viva of [false, true]) for (let t = 0; t <= TICKS_ACTIVA + (viva ? TICKS_OCURRENCIA * 6 : TICKS_PARPADEO); t++) {
+      const p = pintarKusi(gesto, zona, cuadroKusi(gesto, t, true, 0, viva));
       const vistos = new Set<string>();
       for (const c of ORDEN_COLORES) {
         for (const k of cuadros(p[c])) {
@@ -142,7 +142,7 @@ describe("animación de Kusi", () => {
   });
 
   it("mueve el gesto completo al aparecer y después vuelve a su pose, donde solo parpadea", () => {
-    for (const gesto of GESTOS_KUSI) {
+    for (const gesto of GESTOS_KUSI.filter((g) => g !== "camina" && g !== "baila")) {
       const claves = new Set<string>();
       for (let t = 0; t < TICKS_ACTIVA; t++) claves.add(claveCuadro({ ...cuadroKusi(gesto, t), parpadeo: false }));
       expect(claves.size, gesto).toBeGreaterThan(1);
@@ -154,10 +154,50 @@ describe("animación de Kusi", () => {
     expect(Array.from({ length: TICKS_ACTIVA }, (_, t) => cuadroKusi("hola", t).salto)).not.toContain(true);
   });
 
+  it("al caminar y al bailar no para: alterna las patas", () => {
+    for (const gesto of ["camina", "baila"] as const) {
+      const pasos = Array.from({ length: 80 }, (_, t) => cuadroKusi(gesto, t).paso);
+      expect(new Set(pasos), gesto).toEqual(new Set([1, 2]));
+      expect(new Set(pasos.slice(60)).size, gesto).toBe(2);
+      expect(pintarKusi(gesto, "cachuelo", cuadro({ paso: 1 })), gesto).not.toEqual(pintarKusi(gesto, "cachuelo", cuadro({ paso: 2 })));
+    }
+  });
+
+  it("viva, en reposo respira y cada tanto mira, mueve una oreja o mastica; siempre igual para el mismo instante", () => {
+    const largo = TICKS_ACTIVA + TICKS_OCURRENCIA * 24;
+    const cuadros = Array.from({ length: largo }, (_, t) => cuadroKusi("acompana", t, true, 3, true)).slice(TICKS_ACTIVA);
+    expect(cuadros).toEqual(Array.from({ length: largo }, (_, t) => cuadroKusi("acompana", t, true, 3, true)).slice(TICKS_ACTIVA));
+    for (const [nombre, pasa] of [
+      ["respira", (c: CuadroKusi) => c.baja], ["mira a la izquierda", (c: CuadroKusi) => c.miraX === -1], ["mira a la derecha", (c: CuadroKusi) => c.miraX === 1],
+      ["mueve una oreja", (c: CuadroKusi) => c.oreja > 0], ["mastica", (c: CuadroKusi) => c.mastica > 0], ["golpea el piso", (c: CuadroKusi) => c.paso > 0], ["parpadea", (c: CuadroKusi) => c.parpadeo],
+    ] as const) {
+      const veces = cuadros.filter(pasa).length;
+      expect(veces, nombre).toBeGreaterThan(0);
+      expect(veces, nombre).toBeLessThan(cuadros.length / 2); // está tranquila la mayor parte del tiempo
+    }
+    // Dormida solo respira y suma zetas.
+    const sueno = Array.from({ length: 200 }, (_, t) => cuadroKusi("duerme", TICKS_ACTIVA + t, true, 0, true));
+    expect(sueno.some((c) => c.baja) && sueno.some((c) => c.zetas === 1) && sueno.some((c) => c.zetas === 2)).toBe(true);
+    expect(sueno.some((c) => c.miraX || c.oreja || c.mastica || c.paso)).toBe(false);
+  });
+
+  it("cada cosa que hace se ve en el dibujo", () => {
+    const base = pintarKusi("acompana", "cachuelo");
+    for (const cambio of [{ baja: true }, { miraX: -1 }, { miraX: 1 }, { miraY: -1 }, { miraY: 1 }, { oreja: 1 }, { oreja: 2 }, { mastica: 1 }, { mastica: 2 }, { paso: 1 }, { paso: 2 }]) {
+      expect(pintarKusi("acompana", "cachuelo", cuadro(cambio)), JSON.stringify(cambio)).not.toEqual(base);
+    }
+  });
+
+  it("de pie a tu lado tiene las cuatro patas en el piso; saludando, levanta una", () => {
+    // Las pezuñas: cuadros de contorno en la fila 26 (más 4 de margen), de a dos por pata.
+    const pezunas = (g: "acompana" | "hola") => [2, 3, 5, 6, 13, 14, 16, 17].filter((x) => colorEn(pintarKusi(g, "cachuelo"), x + 5, 30) === "K").length;
+    expect([pezunas("acompana"), pezunas("hola")]).toEqual([8, 6]);
+  });
+
   it("la clave del cuadro cambia con cada detalle", () => {
     const base = claveCuadro(CUADRO_QUIETO);
     for (const cambio of [{ parpadeo: true }, { hablando: true }, { brazoAlt: true }, { salto: true }, { confetiAlt: true },
-      { pensamientos: 1 }, { zetas: 1 }, { gotaBaja: true }]) {
+      { pensamientos: 1 }, { zetas: 1 }, { gotaBaja: true }, { baja: true }, { miraX: 1 }, { miraY: 1 }, { oreja: 1 }, { mastica: 1 }, { paso: 1 }, { adornoAlt: true }]) {
       expect(claveCuadro(cuadro(cambio)), JSON.stringify(cambio)).not.toBe(base);
     }
   });
@@ -185,6 +225,6 @@ describe("Kusi como imagen", () => {
     expect(etiquetaKusi("hola")).toBe("Kusi, la vicuña, saludando");
     expect(etiquetaKusi("pucha")).toBe("Kusi, la vicuña, preocupada");
     expect(GESTOS_KUSI.every(esGestoKusi)).toBe(true);
-    for (const v of ["", "baila", 3, null, undefined]) expect(esGestoKusi(v)).toBe(false);
+    for (const v of ["", "vuela", 3, null, undefined]) expect(esGestoKusi(v)).toBe(false);
   });
 });

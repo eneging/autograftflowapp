@@ -8,7 +8,7 @@ import {
 import { TARIFAS, comision } from "../../../../shared/tarifas";
 import { Avatar } from "../../componentes/Avatar";
 import { SimboloCachuelo } from "../../componentes/marca";
-import { KusiGlobo, usarKusi } from "../../componentes/Kusi";
+import { KusiGlobo, kusiDice, usarKusi } from "../../componentes/Kusi";
 import { ErrorApi, cachuelo } from "../api";
 import { usarSesion } from "../sesion";
 import { usarCachuelo } from "./contexto";
@@ -157,6 +157,17 @@ function Chat({ id, alCambiar }: { id: number; alCambiar: () => void }) {
     if (aplicar(d, "nuevos")) { refrescarNoLeidos(); alCambiar(); }
   }, [id, ultimoId, estado, aplicar, refrescarNoLeidos, alCambiar]);
   usarSondeo(traerNuevos, CADA_CHAT, !!estado);
+
+  // Kusi celebra los dos momentos grandes, los provoque quien los provoque; al abrir el chat no dice nada (undefined).
+  const acuerdoAntes = useRef<EstadoAcuerdo | null | undefined>(undefined);
+  const acuerdoAhora = estado ? estado.acuerdo?.estado ?? null : undefined;
+  useEffect(() => {
+    const antes = acuerdoAntes.current;
+    acuerdoAntes.current = acuerdoAhora;
+    if (antes === undefined || antes === acuerdoAhora) return;
+    if (acuerdoAhora === "activo") kusiDice("Ya pueden ver sus datos de contacto para coordinar.", { titulo: "¡Trato cerrado!", gesto: "baila" });
+    if (acuerdoAhora === "completado") kusiDice("Ahora califíquense: así la gente buena se hace conocida.", { titulo: "¡Chamba terminada!", gesto: "celebra" });
+  }, [acuerdoAhora]);
 
   async function anteriores() {
     if (!mensajes.length) return;

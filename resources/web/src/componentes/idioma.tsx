@@ -31,6 +31,10 @@ export const rotuloDedo = (idioma: Idioma, d: { mano: Mano; dedo: Dedo }) => idi
 const EN: Record<string, string> = {
   // Kusi, la vicuña que explica los pasos
   "Cerrar lo que dice Kusi": "Close Kusi's message",
+  "¡Pucha!": "Oh no!",
+  "Se fue el internet. No cierres la página: cuando vuelva, seguimos.": "You're offline. Don't close the page: we'll carry on when the connection is back.",
+  "¡Volvió el internet!": "We're back online!",
+  "Ya podemos seguir donde nos quedamos.": "We can pick up where we left off.",
   // Página del firmante: estados
   "Este enlace no es válido.": "This link is not valid.",
   "Cargando documento...": "Loading document...",

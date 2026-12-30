@@ -5,7 +5,7 @@ import { PortadaMarco } from "./Portada";
 import { usarSesion } from "./sesion";
 import { DemoPaso, usarGuia } from "./GuiaProceso";
 import { cambiarPasivo, usarPasivo } from "./asistido";
-import { Kusi, KusiGlobo, cambiarKusi, usarKusi, type GestoKusi } from "../componentes/Kusi";
+import { Kusi, KusiGlobo, cambiarKusi, usarFiesta, usarKusi, type GestoKusi } from "../componentes/Kusi";
 import "./asistente.css";
 
 /*
@@ -39,7 +39,7 @@ function AjustesAsistencia() {
   const { usuario } = usarSesion();
   const { guia, cambiar } = usarGuia();
   const pasivo = usarPasivo();
-  const conKusi = usarKusi();
+  const conKusi = usarKusi(), fiesta = usarFiesta();
   const activo = guia.estado === "pendiente" || guia.estado === "activa";
   return <section className="asistidoAjustes" aria-labelledby="asistidoTitulo">
     <h2 id="asistidoTitulo">Ayudas mientras trabajas</h2>
@@ -60,7 +60,7 @@ function AjustesAsistencia() {
     <label className="asistidoInterruptor asistidoKusi">
       <input type="checkbox" role="switch" checked={conKusi} onChange={(e) => cambiarKusi(e.target.checked)} />
       <span><strong>Kusi, la vicuña que te explica los pasos</strong>
-        <small>Te saluda, te cuenta cada paso y, en el modo pasivo, te avisa desde la esquina. Si la ocultas, la ayuda queda igual, solo sin ella. También se oculta desde el menú.</small></span>
+        <small>Te saluda, te cuenta cada paso y te avisa cuando llega algo nuevo. Tócala y te cuenta un dato. En las fiestas que celebra todo el mundo se pone algo especial{fiesta ? `: esta semana, ${fiesta.fiesta.lleva} por ${fiesta.fiesta.nombre}` : ""}. Si la ocultas, la ayuda queda igual, solo sin ella. También se oculta desde el menú.</small></span>
       <Kusi gesto="hola" tam={60} className="asistidoKusiDibujo" />
     </label>
   </section>;

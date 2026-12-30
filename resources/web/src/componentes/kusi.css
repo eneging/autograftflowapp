@@ -41,35 +41,63 @@
 .navItem.botonKusi > .botonKusiDibujo { flex: 0 0 30px; width: 30px; margin: -8px -6px -8px -5px; overflow: visible; }
 .navItem.botonKusi > .botonKusiDibujo svg { width: 30px; height: 33px; }
 
-/* ---------------------------------------------------------------- en la esquina (modo pasivo y avisos breves) */
+/* ---------------------------------------------------------------- lo que dice (de pie en la página o en la esquina) */
+.kusiHabla {
+  flex: none; width: max-content; max-width: min(256px, calc(100vw - 32px)); padding-right: 40px; font-weight: 550; text-align: left;
+  letter-spacing: normal; cursor: default; pointer-events: auto;
+}
+.kusiGloboTexto.kusiHabla > p { margin: 0; color: inherit; font-size: 14px; line-height: 1.5; }
+.kusiPorDecir { visibility: hidden; }
+/* La cola: la misma escalera de tres pixeles, hacia donde está Kusi. --kusiCola: dónde queda su cara a lo largo del borde. */
+.kusiHabla::before { content: ""; position: absolute; width: 12px; height: 12px; background: var(--ink); }
+.kusiHabla.der::before { left: -14px; top: var(--kusiCola, 12px); clip-path: polygon(0 0, 100% 0, 100% 100%, 66.67% 100%, 66.67% 66.67%, 33.33% 66.67%, 33.33% 33.33%, 0 33.33%); }
+.kusiHabla.izq::before { right: -14px; top: var(--kusiCola, 12px); clip-path: polygon(0 0, 100% 0, 100% 33.33%, 66.67% 33.33%, 66.67% 66.67%, 33.33% 66.67%, 33.33% 100%, 0 100%); }
+.kusiHabla.arriba::before { bottom: -14px; left: var(--kusiCola, 12px); clip-path: polygon(0 0, 100% 0, 100% 33.33%, 66.67% 33.33%, 66.67% 66.67%, 33.33% 66.67%, 33.33% 100%, 0 100%); }
+.kusiHabla.abajo::before { top: -14px; left: var(--kusiCola, 12px); clip-path: polygon(0 0, 33.33% 0, 33.33% 33.33%, 66.67% 33.33%, 66.67% 66.67%, 100% 66.67%, 100% 100%, 0 100%); }
+.kusiHabla .kusiHablaAccion {
+  display: inline-flex; min-height: 0; margin: 6px 0 0; padding: 2px 0; border: 0; border-radius: 2px; background: none; color: var(--accent);
+  font-size: 14px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px;
+}
+.kusiHabla .kusiHablaAccion:hover { background: none; color: var(--ink); }
+.kusiHabla .kusiHablaCerrar {
+  position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 4px; background: transparent; box-shadow: none;
+  color: var(--ink2); font-size: 18px; line-height: 1;
+}
+.kusiHabla .kusiHablaCerrar:not(:disabled):hover { background: var(--hover2); color: var(--ink); }
+@media (prefers-reduced-motion: no-preference) { .kusiHabla { animation: kusiAparece .18s ease-out both; } }
+@keyframes kusiAparece { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ---------------------------------------------------------------- de pie en la página */
+.kusiCompania { position: relative; z-index: 5; flex: none; line-height: 0; }
+.kusiCompania > .kusiHabla { position: absolute; }
+.kusiRecorte { display: block; }
+/* Es un botón, pero sin aspecto de botón: lo que se toca es Kusi. */
+.kusiCompania .kusiToca, .kusiCompania .kusiToca:not(:disabled):is(:hover, :active) {
+  display: block; min-height: 0; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: none; cursor: pointer; touch-action: manipulation;
+}
+.kusiCompania .kusiToca:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* ---------------------------------------------------------------- en la esquina */
+/* Para el lector de pantalla: lo que Kusi dice, completo. */
+.kusiLector { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); border: 0; }
 .kusiEsquina {
   position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); z-index: 45;
-  display: flex; align-items: flex-end; gap: 12px; max-width: min(360px, calc(100vw - 32px)); pointer-events: none;
+  display: flex; align-items: flex-end; gap: 14px; pointer-events: none;
 }
 .kusiEsquina > .kusi { opacity: .9; }
-.kusiEsquinaHabla > .kusi { opacity: 1; }
-.kusiEsquinaBurbuja { position: relative; flex: 1; min-width: 0; }
-.kusiEsquinaGlobo { padding-right: 34px; font-weight: 550; pointer-events: auto; }
-/* Vacía sigue en la página (el lector de pantalla anuncia lo que entra), pero no se ve. */
-.kusiEsquinaGlobo:empty {
-  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); border: 0; box-shadow: none;
-}
-/* La cola apunta a la derecha, hacia Kusi. */
-.kusiEsquinaHabla .kusiEsquinaGlobo::before {
-  content: ""; position: absolute; right: -14px; top: 12px; width: 12px; height: 12px; background: var(--ink);
-  clip-path: polygon(0 0, 100% 0, 100% 33.33%, 66.67% 33.33%, 66.67% 66.67%, 33.33% 66.67%, 33.33% 100%, 0 100%);
-}
-.kusiEsquinaCerrar {
-  position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 4px;
-  background: transparent; box-shadow: none; color: var(--ink2); font-size: 18px; line-height: 1; pointer-events: auto;
-}
-.kusiEsquinaCerrar:hover { background: var(--hover2); color: var(--ink); }
+.kusiEsquina:is(.kusiEsquinaHabla, .llega, .seVa) > .kusi { opacity: 1; }
+.kusiEsquina > .kusiHabla { max-width: min(286px, calc(100vw - 108px)); }
+/* El globo y Kusi se apoyan en la misma línea: su cara se mide desde abajo, tenga el texto las líneas que tenga. */
+.kusiEsquina > .kusiHabla.izq::before { top: auto; bottom: 26px; }
 @media (prefers-reduced-motion: no-preference) {
-  .kusiEsquinaHabla .kusiEsquinaGlobo:not(:empty) { animation: kusiAparece .18s ease-out both; }
+  .kusiEsquina.llega > .kusi { animation: kusiLlega .9s steps(12, end) both; }
+  .kusiEsquina.seVa > .kusi { animation: kusiLlega .9s steps(12, end) reverse both; }
 }
-@media print { .kusiEsquina { display: none; } }
-
-@keyframes kusiAparece { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes kusiLlega { from { translate: 90px 0; } to { translate: 0 0; } }
+/* «Volver arriba» (portadas) comparte la esquina: se corre mientras Kusi está ahí. En el chat, Kusi queda sobre lo que se escribe. */
+body:has(.kusiEsquina > .kusi) .volverArriba { bottom: 92px; }
+body:has(.cchRedactor) .kusiEsquina { bottom: 112px; }
+@media print { .kusiEsquina, .kusiCompania { display: none; } }
 
 /* ---------------------------------------------------------------- Kusi en los avisos de toda la app */
 :root {
@@ -149,6 +177,35 @@
 /* Página de firma. */
 .firmarKusi { margin: 0 0 16px; }
 .firmarKusi .kusiGloboTexto { line-height: 1.55; }
+/* De pie: sobre el buscador de Cachuelo (se asoma por detrás), junto al celular de Herramientas y al lado del saludo. */
+.cchHeroBusqueda { position: relative; width: 100%; max-width: 720px; }
+.cchHeroKusi { position: absolute; right: 18px; bottom: calc(100% - 3px); }
+.cchHeroKusi > .kusiRecorte { clip-path: inset(-60px -60px 0); }
+.entradaEscena { position: relative; }
+.entradaKusi { position: absolute; left: 30px; bottom: 88px; }
+.cchSaludo, .cabezaConKusi { display: flex; align-items: center; gap: 16px; }
+.cchSaludoTexto { display: grid; gap: 4px; min-width: 0; transition: opacity .15s ease; }
+/* Su globo ocupa el lugar del saludo, que vuelve cuando ella termina. */
+:has(> .kusiCompania > .kusiHabla.der) > [data-cede-a-kusi] { opacity: 0; }
+.cabezaConKusi { justify-content: space-between; }
+@media (prefers-reduced-motion: no-preference) {
+  .cchHeroKusi .kusiToca { animation: kusiAsoma .55s .5s steps(11, end) both; }
+}
+@keyframes kusiAsoma { from { translate: 0 100%; } to { translate: 0 0; } }
+@media (max-width: 780px) {
+  /* Aquí el texto llega hasta el buscador: Kusi va arriba, al lado de la pastilla. */
+  .cchHero { position: relative; }
+  .cchHeroBusqueda { position: static; }
+  .cchHeroKusi { top: 6px; right: 0; bottom: auto; }
+  :root[data-kusi="visible"] .cchHero > .cchPastilla { margin-right: 56px; }
+  .cchHeroKusi .kusi, .cchSaludo .kusi { width: 60px !important; height: 66px !important; }
+}
+@media (max-width: 640px) {
+  .entradaKusi { left: 2px; }
+  .entradaKusi .kusi { width: 60px !important; height: 66px !important; }
+}
+/* En los celulares más angostos, su globo se estrecha para caber al costado, sobre el saludo, y no bajar a los botones. */
+@media (max-width: 360px) { .cchSaludo .kusiHabla { max-width: calc(100vw - 104px); } }
 @media (max-width: 520px) {
   .kusiGlobo { gap: 14px; --kusiCara: 24px !important; }
   .kusiGlobo > .kusi { width: 60px !important; height: 66px !important; }

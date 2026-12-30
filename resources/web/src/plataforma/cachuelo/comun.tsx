@@ -253,8 +253,12 @@ export function ChipsRubro({ valor, alCambiar }: { valor: IdRubro | ""; alCambia
  * Una lista vacía. Kusi descansa por defecto (no hay nada por ahora), piensa si conviene cambiar los filtros, saluda
  * para empezar o se preocupa si algo no se puede. Oculta, vuelve el emoji.
  */
-export function Vacio({ icono, titulo, texto, children, gesto = "duerme" }: { icono: string; titulo: string; texto?: string; children?: ReactNode; gesto?: GestoKusi }) {
-  const conKusi = usarKusi();
+export function Vacio({ icono, titulo, texto, children, gesto = "duerme", sinKusi = false }: {
+  icono: string; titulo: string; texto?: string; children?: ReactNode; gesto?: GestoKusi;
+  /** Donde Kusi ya está de pie en la misma página: aquí va el ícono, para que no haya dos. */
+  sinKusi?: boolean;
+}) {
+  const conKusi = usarKusi() && !sinKusi;
   return (
     <div className={`cchVacio${conKusi ? " cchVacioKusi" : ""}`}>
       {conKusi ? <Kusi gesto={gesto} tam={90} /> : <div className="cchVacioIcono" aria-hidden>{icono}</div>}

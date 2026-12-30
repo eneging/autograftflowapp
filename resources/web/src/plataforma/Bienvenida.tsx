@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { costoEnvio, formatoPrecio, TARIFAS } from "../../../shared/tarifas";
 import { Icono } from "../componentes/Marco";
-import { KusiGlobo, usarKusi, type GestoKusi } from "../componentes/Kusi";
+import { KusiCompania, KusiGlobo, usarKusi, type GestoKusi } from "../componentes/Kusi";
 import { HistoriaScroll, irASeccion, type PasoHistoria } from "../componentes/desplazamiento";
 import { CelularFirma } from "./CelularFirma";
 import { usarTarifas } from "./Saldo";
@@ -64,10 +64,14 @@ export function Bienvenida() {
           </div>
           <p className="entradaMicro">{bono} de regalo al crear tu cuenta · Sin planes ni tarjeta</p>
         </div>
-        <div className="entradaVisual">
-          <div className="visualCabecera"><span className="visualPunto" /> ASÍ FIRMAN TUS CLIENTES, DESDE SU CELULAR <span>PDF</span></div>
-          <CelularFirma />
-          <p className="visualLeyenda">Sin instalar nada ni crear cuenta · Ejemplo ilustrativo</p>
+        <div className="entradaEscena">
+          <div className="entradaVisual">
+            <div className="visualCabecera"><span className="visualPunto" /> ASÍ FIRMAN TUS CLIENTES, DESDE SU CELULAR <span>PDF</span></div>
+            <CelularFirma />
+            <p className="visualLeyenda">Sin instalar nada ni crear cuenta · Ejemplo ilustrativo</p>
+          </div>
+          {/* Fuera de la tarjeta, que va girada: los pixeles de Kusi se verían chuecos. */}
+          <KusiCompania className="entradaKusi" />
         </div>
       </section>
 

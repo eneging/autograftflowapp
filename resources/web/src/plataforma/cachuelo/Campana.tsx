@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import type { Notificacion } from "../../../../shared/cachuelo";
 import { cachuelo } from "../api";
 import { SimboloCachuelo } from "../../componentes/marca";
-import { usarCachuelo } from "./contexto";
+import { ABRIR_CAMPANA, usarCachuelo } from "./contexto";
 import { hace } from "./comun";
 
 /*
@@ -42,6 +42,13 @@ export function Campana() {
     if (!abierta) cargar();
     setAbierta(!abierta);
   }
+  // Kusi avisa que hay algo nuevo y su botón la abre.
+  useEffect(() => {
+    const abrirla = () => { cargar(); setAbierta(true); };
+    window.addEventListener(ABRIR_CAMPANA, abrirla);
+    return () => window.removeEventListener(ABRIR_CAMPANA, abrirla);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   async function marcar(id?: number) {
     setLista((x) => x?.map((n) => (id == null || n.id === id ? { ...n, leida: true } : n)) ?? x);
     try { ponerNotificaciones((await cachuelo.marcarNotificaciones(id)).noLeidas); } catch { /* se corrige en la próxima consulta */ }

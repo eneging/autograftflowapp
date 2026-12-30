@@ -145,7 +145,7 @@
 .cchPuntoUrgente { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--rojoInk); vertical-align: -1px; margin-left: 4px; }
 
 /* ---------------------------------------------------------------- inicio */
-.cchSaludo { display: grid; gap: 4px; }
+.cchSaludo { min-width: 0; }
 .cchSaludo h1 { margin: 0; font-size: 28px; letter-spacing: -.01em; }
 .cchSaludo p { margin: 0; color: var(--muted); }
 .cchAccionGrande {
