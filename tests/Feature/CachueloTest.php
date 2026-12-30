@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Servicios\Geo;
+use App\Servicios\Saldo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -43,9 +44,11 @@ class CachueloTest extends TestCase
         return User::create(['cuenta_id' => $cuenta, 'name' => $nombre, 'email' => uniqid().'@ejemplo.test', 'password' => 'clave-de-prueba']);
     }
 
+    /** Un profesional con saldo: sin él no vería los anuncios (AnunciosTest). */
     private function profesional(string $nombre, string $lugar, array $mas = []): User
     {
         $u = $this->usuario($nombre);
+        Saldo::acreditar($u->cuenta_id, $u->id, 500, 'ajuste', 'Prueba', 'prueba:'.uniqid());
         $this->actingAs($u)->putJson('/api/cachuelo/perfil', ['modo' => 'profesional', 'oficio' => 'Gasfitero', 'rubro' => 'oficios',
             'ubicacion' => ['placeId' => $lugar], ...$mas], self::H)->assertOk();
         return $u;
@@ -238,7 +241,7 @@ class CachueloTest extends TestCase
         $publico = $this->feed(null, ['lugar' => self::BARRANCO]);
         $this->assertSame('distrito', collect($publico['trabajos'])->firstWhere('id', $enBarranco)['cercania']['franja']);
         $sinLugar = $this->feed(null);
-        $this->assertSame(8, $sinLugar['total'], 'sin ubicación: todos los publicados, también el de Beto');
+        $this->assertSame(8, $sinLugar['total'], 'sin ubicación: todos los publicados, también el de Beto (aunque sin cuenta solo se ve una muestra)');
         $this->assertNull(collect($sinLugar['trabajos'])->firstWhere('id', $enSjl)['cercania']);
         $this->assertSame('Beto R.', collect($sinLugar['trabajos'])->firstWhere('titulo', 'Trabajo mío')['cliente']['nombre']);
         $this->getJson('/api/cachuelo/trabajos?lugar=PE/no-existe', self::H)->assertStatus(400)->assertJsonStructure(['campos' => ['lugar']]);

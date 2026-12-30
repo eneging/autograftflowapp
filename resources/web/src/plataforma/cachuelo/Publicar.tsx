@@ -322,7 +322,7 @@ function Estimado({ ubicacion, alcance, rubro, modalidad }: { ubicacion: Ubicaci
     <div className={`cchEstimado ${cargando ? "cargando" : ""}`} aria-live="polite">
       <strong>{r?.total ?? "…"}</strong>
       <span>
-        {r && r.total === 0 ? "Aún no hay profesionales registrados en esta zona. Prueba con un alcance mayor; igual quedará publicado."
+        {r && r.total === 0 ? "Aún no hay profesionales activos en esta zona. Prueba con un alcance mayor; igual quedará publicado."
           : <>{r?.total === 1 ? "profesional vería" : "profesionales verían"} tu trabajo{rubro && r ? <> · <b>{r.mismoRubro}</b> de {CACHUELO.rubros.find((x) => x.id === rubro)?.nombre.toLowerCase()}</> : null}.</>}
       </span>
     </div>

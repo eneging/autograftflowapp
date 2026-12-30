@@ -75,7 +75,8 @@ En cada inicio, el contenedor (`docker/arranque.sh`) prepara Laravel, aplica las
 - **Se duerme** tras 15 minutos sin visitas. La siguiente visita tarda alrededor de un minuto mientras despierta.
 - **El disco no es permanente.** Esto es lo que se conserva y lo que no:
   - Se conservan las cuentas, los trabajos, los mensajes, el saldo y los datos de los documentos, porque están en Neon.
-  - Las imágenes (firmas, fotos, logos) se conservan solo si configuras `CLOUDINARY_URL`.
+  - Las fotos del perfil (portafolio y catálogo) se conservan siempre: en Cloudinary, si configuras `CLOUDINARY_URL`; si no, en la base de Neon, hasta 250 MB en total. Al llegar a ese tope la app no acepta más fotos y deja un aviso en *Logs*.
+  - Las demás imágenes (firmas, sellos, huellas, logos y fotos de los mensajes) se conservan solo si configuras `CLOUDINARY_URL`.
   - Los PDF subidos y los adjuntos de los mensajes se borran cada vez que el servicio se reinicia, se vuelve a publicar o se duerme.
   - Para conservarlos hay dos caminos: un plan de pago con un disco persistente montado en `/var/www/html/storage/app`, o guardar los PDF en un almacenamiento externo, lo que requiere un cambio en el código.
 - **No se envían correos.** El plan gratuito bloquea los puertos SMTP (25, 465 y 587).
@@ -88,7 +89,9 @@ En cada inicio, el contenedor (`docker/arranque.sh`) prepara Laravel, aplica las
 | Variable | Para qué |
 |---|---|
 | `CLOUDINARY_URL`, `CLOUDINARY_CARPETA` | Guardar las imágenes fuera del servidor. Muy recomendable en el plan gratuito. |
-| `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Recargas con Mercado Pago. La dirección del webhook se arma sola con la de Render. |
+| `FOTOS_EN_BASE_MB` | Cuánto pueden ocupar en la base las fotos del perfil cuando no hay Cloudinary, en MB (250 si no la defines). El plan gratuito de Neon admite 1 GB por proyecto. |
+| `FOTOS_EN_BASE=false` | Guardar las fotos del perfil en el disco y no en la base. Solo si le pones al servicio un disco persistente. |
+| `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Recargas con Mercado Pago. La dirección del webhook se arma sola con la de Render. Sin ellas nadie puede recargar por su cuenta: escriben al correo de contacto y tú sumas el saldo desde `/admin`. |
 | `RECLAMACIONES_CORREO`, `PROVEEDOR_RAZON_SOCIAL`, `PROVEEDOR_RUC`, `PROVEEDOR_DOMICILIO` | Datos del Libro de Reclamaciones. |
 | `ZONA_HORARIA`, `MONEDA` | Ya vienen con `America/Lima` y `PEN`. |
 | `MIGRAR_AL_INICIAR=false` | No aplicar las migraciones al iniciar. |
@@ -107,7 +110,7 @@ Al guardar un cambio en *Environment*, Render vuelve a publicar el servicio.
 
 Todo esto se probó contra PostgreSQL 17, la misma versión de Neon:
 
-- **Pruebas:** pasan las 83 pruebas del proyecto.
+- **Pruebas:** pasan las 97 pruebas del proyecto (30 de diciembre de 2026).
 - **Migraciones:** corren desde una base vacía y cargan los lugares.
 - **App en modo producción:** con sesiones y caché en la base, y la configuración y las rutas en caché, como en el contenedor. Se recorrieron las cuentas, Cachuelo (publicar, buscar sin tildes, guardar, mensajes), los documentos («Añadir otro PDF») y las páginas en un navegador, sin errores.
 - **Pendiente:** la imagen de Docker no se pudo construir en la PC porque no tiene Docker. Su primera construcción la hace Render.

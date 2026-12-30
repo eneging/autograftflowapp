@@ -261,11 +261,15 @@ class ConfianzaTest extends TestCase
         $carla = $this->profesional('Carla Díaz', self::SURCO, ['alertas' => false]);
         $dani = $this->profesional('Dani Torres', self::MIRAFLORES, ['rubro' => 'tecnologia']);
         $eva = $this->profesional('Eva Quispe', self::AREQUIPA);
+        foreach ([$beto, $carla, $dani, $eva] as $u) {
+            $this->recargar($u, 100);
+        }
+        $fabi = $this->profesional('Fabi León');
         $t = $this->publicar($ana);
 
-        // Solo Beto: Carla apagó las alertas, Dani es de otro rubro y Eva está lejos.
+        // Solo Beto: Carla apagó las alertas, Dani es de otro rubro, Eva está lejos y Fabi no tiene saldo.
         $this->assertSame(['📣 Trabajo nuevo cerca: Arreglar caño'], $this->titulos($beto));
-        $this->assertSame([[], [], []], [$this->titulos($carla), $this->titulos($dani), $this->titulos($eva)]);
+        $this->assertSame([[], [], [], []], [$this->titulos($carla), $this->titulos($dani), $this->titulos($eva), $this->titulos($fabi)]);
         $n = $this->actingAs($beto)->getJson('/api/cachuelo/notificaciones', self::H)->assertOk()->json('notificaciones.0');
         $this->assertSame(["/t/{$t['id']}", false], [$n['url'], $n['leida']]);
         $this->getJson('/api/cachuelo/conversaciones/no-leidos', self::H)->assertOk()->assertJsonPath('notificaciones', 1);

@@ -8,6 +8,7 @@ use App\Servicios\Documentos;
 use App\Servicios\ErrorUso;
 use App\Servicios\Fechas;
 use App\Servicios\Geo;
+use App\Servicios\Saldo;
 use App\Servicios\Texto;
 use Illuminate\Support\Facades\DB;
 
@@ -36,7 +37,7 @@ class Servicios
     private const NOMBRES = ['aDistancia' => 'a distancia', 'aDomicilio' => 'a domicilio', 'enLocal' => 'en su local'];
 
     /** Sin las coordenadas del perfil: la distancia se mide hasta el centro del lugar (l.lat y l.lng). */
-    private const COLUMNAS = ['s.*', 'u.name', 'u.avatar', 'u.created_at as miembro_desde', 'p.tipo', 'p.nombre_negocio', 'p.verificado',
+    private const COLUMNAS = ['s.*', 'u.name', 'u.avatar', 'u.cuenta_id', 'u.created_at as miembro_desde', 'p.tipo', 'p.nombre_negocio', 'p.verificado',
         'p.oficio', 'p.lugar_texto', 'p.place_id', 'p.nivel', 'p.pais', 'p.clave_distrito', 'p.provincia_id', 'p.region_id', 'p.radio_km',
         'p.horario', 'p.direccion', 'p.direccion_visible', 'l.lat as centro_lat', 'l.lng as centro_lng'];
 
@@ -68,7 +69,7 @@ class Servicios
         if (DB::table('users')->where('id', $u->id)->value('cachuelo_suspendido_en')) {
             return 'Tu cuenta no puede usar Cachuelo por ahora: tus servicios no se muestran.';
         }
-        if (! $p || $p->modo !== 'profesional' || ! $p->oficio || ! $p->rubro || ! $p->place_id) {
+        if (! Perfiles::completo($p)) {
             return 'Completa tu perfil de profesional (oficio, rubro y lugar) para que tus servicios aparezcan.';
         }
         if ($p->tipo === 'negocio' && ! $p->verificado) {
@@ -94,7 +95,7 @@ class Servicios
     public static function guardar(User $u, ?int $id, array $e): array
     {
         $p = Perfiles::fila($u->id);
-        if (! $p || $p->modo !== 'profesional' || ! $p->oficio || ! $p->rubro || ! $p->place_id) {
+        if (! Perfiles::completo($p)) {
             throw new ErrorUso('Completa y guarda tu perfil de profesional (oficio, rubro y lugar) para publicar servicios.', 409, [], ['perfil' => 'profesional']);
         }
         $actual = $id === null ? null : self::propio($u, $id);
@@ -172,8 +173,9 @@ class Servicios
 
     /**
      * Búsqueda por cercanía (sección 4 del plan). Parámetros: lugar (si no, el del perfil), radio (km; 0: sin límite),
-     * rubro, modalidad (aDistancia, aDomicilio, enLocal), q (texto), orden (distancia, calificacion, precio-asc,
-     * precio-desc, recientes) y pagina. Cada servicio dice por qué aparece (cercania.como):
+     * rubro, modalidad (aDistancia, aDomicilio, enLocal), q (texto), orden (recomendados, distancia, calificacion,
+     * precio-asc, precio-desc, recientes) y pagina. «Recomendados»: la zona y, dentro de ella, el saldo de quien ofrece
+     * (Cercania::recomendado). Cada servicio dice por qué aparece (cercania.como):
      *  - a distancia: quien lo ofrece es del mismo país;
      *  - a domicilio: el lugar está dentro del radio de atención de quien lo ofrece (0: todo el país);
      *  - en su local: el local está dentro del radio de la búsqueda.
@@ -189,7 +191,7 @@ class Servicios
         $o = Cercania::origen($u ? Perfiles::fila($u->id) : null, $q['lugar'] ?? null);
         $radio = (int) ($q['radio'] ?? $r['defecto']);
         $modalidad = $q['modalidad'] ?? null;
-        $orden = $q['orden'] ?? 'distancia';
+        $orden = $q['orden'] ?? 'recomendados';
 
         $consulta = self::visibles()
             ->when($u, fn ($c) => $c->where('s.user_id', '!=', $u->id))
@@ -210,7 +212,7 @@ class Servicios
         }
         $lista = [];
         foreach ($consulta->orderByDesc('s.id')->limit(self::MAX_CANDIDATOS)->get(self::COLUMNAS) as $s) {
-            $c = self::cercania($s, $o);
+            $c = Cercania::hasta($s, $o);
             $como = self::como($s, $c, $radio, $modalidad);
             if ($como) {
                 $lista[] = ['s' => $s, 'c' => $c === null ? null : [...$c, 'como' => $como]];
@@ -218,7 +220,10 @@ class Servicios
         }
 
         $calificaciones = $orden === 'calificacion' ? Resenas::resumenes(array_map(fn ($x) => (int) $x['s']->user_id, $lista), 'profesional') : [];
-        $cerca = fn ($x) => $x['c'] === null ? 0 : (array_intersect($x['c']['como'], ['aDomicilio', 'enLocal']) ? $x['c']['km'] : 20000 + $x['c']['km']);
+        $presencial = fn ($x) => $x['c'] === null || array_intersect($x['c']['como'], ['aDomicilio', 'enLocal']);
+        $cerca = fn ($x) => $x['c'] === null ? 0 : ($presencial($x) ? $x['c']['km'] : 20000 + $x['c']['km']);
+        $saldos = $orden === 'recomendados' ? Saldo::disponibles(array_map(fn ($x) => (int) $x['s']->cuenta_id, $lista)) : [];
+        $recomendado = fn ($x) => Cercania::recomendado($x['c'], $saldos[(int) $x['s']->cuenta_id] ?? 0, (bool) $x['s']->verificado, ! $presencial($x));
         $precio = fn ($x, $vacio) => $x['s']->precio === null ? $vacio : (float) $x['s']->precio;
         $comparar = match ($orden) {
             'calificacion' => fn ($a, $b) => ($calificaciones[(int) $b['s']->user_id]['promedio'] ?? -1) <=> ($calificaciones[(int) $a['s']->user_id]['promedio'] ?? -1)
@@ -226,7 +231,8 @@ class Servicios
             'precio-asc' => fn ($a, $b) => $precio($a, 1e9) <=> $precio($b, 1e9) ?: $cerca($a) <=> $cerca($b),
             'precio-desc' => fn ($a, $b) => $precio($b, -1) <=> $precio($a, -1) ?: $cerca($a) <=> $cerca($b),
             'recientes' => fn ($a, $b) => 0,
-            default => fn ($a, $b) => $cerca($a) <=> $cerca($b) ?: (int) $b['s']->verificado <=> (int) $a['s']->verificado,
+            'distancia' => fn ($a, $b) => $cerca($a) <=> $cerca($b) ?: (int) $b['s']->verificado <=> (int) $a['s']->verificado,
+            default => fn ($a, $b) => $recomendado($a) <=> $recomendado($b),
         };
         usort($lista, fn ($a, $b) => $comparar($a, $b) ?: $b['s']->id <=> $a['s']->id);
 
@@ -239,19 +245,6 @@ class Servicios
             'servicios' => array_map(fn ($x) => self::formato($x['s'], $x['c'], $calificaciones[(int) $x['s']->user_id] ?? null, false), $parte),
             'total' => count($lista), 'pagina' => $pagina, 'porPagina' => $porPagina,
         ];
-    }
-
-    /** La cercanía hasta el centro del lugar de quien ofrece (franja, km, minutos y texto), como un trabajo presencial ahí. */
-    private static function cercania(object $s, ?array $o): ?array
-    {
-        if (! $o) {
-            return null;
-        }
-        $c = Cercania::de((object) ['modalidad' => 'presencial', 'lat' => $s->centro_lat, 'lng' => $s->centro_lng, 'nivel' => $s->nivel,
-            'place_id' => $s->place_id, 'clave_distrito' => $s->clave_distrito, 'provincia_id' => $s->provincia_id,
-            'region_id' => $s->region_id, 'pais' => $s->pais, 'area_id' => $s->place_id], $o);
-        unset($c['rumbo'], $c['enArea']);
-        return $c;
     }
 
     /** Las modalidades por las que el servicio le sirve a quien busca (vacía: no aparece). Sin lugar, todas las que ofrece. */
@@ -291,7 +284,7 @@ class Servicios
             throw new ErrorUso('Este servicio ya no está disponible', 404);
         }
         $o = $mio ? null : Cercania::origen($u ? Perfiles::fila($u->id) : null, $lugar);
-        $c = self::cercania($s, $o);
+        $c = Cercania::hasta($s, $o);
         $f = self::formato($s, $c === null ? null : [...$c, 'como' => self::como($s, $c, 0, null)], Resenas::resumen((int) $s->user_id, 'profesional'), $mio);
         $f['proveedor'] += [
             'horario' => $s->horario, 'radioKm' => (int) $s->radio_km, 'miembroDesde' => Fechas::iso($s->miembro_desde),
@@ -376,24 +369,13 @@ class Servicios
         $unidad = collect(Catalogo::datos()['unidadesServicio'])->firstWhere('id', $s->unidad);
         $forma = $s->precio === null ? 'convenir' : ($unidad['forma'] ?? 'fijo');
         $remoto = $modalidad === 'aDistancia';
-        $alcance = $remoto ? 'pais' : 'distrito';
-        Conversaciones::limiteDiario($u);
         $cliente = Validar::nombreCorto($u->name);
-        $r = DB::transaction(function () use ($u, $s, $texto, $remoto, $forma, $v, $ubicacion, $alcance, $proveedor, $modalidad, $direccion, $cliente) {
-            $tid = DB::table('trabajos')->insertGetId([
-                'user_id' => $u->id, 'titulo' => mb_substr($s->titulo, 0, 100), 'descripcion' => $texto, 'rubro' => $s->rubro, 'tipo' => 'ocasional',
-                'modalidad' => $remoto ? 'remoto' : 'presencial', 'presupuesto' => $s->precio, 'forma_pago' => $forma,
-                'urgencia' => $v['urgencia'] ?? 'semana', 'fecha' => $v['fecha'] ?? null, ...Geo::columnas($ubicacion),
-                'alcance' => $alcance, 'area_id' => Geo::ancestro($ubicacion['placeId'], $alcance)->id,
-                'alcance_texto' => mb_substr("Solicitud a {$proveedor}", 0, 200),
-                'direccion' => $modalidad === 'aDomicilio' ? $direccion : null, 'direccion_visible' => 'acuerdo',
-                'estado' => 'publicado', 'privado' => true, 'servicio_id' => $s->id, 'dirigido_a' => $s->user_id,
-                'created_at' => now(), 'updated_at' => now(),
-            ]);
-            return Conversaciones::abrirSolicitud(DB::table('trabajos')->find($tid), $u, (int) $s->user_id,
-                "{$cliente} solicitó el servicio «{$s->titulo}» (".self::NOMBRES[$modalidad].').', $texto,
-                "🛎️ {$cliente} solicitó tu servicio «{$s->titulo}»");
-        });
+        $r = Conversaciones::abrirSolicitud($u, (int) $s->user_id, $proveedor, [
+            'titulo' => mb_substr($s->titulo, 0, 100), 'rubro' => $s->rubro, 'modalidad' => $remoto ? 'remoto' : 'presencial',
+            'presupuesto' => $s->precio, 'forma_pago' => $forma, 'urgencia' => $v['urgencia'] ?? 'semana', 'fecha' => $v['fecha'] ?? null,
+            'direccion' => $modalidad === 'aDomicilio' ? $direccion : null, 'servicio_id' => $s->id,
+        ], $ubicacion, $remoto ? 'pais' : 'distrito', "{$cliente} solicitó el servicio «{$s->titulo}» (".self::NOMBRES[$modalidad].').', $texto,
+            "🛎️ {$cliente} solicitó tu servicio «{$s->titulo}»");
         if ($adjunto) {
             Conversaciones::adjuntar($u, $r['id'], $adjunto[0], $adjunto[1]);
         }

@@ -1,7 +1,7 @@
--- AutograFlow + Cachuelo - instalación nueva de producción, 23 de diciembre de 2026.
+-- AutograFlow + Cachuelo - instalación nueva de producción, 30 de diciembre de 2026.
 -- Importar SOLO en una base VACÍA de MySQL/MariaDB seleccionada en phpMyAdmin.
 -- Después importa deploy/lugares-de-cachuelo.sql.gz: el catálogo de lugares de Cachuelo no va aquí.
--- Incluye saldo, Cachuelo (trabajos, portafolio, mensajes, acuerdos, reseñas, notificaciones y reportes), referidos,
+-- Incluye saldo, Cachuelo (trabajos, servicios, portafolio, catálogo, mensajes, acuerdos, reseñas y reportes), referidos,
 -- Libro de Reclamaciones y guía de introducción.
 -- Sin usuarios, contraseñas, documentos, reclamos, pagos ni sesiones locales.
 -- No usar para actualizar una base con datos: ejecutar php artisan migrate --force.
@@ -262,6 +262,15 @@ CREATE TABLE `firmantes` (
   CONSTRAINT `firmantes_documento_id_foreign` FOREIGN KEY (`documento_id`) REFERENCES `documentos` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `imagenes` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `carpeta` varchar(100) NOT NULL,
+  `datos` longtext NOT NULL,
+  `bytes` int(10) unsigned NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `job_batches` (
   `id` varchar(255) NOT NULL,
   `name` varchar(255) NOT NULL,
@@ -436,8 +445,18 @@ CREATE TABLE `perfiles_cachuelo` (
   `verificado` tinyint(1) NOT NULL DEFAULT 0,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `tipo` varchar(10) NOT NULL DEFAULT 'persona',
+  `nombre_negocio` varchar(100) DEFAULT NULL,
+  `ruc` varchar(11) DEFAULT NULL,
+  `horario` varchar(200) DEFAULT NULL,
+  `verificacion` varchar(10) DEFAULT NULL,
+  `verificacion_detalle` text DEFAULT NULL,
+  `verificacion_nota` varchar(300) DEFAULT NULL,
+  `verificacion_pedida_en` timestamp NULL DEFAULT NULL,
+  `verificado_en` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`user_id`),
   KEY `perfiles_cachuelo_modo_pais_lat_lng_index` (`modo`,`pais`,`lat`,`lng`),
+  KEY `perfiles_cachuelo_verificacion_index` (`verificacion`),
   CONSTRAINT `perfiles_cachuelo_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -588,6 +607,30 @@ CREATE TABLE `resenas` (
   CONSTRAINT `resenas_trabajo_id_foreign` FOREIGN KEY (`trabajo_id`) REFERENCES `trabajos` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `servicios` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `titulo` varchar(100) NOT NULL,
+  `descripcion` text NOT NULL,
+  `rubro` varchar(20) NOT NULL,
+  `precio` decimal(10,2) DEFAULT NULL,
+  `precio_desde` tinyint(1) NOT NULL DEFAULT 0,
+  `unidad` varchar(12) NOT NULL DEFAULT 'servicio',
+  `a_distancia` tinyint(1) NOT NULL DEFAULT 0,
+  `a_domicilio` tinyint(1) NOT NULL DEFAULT 0,
+  `en_local` tinyint(1) NOT NULL DEFAULT 0,
+  `tiempo` varchar(80) DEFAULT NULL,
+  `requisitos` text DEFAULT NULL,
+  `estado` varchar(10) NOT NULL DEFAULT 'activo',
+  `orden` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `servicios_user_id_estado_index` (`user_id`,`estado`),
+  KEY `servicios_estado_rubro_index` (`estado`,`rubro`),
+  CONSTRAINT `servicios_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `sessions` (
   `id` varchar(255) NOT NULL,
   `user_id` bigint(20) unsigned DEFAULT NULL,
@@ -686,11 +729,19 @@ CREATE TABLE `trabajos` (
   `cerrado_en` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `privado` tinyint(1) NOT NULL DEFAULT 0,
+  `servicio_id` bigint(20) unsigned DEFAULT NULL,
+  `dirigido_a` bigint(20) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `trabajos_estado_lat_lng_index` (`estado`,`lat`,`lng`),
   KEY `trabajos_estado_area_id_index` (`estado`,`area_id`),
   KEY `trabajos_estado_modalidad_index` (`estado`,`modalidad`),
   KEY `trabajos_user_id_estado_index` (`user_id`,`estado`),
+  KEY `trabajos_servicio_id_foreign` (`servicio_id`),
+  KEY `trabajos_dirigido_a_foreign` (`dirigido_a`),
+  KEY `trabajos_user_id_servicio_id_index` (`user_id`,`servicio_id`),
+  CONSTRAINT `trabajos_dirigido_a_foreign` FOREIGN KEY (`dirigido_a`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `trabajos_servicio_id_foreign` FOREIGN KEY (`servicio_id`) REFERENCES `servicios` (`id`) ON DELETE SET NULL,
   CONSTRAINT `trabajos_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -727,6 +778,34 @@ CREATE TABLE `users` (
   CONSTRAINT `users_cuenta_id_foreign` FOREIGN KEY (`cuenta_id`) REFERENCES `cuentas` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `vitrina` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `tipo` varchar(10) NOT NULL DEFAULT 'producto',
+  `titulo` varchar(100) NOT NULL,
+  `descripcion` text NOT NULL,
+  `precio` decimal(10,2) DEFAULT NULL,
+  `precio_desde` tinyint(1) NOT NULL DEFAULT 0,
+  `orden` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `vitrina_user_id_orden_index` (`user_id`,`orden`),
+  CONSTRAINT `vitrina_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `vitrina_fotos` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `articulo_id` bigint(20) unsigned NOT NULL,
+  `imagen` varchar(300) NOT NULL,
+  `orden` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `vitrina_fotos_articulo_id_orden_index` (`articulo_id`,`orden`),
+  CONSTRAINT `vitrina_fotos_articulo_id_foreign` FOREIGN KEY (`articulo_id`) REFERENCES `vitrina` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Registro técnico de migraciones: evita volver a ejecutar cambios ya incluidos.
 INSERT INTO `migrations` (`migration`, `batch`) VALUES ('0001_01_01_000000_create_users_table', 1);
 INSERT INTO `migrations` (`migration`, `batch`) VALUES ('0001_01_01_000001_create_cache_table', 1);
@@ -754,6 +833,8 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_12_22_000003_porta
 INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_12_22_000004_mensajes_y_acuerdos_de_cachuelo', 1);
 INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_12_22_000005_ciclo_resenas_notificaciones_y_reportes', 1);
 INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_12_23_000001_quitar_columnas_de_los_planes', 1);
+INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_12_23_000002_servicios_de_cachuelo', 1);
+INSERT INTO `migrations` (`migration`, `batch`) VALUES ('2026_12_30_000001_catalogo_del_perfil_y_fotos', 1);
 
 -- Contador inicial obligatorio para la numeración del Libro de Reclamaciones.
 INSERT INTO `reclamacion_secuencia` (`id`, `valor`) VALUES (1, 0);

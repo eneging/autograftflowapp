@@ -33,11 +33,21 @@
     { "id": "mes", "nombre": "al mes", "forma": "mes" }
   ],
   "ordenServicios": [
+    { "id": "recomendados", "nombre": "✦ Recomendados" },
     { "id": "distancia", "nombre": "Más cercanos" },
     { "id": "calificacion", "nombre": "Mejor calificados" },
     { "id": "precio-asc", "nombre": "Menor precio" },
     { "id": "precio-desc", "nombre": "Mayor precio" },
     { "id": "recientes", "nombre": "Más recientes" }
+  ],
+  "ordenProfesionales": [
+    { "id": "recomendados", "nombre": "✦ Recomendados" },
+    { "id": "distancia", "nombre": "Más cercanos" },
+    { "id": "calificacion", "nombre": "Mejor calificados" }
+  ],
+  "tiposArticulo": [
+    { "id": "producto", "nombre": "Producto", "icono": "📦" },
+    { "id": "servicio", "nombre": "Servicio", "icono": "🛠️" }
   ],
   "serviciosSugeridos": {
     "tramites": ["Legalización de firmas", "Copia legalizada", "Carta notarial", "Autorización de viaje de menores", "Poder fuera de registro", "Escritura pública", "Constitución de empresa", "Testamento", "Consulta y cotización en línea", "Revisión y redacción de minutas"],
@@ -105,6 +115,7 @@
     "horasEsperaSaldo": 24,
     "diasConfirmarEntrega": 7, "diasParaResenar": 14, "resena": 500, "respuestaResena": 500, "etiquetasPorResena": 4,
     "reportesPorDia": 10, "detalleReporte": 1000, "motivoCancelar": 200, "alertasPorTrabajo": 100,
+    "muestraSinCuenta": 6, "articulos": 20, "fotosArticulo": 4, "descripcionArticulo": 800,
     "servicios": 30, "requisitos": 1000, "tiempo": 80, "horario": 200, "nombreNegocio": 100, "detalleVerificacion": 1000
   },
   "llamadas": { "servidor": "https://meet.jit.si", "prefijo": "cachuelo" },

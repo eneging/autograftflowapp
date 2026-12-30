@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { CACHUELO, rubro as datosRubro, type IdRubro, type Servicio, type Trabajo } from "../../../../shared/cachuelo";
+import { CACHUELO, rubro as datosRubro, type IdRubro, type RespuestaFeed, type Servicio } from "../../../../shared/cachuelo";
 import type { Ubicacion } from "../../../../shared/geo";
 import { formatoPrecio, TARIFAS } from "../../../../shared/tarifas";
 import { LogoMarca } from "../../componentes/CargaLogo";
@@ -10,6 +10,7 @@ import { cachuelo } from "../api";
 import { PortadaMarco, type SeccionPortada } from "../Portada";
 import { usarTarifas } from "../Saldo";
 import { usarSesion } from "../sesion";
+import { cuantosCachuelos } from "./anuncios";
 import { TarjetaServicio, TarjetaTrabajo } from "./comun";
 import { SelectorLugar } from "./lugar";
 import "../perfil.css";
@@ -115,14 +116,17 @@ function Contenido() {
   const [lado, setLado] = useState<Lado>("trabajo");
   const [lugar, setLugar] = useState<Ubicacion | null>(null);
   const [rubro, setRubro] = useState<IdRubro | "">("");
-  const [recientes, setRecientes] = useState<Trabajo[] | null>(null);
+  const [feed, setFeed] = useState<Pick<RespuestaFeed, "trabajos" | "total"> | null>(null);
   const [servicios, setServicios] = useState<Servicio[] | null>(null);
   useEffect(() => {
-    cachuelo.feed({ orden: "recientes" }).then((r) => setRecientes(r.trabajos.slice(0, 6))).catch(() => setRecientes([]));
-    cachuelo.servicios({ orden: "recientes" }).then((r) => setServicios(r.servicios.slice(0, 4))).catch(() => setServicios([]));
+    cachuelo.feed().then(setFeed).catch(() => setFeed({ trabajos: [], total: 0 }));
+    cachuelo.servicios().then((r) => setServicios(r.servicios.slice(0, 4))).catch(() => setServicios([]));
   }, []);
   // «/#tarifas» y compañía: lo publicado y los servicios cargan después y empujan las secciones de abajo.
-  usarSaltoInicial(recientes !== null && servicios !== null);
+  usarSaltoInicial(feed !== null && servicios !== null);
+  // Sin cuenta, el servidor manda solo los más recientes y cuántos hay en total.
+  const recientes = feed?.trabajos.slice(0, CACHUELO.limites.muestraSinCuenta);
+  const faltanVer = !!feed && !!recientes && feed.total > recientes.length;
   const c = TARIFAS.comision;
   const bono = formatoPrecio(TARIFAS.bienvenida.monto, moneda);
 
@@ -186,7 +190,11 @@ function Contenido() {
         {!recientes ? <p id="loading">Cargando…</p>
           : !recientes.length ? <p className="cchSub">Sé de los primeros: publica lo que necesitas y aparecerá aquí.</p>
           : <div className="cchLista dos">{recientes.map((t) => <TarjetaTrabajo key={t.id} t={t} compacta razones={false} />)}</div>}
-        <div className="cchMas"><Link className="boton" to="/cachuelos">Ver todos los cachuelos →</Link></div>
+        {faltanVer && <p className="cchSub">Estos son los {recientes.length} más recientes de {cuantosCachuelos(feed.total)}. Con tu cuenta los ves todos: empiezas con {bono} de saldo y mirarlos no lo gasta.</p>}
+        <div className="cchMas">
+          {faltanVer && <Link className="boton primary" to="/registro?volver=/app/explorar">Crear mi cuenta gratis</Link>}
+          <Link className="boton" to="/cachuelos">Buscar por zona y rubro →</Link>
+        </div>
       </section>
 
       <section id="servicios" data-seccion tabIndex={-1} className="cchSeccion" aria-labelledby="cchServicios">
@@ -211,8 +219,8 @@ function Contenido() {
             <h3>🛠️ Si trabajas</h3>
             <ul>
               <li>Elige tu oficio y tu distrito: verás primero los trabajos más cerca.</li>
-              <li>Guarda los que te interesan y compártelos por WhatsApp.</li>
-              <li>Arma tu perfil con fotos de trabajos que hiciste.</li>
+              <li>Con saldo en tu cuenta los ves todos y les escribes a los clientes. Empiezas con {bono} de regalo.</li>
+              <li>Arma tu perfil con fotos de tus trabajos y un catálogo de lo que ofreces.</li>
               <li>Solo pagas una pequeña comisión cuando cierras un trabajo.</li>
             </ul>
             <Link className="boton primary" to="/registro?volver=/app">Empezar a buscar cachuelos</Link>
@@ -253,12 +261,12 @@ function Contenido() {
 
       <section id="tarifas" data-seccion tabIndex={-1} className="cchSeccion" aria-labelledby="cchPrecio">
         <h2 id="cchPrecio">Sin planes ni mensualidades</h2>
-        <p className="cchSub">Tu cuenta funciona con saldo: lo recargas cuando quieres y se gasta poco a poco. El saldo recargado no vence.</p>
+        <p className="cchSub">Tu cuenta funciona con saldo: lo recargas cuando quieres y lo que recargas no vence. Si buscas cachuelos, los ves con saldo en tu cuenta, y mirarlos no lo gasta.</p>
         <div className="cchPrecios">
           <div>
             <span className="cchTenue small">Registrarte</span>
             <span className="cchCifra">Gratis</span>
-            <p>Y te regalamos {bono} de saldo para probar las herramientas.</p>
+            <p>Y te regalamos {bono} de saldo: con eso ya ves los cachuelos y pruebas las herramientas.</p>
           </div>
           <div>
             <span className="cchTenue small">Publicar y contactar</span>
@@ -278,9 +286,11 @@ function Contenido() {
         <h2 id="cchPreguntas">Preguntas frecuentes</h2>
         <div className="cchFaq">
           <details><summary>¿Cuánto cuesta publicar un trabajo?</summary><p>Nada. Publicar, recibir mensajes y elegir a quién contratar es gratis para quien necesita el servicio.</p></details>
-          <details><summary>¿Cuándo se cobra la comisión?</summary><p>Solo cuando un profesional cierra un acuerdo de trabajo en Cachuelo: se descuenta el {c.porcentaje} % del precio acordado de su saldo (mínimo {formatoPrecio(c.minimo, moneda)}, máximo {formatoPrecio(c.maximo, moneda)}). Buscar, guardar y conversar no cuesta nada.</p></details>
+          <details><summary>¿Cuándo se cobra la comisión?</summary><p>Solo cuando un profesional cierra un acuerdo de trabajo en Cachuelo: se descuenta el {c.porcentaje} % del precio acordado de su saldo (mínimo {formatoPrecio(c.minimo, moneda)}, máximo {formatoPrecio(c.maximo, moneda)}). Ver los anuncios, guardarlos y conversar no gasta tu saldo.</p></details>
+          <details><summary>¿Quién puede ver los cachuelos?</summary><p>Sin cuenta ves los {CACHUELO.limites.muestraSinCuenta} más recientes. Con tu cuenta y saldo, recargado o de regalo, los ves todos, te llegan avisos y les escribes a los clientes. Si te quedas sin saldo, tus conversaciones, tus servicios y tu perfil siguen funcionando.</p></details>
+          <details><summary>¿Por qué algunos profesionales salen antes que otros?</summary><p>En «Recomendados» van primero los de tu zona y, dentro de cada zona, quienes tienen más saldo en su cuenta. Nadie ve el saldo de los demás. También puedes ordenar por cercanía o por calificación.</p></details>
           <details><summary>¿Los demás ven dónde vivo?</summary><p>No. Las distancias se calculan entre los centros de los distritos, nunca con tu ubicación exacta. Tu teléfono no se muestra, y tu dirección solo la ve quien tú decidas.</p></details>
-          <details><summary>¿Cómo funciona el saldo?</summary><p>Lo recargas con Mercado Pago desde {formatoPrecio(TARIFAS.recargas.minimo, moneda)}. Se descuenta solo lo que usa el servidor: por ejemplo, {formatoPrecio(TARIFAS.cobros.envio.monto, moneda)} por enviar un documento a firmar. Organizar PDF, escanear y leer el texto de una foto son gratis.</p></details>
+          <details><summary>¿Cómo funciona el saldo?</summary><p>Lo recargas cuando quieres, desde {formatoPrecio(TARIFAS.recargas.minimo, moneda)}, y no vence. Al crear tu cuenta te regalamos {bono}, que duran {TARIFAS.bienvenida.dias} días. Se descuenta la comisión de cada acuerdo y lo que usa el servidor: por ejemplo, {formatoPrecio(TARIFAS.cobros.envio.monto, moneda)} por enviar un documento a firmar. Organizar PDF, escanear y leer el texto de una foto son gratis.</p></details>
           <details><summary>¿Puedo legalizar un documento sin ir a la notaría?</summary><p>{CACHUELO.avisosRubro.tramites} En «Servicios» ves qué ofrece cada notaría a distancia y puedes enviarle tu documento de AutograFlow al solicitarlo.</p></details>
           <details><summary>¿Cómo ofrezco los servicios de mi negocio?</summary><p>Crea tu cuenta, elige «Como negocio» en tu perfil con el nombre y el RUC, y pide la verificación. Cuando la aprobamos, tus servicios aparecen en las búsquedas. Publicar es gratis: pagas la comisión solo cuando cierras un acuerdo con un cliente.</p></details>
           <details><summary>¿Cómo se paga el trabajo?</summary><p>El pago lo acuerdan directamente el cliente y el profesional (efectivo, transferencia, Yape…). Cachuelo no retiene tu dinero.</p></details>

@@ -24,7 +24,7 @@ Hoy en Cachuelo el cliente publica lo que necesita y los profesionales le escrib
 
 **Quien busca:**
 
-- En **Explorar → Servicios** (también sin cuenta, en «/cachuelos»): filtros de lugar, distancia, rubro, modalidad, texto y orden (más cercanos, mejor calificados, precio, recientes).
+- En **Explorar → Servicios** (también sin cuenta, en «/cachuelos»): filtros de lugar, distancia, rubro, modalidad, texto y orden (recomendados, más cercanos, mejor calificados, precio, recientes). Desde el 2026-12-30 empieza en «Recomendados»: primero la zona y, dentro de ella, quien tiene más saldo (ver [plan-saldo-exposicion-y-catalogo.md](plan-saldo-exposicion-y-catalogo.md)).
 - **Página del servicio** («/s/:id», se comparte por WhatsApp): precio, modalidades, requisitos, tiempo, el negocio con su ✓, calificación, horario y dirección (si atiende en local), y sus otros servicios.
 - **«Solicitar este servicio»**: escribe qué necesita, elige la modalidad (entre las que ofrece), para cuándo, dónde (si es a domicilio), puede adjuntar un documento de AutograFlow y, si el servicio tiene precio fijo, proponerlo de una vez.
 - El perfil público del negocio muestra sus servicios; el inicio del cliente muestra servicios cerca.

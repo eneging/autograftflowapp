@@ -77,7 +77,7 @@ function TitularTarifas({ moneda }: { moneda: string }) {
     <>
       <SimboloCachuelo tam={64} />
       <h1 className="heroTitulo">Usa Cachuelo gratis.<br /><span>Recarga solo si lo necesitas.</span></h1>
-      <p className="heroTexto">Registrarte, publicar y conversar no cuesta nada. Con saldo usas las herramientas de AutograFlow —enviar un documento a firmar cuesta {formatoPrecio(TARIFAS.cobros.envio.monto, moneda)}— y, si trabajas, pagas una comisión del {c.porcentaje} % solo cuando cierras un acuerdo.</p>
+      <p className="heroTexto">Registrarte, publicar lo que necesitas y elegir a quién contratar no cuesta nada. Si buscas cachuelos, los ves con saldo en tu cuenta: mirarlos no lo gasta, y pagas una comisión del {c.porcentaje} % solo cuando cierras un acuerdo. Con el mismo saldo usas las herramientas de AutograFlow: enviar un documento a firmar cuesta {formatoPrecio(TARIFAS.cobros.envio.monto, moneda)}.</p>
     </>
   );
 }
@@ -102,7 +102,7 @@ export function Inicio({ soloTarifas = false }: { soloTarifas?: boolean }) {
       <p className="plansSub">Recarga saldo cuando lo necesites (desde {formatoPrecio(TARIFAS.recargas.minimo, moneda)}) y se descuenta solo lo que usas. Tu saldo recargado no vence.</p>
       <TablaTarifas moneda={moneda} />
       {usuario && !usuario.invitado
-        ? <Recargar moneda={moneda} pagosActivos={pagosActivos} />
+        ? pagosActivos !== undefined && <Recargar moneda={moneda} pagosActivos={pagosActivos} />
         : <div className="row centro"><Link className="boton primary" to="/registro">Crear mi cuenta y recibir {formatoPrecio(TARIFAS.bienvenida.monto, moneda)} →</Link></div>}
     </PortadaMarco>
   );

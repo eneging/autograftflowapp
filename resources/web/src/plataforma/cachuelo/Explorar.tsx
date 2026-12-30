@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import {
-  CACHUELO, MODALIDADES_SERVICIO, type FiltrosFeed, type FiltrosServicios, type IdModalidadServicio, type IdRubro, type OrdenFeed, type OrdenServicios,
-  type RespuestaFeed, type RespuestaProfesionales, type RespuestaServicios, type Servicio, type Trabajo,
+  CACHUELO, MODALIDADES_SERVICIO, type FiltrosFeed, type FiltrosProfesionales, type FiltrosServicios, type IdModalidadServicio, type IdRubro,
+  type OrdenFeed, type OrdenProfesionales, type OrdenServicios, type RespuestaFeed, type RespuestaProfesionales, type RespuestaServicios, type Servicio,
+  type Trabajo,
 } from "../../../../shared/cachuelo";
 import { FRANJAS, ordenFranja, type Franja } from "../../../../shared/geo";
+import { TARIFAS, formatoPrecio, veAnuncios } from "../../../../shared/tarifas";
 import { cachuelo } from "../api";
 import { PortadaMarco } from "../Portada";
+import { usarTarifas } from "../Saldo";
 import { usarSesion } from "../sesion";
+import { NotaOrden, SinSaldo, cuantosCachuelos } from "./anuncios";
 import { AvisoRubro, ChipsRubro, TarjetaProfesional, TarjetaServicio, TarjetaTrabajo, Vacio } from "./comun";
 import { SelectorLugar } from "./lugar";
 import { RADIOS } from "./PerfilCachuelo";
@@ -16,6 +20,7 @@ import "./cachuelo.css";
 
 const ORDENES = CACHUELO.orden.map((o) => o.id) as OrdenFeed[];
 const ORDENES_SERVICIOS = CACHUELO.ordenServicios.map((o) => o.id) as OrdenServicios[];
+const ORDENES_PROFESIONALES = CACHUELO.ordenProfesionales.map((o) => o.id) as OrdenProfesionales[];
 type Ver = "trabajos" | "profesionales" | "servicios";
 
 /** Filtros guardados en la dirección (?lugar=…&radio=…): se pueden compartir y sobreviven al volver atrás. */
@@ -24,9 +29,10 @@ function usarFiltros() {
   const num = (k: string) => (p.get(k) !== null && p.get(k) !== "" && !Number.isNaN(Number(p.get(k))) ? Number(p.get(k)) : undefined);
   const bool = (k: string) => (p.get(k) === "1" ? true : p.get(k) === "0" ? false : undefined);
   const rubro = CACHUELO.rubros.some((r) => r.id === p.get("rubro")) ? (p.get("rubro") as IdRubro) : undefined;
-  const orden = ORDENES.includes(p.get("orden") as OrdenFeed) ? (p.get("orden") as OrdenFeed) : undefined;
+  // Cada pestaña tiene sus órdenes: el que no es suyo se ignora.
+  const orden = <O extends string>(validos: readonly O[]) => validos.find((o) => o === p.get("orden"));
   const filtros: FiltrosFeed = {
-    lugar: p.get("lugar") || undefined, radio: num("radio"), remotos: bool("remotos"), rubro, q: p.get("q") || undefined, orden,
+    lugar: p.get("lugar") || undefined, radio: num("radio"), remotos: bool("remotos"), rubro, q: p.get("q") || undefined, orden: orden(ORDENES),
     guardados: bool("guardados") || undefined,
   };
   const cambiar = (x: Record<string, string | number | boolean | undefined | null>) => {
@@ -38,12 +44,11 @@ function usarFiltros() {
     setP(n, { replace: true });
   };
   const modalidad = MODALIDADES_SERVICIO.includes(p.get("modalidad") as IdModalidadServicio) ? (p.get("modalidad") as IdModalidadServicio) : undefined;
-  const servicios: FiltrosServicios = {
-    lugar: filtros.lugar, radio: filtros.radio, rubro, q: filtros.q, modalidad,
-    orden: ORDENES_SERVICIOS.includes(p.get("orden") as OrdenServicios) ? (p.get("orden") as OrdenServicios) : undefined,
-  };
+  const enComun = { lugar: filtros.lugar, radio: filtros.radio, rubro, q: filtros.q };
+  const servicios: FiltrosServicios = { ...enComun, modalidad, orden: orden(ORDENES_SERVICIOS) };
+  const profesionales: FiltrosProfesionales = { ...enComun, orden: orden(ORDENES_PROFESIONALES) };
   const ver: Ver = p.get("ver") === "profesionales" ? "profesionales" : p.get("ver") === "servicios" ? "servicios" : "trabajos";
-  return { filtros, servicios, ver, cambiar, clave: p.toString() };
+  return { filtros, servicios, profesionales, ver, cambiar };
 }
 
 /** «/app/explorar» (con sesión) y «/cachuelos» (para todos): trabajos cerca, servicios y profesionales (con sesión). */
@@ -57,13 +62,13 @@ export function Explorar({ publico = false }: { publico?: boolean }) {
 }
 
 const CABEZAS: Record<Ver, [string, string]> = {
-  trabajos: ["Cachuelos cerca de ti", "Trabajos publicados por personas de tu zona, del más cercano al más lejano."],
+  trabajos: ["Cachuelos cerca de ti", "Trabajos publicados por personas de tu zona."],
   servicios: ["Servicios cerca de ti", "Notarías, talleres, limpieza, belleza y más: personas y negocios verificados que atienden en su local, a domicilio o a distancia."],
   profesionales: ["Profesionales cerca", "Personas que ofrecen sus servicios en tu zona."],
 };
 
 function ExplorarPagina({ conSesion }: { conSesion: boolean }) {
-  const { filtros, servicios, ver: pedido, cambiar } = usarFiltros();
+  const { filtros, servicios, profesionales, ver: pedido, cambiar } = usarFiltros();
   // «Profesionales cerca» necesita sesión; sin ella, esa pestaña no está.
   const ver: Ver = pedido === "profesionales" && !conSesion ? "trabajos" : pedido;
   const pestana = (v: Ver, texto: string) => (
@@ -88,7 +93,7 @@ function ExplorarPagina({ conSesion }: { conSesion: boolean }) {
         {pestana("servicios", "🏪 Servicios")}
         {conSesion && pestana("profesionales", "👷 Profesionales")}
       </div>
-      {ver === "profesionales" ? <ListaProfesionales filtros={filtros} cambiar={cambiar} />
+      {ver === "profesionales" ? <ListaProfesionales filtros={profesionales} cambiar={cambiar} />
         : ver === "servicios" ? <ListaServicios filtros={servicios} cambiar={cambiar} conSesion={conSesion} />
         : <ListaTrabajos filtros={filtros} cambiar={cambiar} conSesion={conSesion} />}
     </div>
@@ -115,9 +120,11 @@ function Buscar({ valor, alCambiar, placeholder }: { valor: string; alCambiar: (
   );
 }
 
+/** Los filtros de los trabajos y de los profesionales. Sin sesión, los trabajos son una muestra: no se ordenan ni hay guardados. */
 function Filtros({ filtros, cambiar, origen, trabajos, conSesion }: {
-  filtros: FiltrosFeed; cambiar: Cambiar; origen: RespuestaFeed["origen"] | null; trabajos: boolean; conSesion: boolean;
+  filtros: Omit<FiltrosFeed, "orden"> & { orden?: string }; cambiar: Cambiar; origen: RespuestaFeed["origen"] | null; trabajos: boolean; conSesion: boolean;
 }) {
+  const ordenes = trabajos ? CACHUELO.orden : CACHUELO.ordenProfesionales;
   const placeId = filtros.lugar ?? origen?.placeId ?? null;
   const radio = filtros.radio ?? origen?.radioKm ?? CACHUELO.radio.defecto;
   const remotos = filtros.remotos ?? origen?.remotos ?? true;
@@ -130,9 +137,9 @@ function Filtros({ filtros, cambiar, origen, trabajos, conSesion }: {
       </div>
       <div className="cchFiltrosFila">
         <Buscar valor={filtros.q ?? ""} alCambiar={(q) => cambiar({ q })} placeholder={trabajos ? "Buscar: gasfitero, clases, pintura…" : "Buscar por oficio o habilidad…"} />
-        {trabajos && (
-          <select value={filtros.orden ?? "prioridad"} onChange={(e) => cambiar({ orden: e.target.value === "prioridad" ? undefined : e.target.value })} aria-label="Ordenar">
-            {CACHUELO.orden.map((o) => <option key={o.id} value={o.id}>{o.nombre}</option>)}
+        {conSesion && (
+          <select value={filtros.orden ?? ordenes[0].id} onChange={(e) => cambiar({ orden: e.target.value === ordenes[0].id ? undefined : e.target.value })} aria-label="Ordenar">
+            {ordenes.map((o) => <option key={o.id} value={o.id}>{o.nombre}</option>)}
           </select>
         )}
       </div>
@@ -168,16 +175,26 @@ function porFranja(lista: Trabajo[]): [Franja, Trabajo[]][] {
   return [...grupos.entries()].sort((a, b) => ordenFranja(a[0]) - ordenFranja(b[0]));
 }
 
+/**
+ * Los anuncios de trabajo. Se ven todos solo con saldo en la cuenta: sin saldo, en su lugar está cuántos hay y cómo verlos;
+ * sin cuenta, una muestra de los más recientes y la invitación a crearla.
+ */
 function ListaTrabajos({ filtros, cambiar, conSesion }: { filtros: FiltrosFeed; cambiar: Cambiar; conSesion: boolean }) {
+  const { usuario } = usarSesion();
+  const { moneda } = usarTarifas();
+  // Lo que ya se sabe del saldo, mientras responde el servidor: evita mostrar los filtros un instante a quien no los verá.
+  const sinSaldo = conSesion && !veAnuncios(usuario?.saldo ?? 0);
   const [res, setRes] = useState<RespuestaFeed | null>(null);
   const [trabajos, setTrabajos] = useState<Trabajo[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
-  const clave = JSON.stringify(filtros);
+  // Sin saldo no hay filtros a la vista: se cuentan todos los de su zona.
+  const pedido: FiltrosFeed = sinSaldo ? { lugar: filtros.lugar, radio: filtros.radio } : filtros;
+  const clave = JSON.stringify(pedido);
   useEffect(() => {
     let vivo = true;
     setCargando(true); setError("");
-    cachuelo.feed(filtros).then((r) => { if (vivo) { setRes(r); setTrabajos(r.trabajos); } })
+    cachuelo.feed(pedido).then((r) => { if (vivo) { setRes(r); setTrabajos(r.trabajos); } })
       .catch((e) => vivo && setError((e as Error).message)).finally(() => vivo && setCargando(false));
     return () => { vivo = false; };
   }, [clave]);
@@ -192,9 +209,18 @@ function ListaTrabajos({ filtros, cambiar, conSesion }: { filtros: FiltrosFeed; 
     finally { setCargando(false); }
   }
   const orden = filtros.orden ?? "prioridad";
-  const agrupar = (orden === "prioridad" || orden === "distancia") && !!res?.origen.placeId && trabajos.every((t) => t.cercania);
+  const muestra = res?.bloqueo === "cuenta";
+  const agrupar = !muestra && (orden === "prioridad" || orden === "distancia") && !!res?.origen.placeId && trabajos.every((t) => t.cercania);
   const grupos = useMemo(() => (agrupar ? porFranja(trabajos) : []), [agrupar, trabajos]);
   const radio = res?.origen.radioKm ?? 0;
+
+  if (res ? res.bloqueo === "saldo" : sinSaldo) {
+    if (error) return <div className="afAlerta" role="alert">{error}</div>;
+    if (!res) return <p id="loading">Buscando cachuelos…</p>;
+    const lugar = res.origen.lugarTexto ? ` cerca de ${res.origen.lugarTexto}` : "";
+    const lejos = res.ocultosPorRadio > 0 ? ` (y ${res.ocultosPorRadio} más lejos)` : "";
+    return <SinSaldo titulo={res.total + res.ocultosPorRadio > 0 ? `Hay ${cuantosCachuelos(res.total)}${lugar}${lejos}` : "Aquí aparecen los cachuelos de tu zona"} />;
+  }
 
   return (
     <>
@@ -203,7 +229,8 @@ function ListaTrabajos({ filtros, cambiar, conSesion }: { filtros: FiltrosFeed; 
       {res && (
         <div className="cchResumen" aria-live="polite">
           <span>{res.total === 0 ? "Sin resultados" : `${res.total} ${res.total === 1 ? "trabajo" : "trabajos"}`}{res.origen.lugarTexto ? ` cerca de ${res.origen.lugarTexto}` : ""}{radio > 0 && res.origen.placeId ? ` · hasta ${radio} km` : ""}</span>
-          {!res.origen.placeId && <span>· Elige un lugar para ver primero lo más cercano.</span>}
+          {muestra ? trabajos.length < res.total && <span>· Estos son los {trabajos.length} más recientes.</span>
+            : !res.origen.placeId && <span>· Elige un lugar para ver primero lo más cercano.</span>}
         </div>
       )}
       {res && res.ocultosPorRadio > 0 && (
@@ -226,30 +253,34 @@ function ListaTrabajos({ filtros, cambiar, conSesion }: { filtros: FiltrosFeed; 
               </section>
             ))
             : <div className="cchLista">{trabajos.map((t) => <TarjetaTrabajo key={t.id} t={t} />)}</div>}
-      {res && trabajos.length < res.total && (
+      {res && !muestra && trabajos.length < res.total && (
         <div className="cchMas"><button type="button" disabled={cargando} onClick={masPagina}>{cargando ? "Cargando…" : `Cargar más (${res.total - trabajos.length})`}</button></div>
       )}
-      {!conSesion && res && (
-        <div className="cchOcultos">
-          <span>Crea tu cuenta gratis para guardar trabajos, publicar lo que necesitas y ver primero lo que está cerca de ti.</span>
-          <Link className="boton botonChico primary" to="/registro?volver=/app">Crear mi cuenta</Link>
+      {res && muestra && (
+        <div className="cchVacio cchMuestra">
+          <strong>{trabajos.length < res.total ? `Estás viendo ${trabajos.length} de ${cuantosCachuelos(res.total)}` : trabajos.length ? "¿Te interesa alguno?" : "¿Buscas cachuelos?"}</strong>
+          <p>
+            Crea tu cuenta gratis para ver todos los cachuelos y escribirles a los clientes. Empiezas con {formatoPrecio(TARIFAS.bienvenida.monto, moneda)} de
+            saldo de regalo, y mirar no lo gasta.
+          </p>
+          <Link className="boton primary" to="/registro?volver=/app/explorar">Crear mi cuenta gratis</Link>
+          <Link className="enlace small" to="/ingresar?volver=/app/explorar">Ya tengo cuenta</Link>
         </div>
       )}
     </>
   );
 }
 
-function ListaProfesionales({ filtros, cambiar }: { filtros: FiltrosFeed; cambiar: Cambiar }) {
+function ListaProfesionales({ filtros, cambiar }: { filtros: FiltrosProfesionales; cambiar: Cambiar }) {
   const [res, setRes] = useState<RespuestaProfesionales | null>(null);
   const [lista, setLista] = useState<RespuestaProfesionales["profesionales"]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
-  const consulta = { lugar: filtros.lugar, radio: filtros.radio, rubro: filtros.rubro, q: filtros.q };
-  const clave = JSON.stringify(consulta);
+  const clave = JSON.stringify(filtros);
   useEffect(() => {
     let vivo = true;
     setCargando(true); setError("");
-    cachuelo.profesionales(consulta).then((r) => { if (vivo) { setRes(r); setLista(r.profesionales); } })
+    cachuelo.profesionales(filtros).then((r) => { if (vivo) { setRes(r); setLista(r.profesionales); } })
       .catch((e) => vivo && setError((e as Error).message)).finally(() => vivo && setCargando(false));
     return () => { vivo = false; };
   }, [clave]);
@@ -257,7 +288,7 @@ function ListaProfesionales({ filtros, cambiar }: { filtros: FiltrosFeed; cambia
     if (!res) return;
     setCargando(true);
     try {
-      const r = await cachuelo.profesionales({ ...consulta, pagina: res.pagina + 1 });
+      const r = await cachuelo.profesionales({ ...filtros, pagina: res.pagina + 1 });
       setRes(r);
       setLista((x) => [...x, ...r.profesionales.filter((p) => !x.some((y) => y.id === p.id))]);
     } catch (e) { setError((e as Error).message); }
@@ -268,6 +299,7 @@ function ListaProfesionales({ filtros, cambiar }: { filtros: FiltrosFeed; cambia
       <Filtros filtros={filtros} cambiar={cambiar} origen={res?.origen ?? null} trabajos={false} conSesion />
       {error && <div className="afAlerta" role="alert">{error}</div>}
       {res && <div className="cchResumen" aria-live="polite">{res.total === 0 ? "Sin resultados" : `${res.total} ${res.total === 1 ? "profesional" : "profesionales"}`}{res.origen.lugarTexto ? ` cerca de ${res.origen.lugarTexto}` : ""}</div>}
+      {lista.length > 1 && res && !filtros.orden && <NotaOrden conLugar={!!res.origen.placeId} />}
       {!res && cargando ? <p id="loading">Buscando profesionales…</p>
         : res && !lista.length
           ? <Vacio icono="👷" gesto="piensa" titulo="No hay profesionales con estos filtros" texto="Prueba con otra distancia u otro rubro. También puedes publicar tu trabajo: lo verán los profesionales de tu zona.">
@@ -318,7 +350,7 @@ function ListaServicios({ filtros, cambiar, conSesion }: { filtros: FiltrosServi
         </div>
         <div className="cchFiltrosFila">
           <Buscar valor={filtros.q ?? ""} alCambiar={(q) => cambiar({ q })} placeholder="Buscar: legalización, cambio de aceite, limpieza…" />
-          <select value={filtros.orden ?? "distancia"} onChange={(e) => cambiar({ orden: e.target.value === "distancia" ? undefined : e.target.value })} aria-label="Ordenar">
+          <select value={filtros.orden ?? "recomendados"} onChange={(e) => cambiar({ orden: e.target.value === "recomendados" ? undefined : e.target.value })} aria-label="Ordenar">
             {CACHUELO.ordenServicios.map((o) => <option key={o.id} value={o.id}>{o.nombre}</option>)}
           </select>
         </div>
@@ -352,6 +384,7 @@ function ListaServicios({ filtros, cambiar, conSesion }: { filtros: FiltrosServi
           {!res.origen.placeId && <span>· Elige un lugar para ver lo que atiende en tu zona.</span>}
         </div>
       )}
+      {lista.length > 1 && res && !filtros.orden && <NotaOrden conLugar={!!res.origen.placeId} />}
       {!res && cargando ? <p id="loading">Buscando servicios…</p>
         : res && !lista.length
           ? <Vacio icono="🏪" gesto="piensa" titulo="No hay servicios con estos filtros"

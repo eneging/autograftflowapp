@@ -2,6 +2,7 @@
 
 namespace App\Servicios;
 
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,9 @@ use Illuminate\Support\Str;
  *  - Cada operación lleva una clave única («envio:12», «pago:7»…): repetirla no cobra ni acredita dos veces.
  *  - Todo se calcula en centavos enteros; la base guarda DECIMAL(10,2).
  *  - Orden de bloqueo: primero la cuenta y después sus bonos (igual en todas las operaciones, para evitar bloqueos cruzados).
+ *
+ * Tener saldo también cuenta sin gastarlo: solo con saldo se ven los anuncios de trabajo de Cachuelo (veAnuncios) y, en cada
+ * zona, quien tiene más sale antes en «Recomendados» (disponibles).
  */
 class Saldo
 {
@@ -72,11 +76,17 @@ class Saldo
         return min(max($monto, self::centavos($c['minimo'])), self::centavos($c['maximo']), $totalCentavos);
     }
 
+    /** Deja en una consulta de «bonos» solo los vigentes con algo por gastar. */
+    private static function vigentes(Builder $q): Builder
+    {
+        return $q->whereNull('anulado_en')->where('restante', '>', 0)
+            ->where(fn ($w) => $w->whereNull('vence_en')->orWhere('vence_en', '>', now()));
+    }
+
     /** Bonos vigentes con algo por gastar, en el orden en que se gastan: el que vence antes primero; los que no vencen, al final. */
     private static function bonosVigentes(int $cuentaId, bool $bloquear = false): Collection
     {
-        $q = DB::table('bonos')->where('cuenta_id', $cuentaId)->whereNull('anulado_en')->where('restante', '>', 0)
-            ->where(fn ($q) => $q->whereNull('vence_en')->orWhere('vence_en', '>', now()))
+        $q = self::vigentes(DB::table('bonos')->where('cuenta_id', $cuentaId))
             ->orderByRaw('vence_en is null')->orderBy('vence_en')->orderBy('id');
         return ($bloquear ? $q->lockForUpdate() : $q)->get();
     }
@@ -92,6 +102,65 @@ class Saldo
         $saldo = self::centavos(DB::table('cuentas')->where('id', $cuentaId)->value('saldo'));
         $bonos = self::sumaBonos(self::bonosVigentes($cuentaId));
         return ['saldo' => $saldo, 'bonos' => $bonos, 'total' => $saldo + $bonos];
+    }
+
+    /**
+     * El total disponible de varias cuentas a la vez, en centavos: [cuenta_id => total]. Es para ordenar «Recomendados»
+     * (Cachuelo\Servicios y Cachuelo\Perfiles): el monto de una cuenta nunca se envía a las demás.
+     */
+    public static function disponibles(array $cuentaIds): array
+    {
+        $totales = [];
+        foreach (array_chunk(array_values(array_unique($cuentaIds)), 500) as $ids) {
+            foreach (DB::table('cuentas')->whereIn('id', $ids)->pluck('saldo', 'id') as $id => $saldo) {
+                $totales[(int) $id] = self::centavos($saldo);
+            }
+            $bonos = self::vigentes(DB::table('bonos')->whereIn('cuenta_id', $ids))->groupBy('cuenta_id')
+                ->selectRaw('cuenta_id, sum(restante) as total')->pluck('total', 'cuenta_id');
+            foreach ($bonos as $id => $total) {
+                $totales[(int) $id] += self::centavos($total);
+            }
+        }
+        return $totales;
+    }
+
+    // ------------------------------------------------------------------ los anuncios de trabajo, solo con saldo
+
+    /** Lo mínimo que hay que tener para ver los anuncios («anuncios» en tarifas.json), en centavos: al menos uno. */
+    private static function minimoAnuncios(): int
+    {
+        return max(1, self::centavos(self::tarifas()['anuncios']['saldoMinimo']));
+    }
+
+    /**
+     * ¿La cuenta tiene saldo para ver los anuncios de trabajo de Cachuelo y escribirles a los clientes? Cuentan lo
+     * recargado y los bonos; tenerlo no lo gasta.
+     */
+    public static function veAnuncios(int $cuentaId): bool
+    {
+        if (self::disponible($cuentaId)['total'] >= self::minimoAnuncios()) {
+            return true;
+        }
+        // Quizá ya terminó la espera de un bono por invitar a alguien.
+        Referidos::acreditar($cuentaId);
+        return self::disponible($cuentaId)['total'] >= self::minimoAnuncios();
+    }
+
+    /** La misma regla en SQL: los ids de las cuentas que ven los anuncios, para un whereIn. */
+    public static function cuentasQueVenAnuncios(): Builder
+    {
+        $bonos = self::vigentes(DB::table('bonos')->selectRaw('sum(restante)')->whereColumn('bonos.cuenta_id', 'cuentas.id'));
+        // En centavos enteros: SQLite compara mal un decimal con un parámetro.
+        return DB::table('cuentas')->select('cuentas.id')->where('cuentas.invitado', false)
+            ->whereRaw("round((cuentas.saldo + coalesce(({$bonos->toSql()}), 0)) * 100) >= ?", [...$bonos->getBindings(), self::minimoAnuncios()]);
+    }
+
+    /** El error de quien quiere escribirle a un cliente sin tener saldo (402, sin un monto que cobrar). */
+    public static function sinSaldoParaAnuncios(): ErrorUso
+    {
+        return new ErrorUso('Para escribirles a los clientes necesitas saldo en tu cuenta. Escribir no lo gasta: recarga y envía tu mensaje.', 402, [], [
+            'saldo' => ['costo' => 0, 'disponible' => 0, 'falta' => 0],
+        ]);
     }
 
     /** Lo que ve el cliente en «Mi saldo», la cabecera y los avisos. */

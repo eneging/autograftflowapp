@@ -14,6 +14,12 @@ use App\Servicios\Geo;
  */
 class Cercania
 {
+    /** Las franjas de la más cercana a la más lejana: la «zona» del orden recomendado de servicios y profesionales. */
+    private const ZONAS = ['distrito' => 0, 'cerca' => 1, 'ciudad' => 2, 'provincia' => 3, 'region' => 4, 'pais' => 5, 'lejos' => 6];
+
+    /** Lo que solo se atiende a distancia va después de lo que está cerca. */
+    private const ZONA_A_DISTANCIA = 7;
+
     /**
      * Desde dónde mira la persona: el lugar de su perfil o el que eligió en la página (?lugar=). null si no hay ninguno.
      * ['placeId', 'lat', 'lng', 'pais', 'areas', 'clave', 'lugarTexto', 'rubro'].
@@ -65,6 +71,33 @@ class Cercania
         return ['franja' => $franja, 'km' => round($km, 1), 'minutos' => Geo::minutosHasta($km),
             'rumbo' => $km < 0.05 ? null : (int) round(Geo::rumbo($o, $punto)) % 360, 'enArea' => in_array($t->area_id, $areas, true),
             'texto' => $mismoDistrito ? 'En tu distrito' : 'A '.Geo::formatoKm($km)];
+    }
+
+    /**
+     * La cercanía hasta el centro del lugar de quien ofrece (franja, km, minutos y texto), como un trabajo presencial ahí.
+     * $p: una fila con el lugar de su perfil y centro_lat y centro_lng (de «lugares»).
+     */
+    public static function hasta(object $p, ?array $o): ?array
+    {
+        if (! $o) {
+            return null;
+        }
+        $c = self::de((object) ['modalidad' => 'presencial', 'lat' => $p->centro_lat, 'lng' => $p->centro_lng, 'nivel' => $p->nivel,
+            'place_id' => $p->place_id, 'clave_distrito' => $p->clave_distrito, 'provincia_id' => $p->provincia_id,
+            'region_id' => $p->region_id, 'pais' => $p->pais, 'area_id' => $p->place_id], $o);
+        unset($c['rumbo'], $c['enArea']);
+        return $c;
+    }
+
+    /**
+     * Orden «Recomendados» de quienes ofrecen: primero la zona (su distrito, hasta 5 km, hasta 15 km, su provincia…) y,
+     * dentro de cada zona, quien tiene más saldo en su cuenta. A igual saldo, el más cercano y después el verificado.
+     * Sin un lugar desde donde mirar, todos están en la misma zona. La página lo explica junto al orden.
+     */
+    public static function recomendado(?array $c, int $saldo, bool $verificado, bool $soloADistancia = false): array
+    {
+        $zona = $soloADistancia ? self::ZONA_A_DISTANCIA : ($c === null ? 0 : self::ZONAS[$c['franja']]);
+        return [$zona, -$saldo, $c['km'] ?? 0, $verificado ? 0 : 1];
     }
 
     /**

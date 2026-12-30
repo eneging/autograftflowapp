@@ -13,6 +13,10 @@ export interface Tarifas {
   cobros: Record<IdCobro, Cobro>;
   firmantesIncluidos: number;
   comision: { porcentaje: number; minimo: number; maximo: number; detalle: string };
+  /** Cuánto saldo (recargado o en bonos) hay que tener para ver los anuncios de trabajo y escribirles a los clientes. No se descuenta. */
+  anuncios: { saldoMinimo: number; detalle: string };
+  /** Lo que da tener saldo en la cuenta, sin gastarlo. */
+  conSaldo: string[];
   gratis: string[];
 }
 
@@ -38,6 +42,9 @@ export function comision(total: number, t: Tarifas = TARIFAS): number {
   const monto = Math.round((c * t.comision.porcentaje) / 100);
   return Math.min(Math.max(monto, centavos(t.comision.minimo)), centavos(t.comision.maximo), c) / 100;
 }
+
+/** ¿Con este saldo se ven los anuncios de trabajo de Cachuelo? Igual que Saldo::veAnuncios. */
+export const veAnuncios = (saldo: number, t: Tarifas = TARIFAS) => centavos(saldo) >= Math.max(1, centavos(t.anuncios.saldoMinimo));
 
 /** Cuántas veces alcanza el saldo para un cobro (0 si el cobro es gratis o no alcanza). */
 export function alcanzaPara(saldo: number, costo: number): number {

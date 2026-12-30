@@ -112,9 +112,10 @@ export function MisServicios() {
             </div>
           )}
           <p className="small cchTenue">
-            {servicios.length} de {L.servicios} servicios · Publicar es gratis. Cuando cierras un acuerdo con un cliente pagas la comisión de Cachuelo con tu saldo,
-            como en cualquier trabajo.
+            {servicios.length} de {L.servicios} servicios · Publicar es gratis. En cada zona salen primero quienes tienen más saldo en su cuenta. Cuando cierras un
+            acuerdo con un cliente pagas la comisión de Cachuelo con tu saldo, como en cualquier trabajo.
           </p>
+          <p className="small cchTenue">¿Quieres mostrar productos o trabajos con fotos? Ponlos en <Link to="/app/perfil#catalogo">tu catálogo</Link>: se ven al entrar a tu perfil.</p>
         </>
       )}
     </div>

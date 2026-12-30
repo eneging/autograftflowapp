@@ -17,6 +17,8 @@ export type Alcance = Nivel;
 export type VisibilidadDireccion = "privada" | "acuerdo" | "publica";
 export type Modo = "profesional" | "cliente";
 export type OrdenFeed = "prioridad" | "distancia" | "recientes" | "precio-desc" | "precio-asc";
+/** recomendados: primero la zona (su distrito, muy cerca, cerca…) y, dentro de cada una, quien tiene más saldo. */
+export type OrdenProfesionales = "recomendados" | "distancia" | "calificacion";
 
 const porId = <T extends { id: string }>(lista: readonly T[], id: string | null | undefined) => lista.find((x) => x.id === id) ?? null;
 export const rubro = (id: string | null | undefined) => porId(catalogo.rubros, id);
@@ -27,6 +29,7 @@ export const tipo = (id: string | null | undefined) => porId(catalogo.tipos, id)
 export const tipoPerfil = (id: string | null | undefined) => porId(catalogo.tiposPerfil, id);
 export const modalidadServicio = (id: string | null | undefined) => porId(catalogo.modalidadesServicio, id);
 export const unidadServicio = (id: string | null | undefined) => porId(catalogo.unidadesServicio, id);
+export const tipoArticulo = (id: string | null | undefined) => porId(catalogo.tiposArticulo, id);
 
 /** «S/ 280 por trabajo» · «S/ 40 por hora» · «A convenir». */
 export function textoPresupuesto(monto: number | null, forma: string, simbolo = "S/") {
@@ -46,6 +49,13 @@ export function textoPrecioServicio(precio: number | null, unidad: string, desde
   const cifra = Number.isInteger(precio) ? String(precio) : precio.toFixed(2);
   const u = unidadServicio(unidad)?.nombre;
   return `${desde ? "Desde " : ""}${simbolo} ${cifra}${u ? ` ${u}` : ""}`;
+}
+
+/** Precio de un producto o servicio del catálogo del perfil: «S/ 25», «Desde S/ 60», «Gratis» o «Consultar precio» (sin precio). */
+export function textoPrecioArticulo(precio: number | null, desde = false, simbolo = "S/") {
+  if (precio == null) return "Consultar precio";
+  if (precio === 0 && !desde) return "Gratis";
+  return `${desde ? "Desde " : ""}${simbolo} ${Number.isInteger(precio) ? String(precio) : precio.toFixed(2)}`;
 }
 
 /** Ubicación que se envía al servidor al guardar el perfil o publicar un trabajo. */
@@ -88,6 +98,22 @@ export interface ProfesionalCercano {
 /** Foto del portafolio de un profesional. */
 export interface FotoPortafolio { id: number; titulo: string | null; url: string; creadoEn: string | null }
 
+// Catálogo del perfil: los productos y servicios que muestra cada profesional. Solo se ve al entrar a su perfil.
+
+export type TipoArticulo = "producto" | "servicio";
+export interface FotoArticulo { id: number; url: string }
+export interface ArticuloCatalogo {
+  id: number; tipo: TipoArticulo; titulo: string; descripcion: string;
+  /** null: a consultar. precioDesde: es el precio mínimo. */
+  precio: number | null; precioDesde: boolean;
+  /** La primera es la portada. */
+  fotos: FotoArticulo[];
+}
+/** Lo que se envía al agregar o editar (al editar, solo lo que cambia). fotos: las que se quedan, en orden; las demás se quitan. */
+export interface DatosArticulo {
+  tipo?: TipoArticulo; titulo?: string; descripcion?: string; precio?: number | null; precioDesde?: boolean; fotos?: number[];
+}
+
 /** Perfil público de un profesional («/p/:id»): sin teléfono, dirección ni coordenadas. */
 export interface PerfilPublico {
   id: number; nombre: string; avatar: string | null; oficio: string; rubro: IdRubro | null; tarifaDesde: number | null;
@@ -98,6 +124,7 @@ export interface PerfilPublico {
   /** Solo si la hizo pública (un local u oficina al que van los clientes). */
   direccion: string | null;
   servicios: Servicio[];
+  catalogo: ArticuloCatalogo[];
   /** Para quien mira su propio perfil: por qué sus servicios no se muestran (null si se muestran). */
   aviso: string | null;
 }
@@ -120,6 +147,8 @@ export interface Trabajo {
   direccion?: string | null; direccionVisible?: VisibilidadDireccion;
   /** Detalle visto por un profesional: su conversación por este trabajo, si ya escribió. */
   conversacionId?: number | null;
+  /** Detalle visto por otra persona: su cuenta no tiene saldo y no puede escribirle al cliente. */
+  requiereSaldo?: boolean;
   /** Detalle y «mis trabajos» de quien lo publicó: cuántos profesionales conversan por él. */
   interesados?: number;
   /** null en «mis trabajos» y si no se sabe desde dónde mira la persona. */
@@ -134,16 +163,26 @@ export interface SolicitudTrabajo { servicioId: number | null; proveedorId: numb
 /** Desde dónde se calculó la cercanía (sin coordenadas). placeId null: sin ubicación, se muestra todo. */
 export interface OrigenFeed { placeId: string | null; lugarTexto: string | null; radioKm: number; remotos: boolean | null }
 
+/**
+ * Por qué no se ven todos los anuncios de trabajo. "cuenta": sin cuenta, solo una muestra de los más recientes; "saldo": en su
+ * cuenta no hay saldo y no se ve ninguno. null: se ven todos. «total» siempre dice cuántos hay.
+ */
+export type BloqueoAnuncios = "cuenta" | "saldo" | null;
+
 export interface RespuestaFeed {
-  origen: OrigenFeed;
+  origen: OrigenFeed; bloqueo: BloqueoAnuncios;
   trabajos: Trabajo[]; total: number; pagina: number; porPagina: number;
   /** Cuántos más aparecerían sin límite de radio. */
   ocultosPorRadio: number;
 }
 
+export interface RespuestaGuardados { trabajos: Trabajo[]; total: number; bloqueo: BloqueoAnuncios }
+
 export interface FiltrosFeed {
   lugar?: string; radio?: number; remotos?: boolean; rubro?: IdRubro; q?: string; orden?: OrdenFeed; guardados?: boolean; pagina?: number;
 }
+
+export interface FiltrosProfesionales { lugar?: string; radio?: number; rubro?: IdRubro; q?: string; orden?: OrdenProfesionales; pagina?: number }
 
 export interface RespuestaProfesionales {
   origen: OrigenFeed; profesionales: ProfesionalCercano[]; total: number; pagina: number; porPagina: number;
@@ -316,7 +355,7 @@ export type DatosPerfil = Partial<Omit<PerfilCachuelo, "lugarTexto" | "verificad
 export type IdModalidadServicio = "aDistancia" | "aDomicilio" | "enLocal";
 export const MODALIDADES_SERVICIO: readonly IdModalidadServicio[] = ["aDistancia", "aDomicilio", "enLocal"];
 export type IdUnidadServicio = (typeof catalogo.unidadesServicio)[number]["id"];
-export type OrdenServicios = "distancia" | "calificacion" | "precio-asc" | "precio-desc" | "recientes";
+export type OrdenServicios = OrdenProfesionales | "precio-asc" | "precio-desc" | "recientes";
 export type EstadoServicio = "activo" | "pausado";
 
 /** Un servicio como lo ve quien lo ofrece («Mis servicios»). */

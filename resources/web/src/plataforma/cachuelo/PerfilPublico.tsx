@@ -1,17 +1,18 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { rubro, textoPresupuesto, type PerfilPublico as Perfil, type Trabajo } from "../../../../shared/cachuelo";
 import { formatoKm } from "../../../../shared/geo";
 import { Avatar } from "../../componentes/Avatar";
 import { cachuelo } from "../api";
 import { PortadaMarco } from "../Portada";
 import { usarSesion } from "../sesion";
+import { CatalogoPublico } from "./Catalogo";
 import { Compartir, InsigniaCalificacion, TarjetaServicio } from "./comun";
 import { BotonReportar, ListaResenas } from "./confianza";
 import "../perfil.css";
 import "./cachuelo.css";
 
-/** «/p/:id»: perfil público de un profesional o un negocio verificado, con sus servicios y su portafolio. Lo puede abrir cualquiera. */
+/** «/p/:id»: perfil público de un profesional o un negocio verificado, con sus servicios, su catálogo y su portafolio. Lo puede abrir cualquiera. */
 export function PerfilPublico() {
   const { usuario } = usarSesion();
   if (usuario === undefined) return <div className="card"><p id="loading">Cargando…</p></div>;
@@ -20,6 +21,7 @@ export function PerfilPublico() {
 
 function Contenido() {
   const { id } = useParams();
+  const { hash } = useLocation();
   const { usuario } = usarSesion();
   const [p, setP] = useState<Perfil | null>(null);
   const [error, setError] = useState("");
@@ -29,6 +31,8 @@ function Contenido() {
     setP(null); setError("");
     cachuelo.profesional(Number(id)).then(setP).catch((e) => setError((e as Error).message));
   }, [id]);
+  // «/p/12#catalogo»: la sección aparece recién cuando llega el perfil.
+  useEffect(() => { if (p && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" }); }, [p, hash]);
   if (error) return <div className="cchPerfil"><div className="afAlerta">{error}</div><Link to="/">← Ir al inicio</Link></div>;
   if (!p) return <div className="card"><p id="loading">Cargando…</p></div>;
   const r = rubro(p.rubro);
@@ -78,6 +82,7 @@ function Contenido() {
           {!p.esMio && (usuario && !usuario.invitado
             ? !invitando && <button type="button" className="primary" onClick={() => setInvitando(true)}>💬 Invitar a mi trabajo</button>
             : <Link className="boton primary" to={`/registro?volver=${encodeURIComponent(`/p/${p.id}`)}`}>Crear mi cuenta para contactarlo</Link>)}
+          {p.catalogo.length > 0 && <a className="boton botonChico" href="#catalogo">🛍️ Ver su catálogo ({p.catalogo.length})</a>}
           <Compartir ruta={`/p/${p.id}`} texto={`${p.nombre} · ${p.oficio}${p.lugarTexto ? ` en ${p.lugarTexto}` : ""}`} />
         </div>
         {invitando && <Invitar p={p} alCerrar={() => setInvitando(false)} />}
@@ -93,6 +98,8 @@ function Contenido() {
             : <div className="cchLista dos">{p.servicios.map((x) => <TarjetaServicio key={x.id} s={{ ...x, esMio: p.esMio }} conProveedor={false} />)}</div>}
         </section>
       )}
+
+      <CatalogoPublico p={p} />
 
       <section className="card pfSeccion" aria-labelledby="cchPortafolio">
         <h2 id="cchPortafolio">Trabajos realizados</h2>

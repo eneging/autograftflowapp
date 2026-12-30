@@ -10,6 +10,7 @@ import { KusiCompania, KusiGlobo } from "../../componentes/Kusi";
 import { NotaLegalCachuelo } from "../../componentes/Legal";
 import { ErrorApi, cachuelo } from "../api";
 import { usarSesion } from "../sesion";
+import { NotaOrden, SinSaldo, cuantosCachuelos } from "./anuncios";
 import { perfilProfesionalCompleto, usarCachuelo } from "./contexto";
 import { SelectorLugar } from "./lugar";
 import { ElegirModo } from "./PerfilCachuelo";
@@ -128,11 +129,13 @@ function InicioProfesional({ perfil }: { perfil: PerfilCachuelo }) {
   }, [perfil.ubicacion?.placeId, perfil.radioKm, perfil.rubro, perfil.aceptaRemoto]);
   const completo = perfilProfesionalCompleto(perfil);
   const radio = perfil.radioKm > 0 ? Math.min(perfil.radioKm, 25) : 25;
+  // Sin saldo en la cuenta no se ven los anuncios: solo cuántos hay.
+  const sinSaldo = feed?.bloqueo === "saldo";
   return (
     <div className="cchPagina">
       <div className="cchCabeza">
-        <Saludo>{feed ? (feed.total ? `${feed.total} ${feed.total === 1 ? "cachuelo" : "cachuelos"} para ti cerca de ${perfil.lugarTexto}` : `Cerca de ${perfil.lugarTexto}`) : "Buscando cachuelos cerca de ti…"}</Saludo>
-        <Link className="boton primary" to="/app/explorar">Explorar todos →</Link>
+        <Saludo>{feed ? (feed.total ? `${cuantosCachuelos(feed.total)} para ti cerca de ${perfil.lugarTexto}` : `Cerca de ${perfil.lugarTexto}`) : "Buscando cachuelos cerca de ti…"}</Saludo>
+        {!sinSaldo && <Link className="boton primary" to="/app/explorar">Explorar todos →</Link>}
       </div>
       {!completo && (
         <div className="cchOcultos">
@@ -142,9 +145,10 @@ function InicioProfesional({ perfil }: { perfil: PerfilCachuelo }) {
       )}
       <div className="cchRejillaInicio">
         <section className="cchLista" aria-labelledby="cchParaTi">
-          <div className="cchCajaCabeza"><h2 id="cchParaTi" className="cchSubtitulo">Para ti, por prioridad</h2><Link to="/app/explorar">Ver todos</Link></div>
+          <div className="cchCajaCabeza"><h2 id="cchParaTi" className="cchSubtitulo">Para ti, por prioridad</h2>{!sinSaldo && <Link to="/app/explorar">Ver todos</Link>}</div>
           {error ? <div className="afAlerta">{error}</div>
             : !feed ? <p id="loading">Cargando…</p>
+            : sinSaldo ? <SinSaldo sinKusi titulo={feed.total ? `Hay ${cuantosCachuelos(feed.total)} esperándote` : "Aquí aparecen los cachuelos de tu zona"} />
             : !feed.trabajos.length
               ? <Vacio icono="🧭" sinKusi titulo="Aún no hay cachuelos en tu radio" texto={feed.ocultosPorRadio ? `Hay ${feed.ocultosPorRadio} más lejos de ${perfil.radioKm} km.` : "Amplía tu radio o vuelve pronto: los trabajos nuevos aparecen aquí primero."}>
                 <Link className="boton" to={`/app/explorar${feed.ocultosPorRadio ? "?radio=0" : ""}`}>{feed.ocultosPorRadio ? "Ver sin límite de distancia" : "Explorar"}</Link>
@@ -152,16 +156,19 @@ function InicioProfesional({ perfil }: { perfil: PerfilCachuelo }) {
               : feed.trabajos.slice(0, 5).map((t) => <TarjetaTrabajo key={t.id} t={t} />)}
         </section>
         <aside className="cchLado">
+          {!sinSaldo && (
+            <div className="cchCaja">
+              <div className="cchCajaCabeza"><h2>Radar</h2><span className="cchTenue small">{radio} km</span></div>
+              <Radar trabajos={feed?.trabajos ?? []} maxKm={radio} />
+            </div>
+          )}
           <div className="cchCaja">
-            <div className="cchCajaCabeza"><h2>Radar</h2><span className="cchTenue small">{radio} km</span></div>
-            <Radar trabajos={feed?.trabajos ?? []} maxKm={radio} />
-          </div>
-          <div className="cchCaja">
-            <div className="cchCajaCabeza"><h2>Tus servicios</h2><Link to="/app/mis-servicios">Administrar</Link></div>
-            <p className="small cchTenue">{perfil.tipo === "negocio"
-              ? "Publica los servicios de tu negocio con su precio: los clientes de tu zona te encuentran en «Servicios»."
-              : "Además de postular, publica lo que ofreces con su precio: los clientes te encuentran en «Servicios»."}</p>
-            <Link className="boton botonChico" to="/app/mis-servicios">＋ Ofrecer un servicio</Link>
+            <div className="cchCajaCabeza"><h2>Lo que ofreces</h2></div>
+            <p className="small cchTenue">Publica tus servicios con su precio para que te encuentren en «Servicios», y arma el catálogo de tu perfil con fotos.</p>
+            <div className="pfBotones">
+              <Link className="boton botonChico" to="/app/mis-servicios">🏪 Mis servicios</Link>
+              <Link className="boton botonChico" to="/app/perfil#catalogo">🛍️ Mi catálogo</Link>
+            </div>
           </div>
           <CajaSaldo profesional />
           <Herramientas />
@@ -208,9 +215,10 @@ function InicioCliente({ perfil }: { perfil: PerfilCachuelo }) {
           <section className="cchLista" aria-labelledby="cchPros">
             <div className="cchCajaCabeza"><h2 id="cchPros" className="cchSubtitulo">Profesionales cerca de ti</h2><Link to="/app/explorar?ver=profesionales">Ver todos</Link></div>
             {!pros ? <p id="loading">Cargando…</p>
-              : !pros.length ? <p className="cchTenue">Aún no hay profesionales registrados cerca. Publica tu trabajo: lo verán los que estén en tu zona.</p>
+              : !pros.length ? <p className="cchTenue">Aún no hay profesionales cerca. Publica tu trabajo: lo verán los que estén en tu zona.</p>
               : <div className="cchLista dos">{pros.slice(0, 4).map((p) => <TarjetaProfesional key={p.id} p={p} />)}</div>}
           </section>
+          {((servicios?.length ?? 0) > 1 || (pros?.length ?? 0) > 1) && <NotaOrden conLugar />}
         </div>
         <aside className="cchLado">
           <CajaSaldo />
@@ -237,7 +245,7 @@ function CajaSaldo({ profesional = false }: { profesional?: boolean }) {
       <div className="cchSaldoCifra">{formatoPrecio(usuario.saldo, m)}</div>
       <p className="cchNotaComision">
         {profesional
-          ? <>Conectar con clientes es gratis. Al cerrar un trabajo se descuenta una comisión del {c.porcentaje} % del precio acordado (mín. {formatoPrecio(c.minimo, m)}, máx. {formatoPrecio(c.maximo, m)}).</>
+          ? <>Con saldo ves los cachuelos, les escribes a los clientes y apareces más arriba en tu zona. No se gasta por eso: al cerrar un trabajo se descuenta una comisión del {c.porcentaje} % del precio acordado (mín. {formatoPrecio(c.minimo, m)}, máx. {formatoPrecio(c.maximo, m)}).</>
           : <>Publicar y contactar es gratis. El saldo se usa poco a poco en herramientas como enviar documentos a firmar ({formatoPrecio(TARIFAS.cobros.envio.monto, m)}).</>}
       </p>
     </div>

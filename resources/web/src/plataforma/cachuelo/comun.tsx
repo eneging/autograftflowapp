@@ -100,7 +100,7 @@ export function TarjetaTrabajo({ t, compacta = false, razones = true, pie, alGua
   return (
     <article className={`cchTrabajo ${t.estado === "cerrado" || t.estado === "completado" ? "cerrado" : ""}`}>
       <div className="cchTrabajoInsignias">
-        {t.solicitud ? <span className="cchPastilla lima">🛎️ {t.esMio ? "Tu solicitud" : "Solicitud de servicio"}</span>
+        {t.solicitud ? <span className="cchPastilla lima">🛎️ {t.esMio ? "Tu solicitud" : "Solicitud"}</span>
           : t.esMio ? <span className="cchPastilla azul">Tu publicación</span> : <InsigniaCercania c={t.cercania} />}
         {t.estado === "cerrado" && <span className="cchPastilla gris">Cerrado</span>}
         {t.estado === "completado" && <span className="cchPastilla verde">✅ Completado</span>}

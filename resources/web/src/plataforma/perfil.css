@@ -45,8 +45,9 @@
 .pfTipo button.activo { border-color: var(--accent); background: var(--accentSuave); box-shadow: inset 0 0 0 1px var(--accent); }
 .pfTipo small { font-size: 12px; font-weight: 400; color: var(--muted); }
 
-/* Barra de guardar: queda a la vista al bajar. */
-.pfBarra { position: sticky; bottom: 8px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 12px; border: 1px solid var(--lineFuerte); border-radius: 10px; background: var(--fondoMenu); box-shadow: var(--sombraMenu); }
+/* Barra de guardar: con cambios pendientes, queda a la vista al bajar. */
+.pfBarra { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 12px; border: 1px solid var(--lineFuerte); border-radius: 10px; background: var(--fondoMenu); }
+.pfBarra.fija { position: sticky; bottom: 8px; z-index: 5; box-shadow: var(--sombraMenu); }
 .pfBarraNota { margin-right: auto; font-size: 13px; color: var(--ink2); }
 
 /* Comprobantes. */

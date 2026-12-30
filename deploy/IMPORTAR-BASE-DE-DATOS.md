@@ -5,13 +5,13 @@ Hay dos casos:
 | Caso | Qué importar en phpMyAdmin |
 |---|---|
 | **Instalación nueva** (base vacía) | `base-de-datos.sql` y después `lugares-de-cachuelo.sql.gz` |
-| **La base ya tiene datos** (instalada desde el 22 de octubre de 2026) | `actualizar-2026-12-23.sql` y después `lugares-de-cachuelo.sql.gz` (ver [HOSTING-COMPARTIDO.md](HOSTING-COMPARTIDO.md), «Actualizar a una versión nueva») |
+| **La base ya tiene datos** (instalada desde el 22 de octubre de 2026) | `actualizar-2026-12-30.sql` y después `lugares-de-cachuelo.sql.gz` (ver [HOSTING-COMPARTIDO.md](HOSTING-COMPARTIDO.md), «Actualizar a una versión nueva») |
 
 Con Terminal no hace falta ninguno: `php artisan migrate --force` hace lo mismo en los dos casos.
 
 ## Instalación nueva desde phpMyAdmin
 
-`base-de-datos.sql` tiene la estructura de las 36 tablas al 23 de diciembre de 2026 y el registro de las 26 migraciones, con saldo, Cachuelo, referidos, Libro de Reclamaciones y guía de introducción. El contador del Libro de Reclamaciones empieza en cero: la primera hoja será `LR-00000001`.
+`base-de-datos.sql` tiene la estructura de las 40 tablas al 30 de diciembre de 2026 y el registro de las 28 migraciones, con saldo, Cachuelo (también los servicios y el catálogo del perfil), referidos, Libro de Reclamaciones y guía de introducción. El contador del Libro de Reclamaciones empieza en cero: la primera hoja será `LR-00000001`.
 
 No contiene usuarios, contraseñas, correos, documentos, firmas, reclamos, pagos, publicaciones ni sesiones de desarrollo. No crea usuarios de MySQL ni incluye credenciales. Los PDF y las imágenes tampoco forman parte de la exportación.
 
@@ -41,12 +41,12 @@ QUEUE_CONNECTION=database
 El usuario, la contraseña, el host y el puerto son los que te da tu hosting; el usuario puede ser distinto del nombre de la base. No copies los valores del ejemplo. Si defines `DB_URL`, verifica que no reemplace estos valores.
 
 6. Configura una `APP_KEY` propia de producción. Con Terminal: `php artisan key:generate --force`. Sin Terminal: genera una con `php artisan key:generate --show` en tu PC y copia solo el resultado a `APP_KEY`. **No reemplaces la clave de una instalación que ya funciona.**
-7. Si tienes Terminal, ejecuta `php artisan config:clear` y `php artisan migrate:status`: las 26 migraciones deben figurar como aplicadas y `php artisan migrate --force` no debe intentar repetirlas.
+7. Si tienes Terminal, ejecuta `php artisan config:clear` y `php artisan migrate:status`: las 28 migraciones deben figurar como aplicadas y `php artisan migrate --force` no debe intentar repetirlas.
 8. Publica el código y la compilación de esta misma versión (`deploy/empaquetar.ps1`). El SQL corresponde a esta versión del código.
 
 ## Si la base ya tiene datos
 
-**No importes `base-de-datos.sql`** sobre una base con datos. Haz una copia de seguridad y usa `php artisan migrate --force` o, sin Terminal, `actualizar-2026-12-23.sql`. Este último aplica solo lo que falta, comprueba cada cambio antes de hacerlo y convierte en saldo lo que quedaba de los planes de pago. No uses `migrate:fresh`, `migrate:refresh` ni `migrate:reset` en producción: borran los datos.
+**No importes `base-de-datos.sql`** sobre una base con datos. Haz una copia de seguridad y usa `php artisan migrate --force` o, sin Terminal, `actualizar-2026-12-30.sql`. Este último aplica solo lo que falta, comprueba cada cambio antes de hacerlo y convierte en saldo lo que quedaba de los planes de pago. No uses `migrate:fresh`, `migrate:refresh` ni `migrate:reset` en producción: borran los datos.
 
 ## Configuración fuera de la base
 
@@ -58,7 +58,7 @@ Desde tu PC, con la base local al día (`php artisan migrate`):
 
 ```bash
 php deploy/exportar-estructura.php --verificar     # base-de-datos.sql
-php deploy/generar-actualizacion.php --verificar   # actualizar-2026-12-23.sql y lugares-de-cachuelo.sql.gz
+php deploy/generar-actualizacion.php --verificar   # actualizar-2026-12-30.sql y lugares-de-cachuelo.sql.gz
 ```
 
 - **`exportar-estructura.php`** importa el SQL en una base temporal aislada y comprueba la estructura de cada tabla, las migraciones, el contador inicial y que las tablas de negocio queden vacías.

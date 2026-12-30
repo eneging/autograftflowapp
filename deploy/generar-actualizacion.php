@@ -5,7 +5,7 @@
  *
  * Genera el SQL de actualización para phpMyAdmin (para un hosting sin Terminal) desde la base de
  * deploy/base-de-datos.sql (22 de octubre de 2026) hasta la última migración:
- *  - deploy/actualizar-2026-12-23.sql: la estructura de cada migración pendiente, la conversión de los planes de pago
+ *  - deploy/actualizar-2026-12-30.sql: la estructura de cada migración pendiente, la conversión de los planes de pago
  *    a saldo (lo que hace App\Servicios\ConversionPlanes en PHP) y el registro de las migraciones.
  *  - deploy/lugares-de-cachuelo.sql.gz: el catálogo de lugares de Cachuelo (unos 48 000 registros). También se importa
  *    después de deploy/base-de-datos.sql en una instalación nueva.
@@ -34,7 +34,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 
 const DESDE = '2026_10_22_000004_guia_de_introduccion';
-const FECHA = '2026-12-23';
+const FECHA = '2026-12-30';
 const CONVERSION = '2026_12_22_000001_saldo_en_lugar_de_planes';
 const LUGARES = '2026_12_22_000002_base_de_cachuelo';
 const DESTINO = __DIR__.'/actualizar-'.FECHA.'.sql';

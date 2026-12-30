@@ -1,10 +1,10 @@
 import type { DatosGuardarDocumento, DocumentoDetalle, EstadoDocumento, EstadoFirmante, Evidencias, VistaFirmante } from "../../../shared/plataforma";
 import type { EstadoSaldo, Movimiento, PagoFila, Tarifas } from "../../../shared/tarifas";
 import type {
-  Acuerdo, AcuerdoFila, Alcance, AlcanceEstimado, DatosPerfil, DatosPropuesta, DatosReporte, DatosResena, DatosServicio, DatosSolicitud, DatosTrabajo,
-  DetalleConversacion, DetalleServicio, FiltrosFeed, FiltrosServicios, FotoPortafolio, IdModalidad, IdRubro, Mensaje, MisResenas, Notificacion,
-  PaginaResenas, PerfilCachuelo, PerfilPublico, Resena, RespuestaFeed, RespuestaProfesionales, RespuestaServicios, ResumenConversacion, ServicioPropio,
-  Trabajo,
+  Acuerdo, AcuerdoFila, Alcance, AlcanceEstimado, ArticuloCatalogo, DatosArticulo, DatosPerfil, DatosPropuesta, DatosReporte, DatosResena, DatosServicio,
+  DatosSolicitud, DatosTrabajo, DetalleConversacion, DetalleServicio, FiltrosFeed, FiltrosProfesionales, FiltrosServicios, FotoPortafolio, IdModalidad,
+  IdRubro, Mensaje, MisResenas, Notificacion, PaginaResenas, PerfilCachuelo, PerfilPublico, Resena, RespuestaFeed, RespuestaGuardados,
+  RespuestaProfesionales, RespuestaServicios, ResumenConversacion, ServicioPropio, Trabajo,
 } from "../../../shared/cachuelo";
 import type { CampoPlantilla } from "../../../shared/plantillasDocs";
 import { prepararPdf } from "./prepararPdf";
@@ -196,10 +196,9 @@ export const cachuelo = {
   cerrar: (id: number) => pedir<Trabajo>(`/api/cachuelo/trabajos/${id}/cerrar`, json("POST", {})),
   eliminar: (id: number) => pedir<{ ok: true }>(`/api/cachuelo/trabajos/${id}`, { method: "DELETE" }),
   misTrabajos: () => pedir<{ trabajos: Trabajo[] }>("/api/cachuelo/mis-trabajos"),
-  guardados: () => pedir<{ trabajos: Trabajo[] }>("/api/cachuelo/guardados"),
+  guardados: () => pedir<RespuestaGuardados>("/api/cachuelo/guardados"),
   guardar: (id: number, si: boolean) => pedir<{ guardado: boolean }>(`/api/cachuelo/trabajos/${id}/guardado`, { method: si ? "POST" : "DELETE" }),
-  profesionales: (f: { lugar?: string; radio?: number; rubro?: IdRubro; q?: string; pagina?: number } = {}) =>
-    pedir<RespuestaProfesionales>(`/api/cachuelo/profesionales${consulta(f)}`),
+  profesionales: (f: FiltrosProfesionales = {}) => pedir<RespuestaProfesionales>(`/api/cachuelo/profesionales${consulta(f)}`),
   alcance: (d: { placeId: string; alcance?: Alcance; rubro?: IdRubro; modalidad?: IdModalidad }) =>
     pedir<AlcanceEstimado>(`/api/cachuelo/alcance${consulta(d)}`),
   profesional: (id: number) => pedir<PerfilPublico>(`/api/cachuelo/profesionales/${id}`),
@@ -209,6 +208,17 @@ export const cachuelo = {
     pedir<FotoPortafolio>(`/api/cachuelo/portafolio${consulta({ titulo })}`, { method: "POST", body: foto, headers: { "Content-Type": foto.type || "image/jpeg" } }),
   titularFoto: (id: number, titulo: string) => pedir<FotoPortafolio>(`/api/cachuelo/portafolio/${id}`, json("PUT", { titulo })),
   quitarFoto: (id: number) => pedir<{ ok: true }>(`/api/cachuelo/portafolio/${id}`, { method: "DELETE" }),
+
+  // El catálogo del perfil: productos y servicios con fotos (los demás lo ven en el perfil público)
+  catalogo: () => pedir<{ articulos: ArticuloCatalogo[] }>("/api/cachuelo/catalogo"),
+  crearArticulo: (d: DatosArticulo) => pedir<ArticuloCatalogo>("/api/cachuelo/catalogo", json("POST", d)),
+  editarArticulo: (id: number, d: DatosArticulo) => pedir<ArticuloCatalogo>(`/api/cachuelo/catalogo/${id}`, json("PUT", d)),
+  eliminarArticulo: (id: number) => pedir<{ ok: true }>(`/api/cachuelo/catalogo/${id}`, { method: "DELETE" }),
+  /** La foto (ya reducida) va como cuerpo de la petición y queda al final. Devuelve el artículo con todas sus fotos. */
+  subirFotoArticulo: (id: number, foto: Blob) =>
+    pedir<ArticuloCatalogo>(`/api/cachuelo/catalogo/${id}/fotos`, { method: "POST", body: foto, headers: { "Content-Type": foto.type || "image/jpeg" } }),
+  /** Abre una conversación privada con quien lo ofrece (o sigue en la que ya tenían por lo mismo). */
+  preguntarArticulo: (id: number, texto: string) => pedir<{ id: number; nueva: boolean }>(`/api/cachuelo/catalogo/${id}/preguntar`, json("POST", { texto })),
 
   // Servicios especializados y verificación del perfil
   servicios: (f: FiltrosServicios = {}) => pedir<RespuestaServicios>(`/api/cachuelo/servicios${consulta(f)}`),

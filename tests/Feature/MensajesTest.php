@@ -47,9 +47,18 @@ class MensajesTest extends TestCase
             'ubicacion' => ['placeId' => self::MIRAFLORES], 'presupuesto' => 150, 'formaPago' => 'fijo', ...$datos], self::H)->assertStatus(201)->json();
     }
 
+    /** Postular pide tener saldo, aunque no lo gasta: quien no tiene lo recibe solo para eso, y cada prueba sigue con el suyo. */
     private function postular(User $pro, int $trabajo, string $texto = ''): int
     {
-        return $this->actingAs($pro)->postJson("/api/cachuelo/trabajos/{$trabajo}/conversacion", ['texto' => $texto], self::H)->assertStatus(201)->json('id');
+        $prestado = $this->saldo($pro) === 0;
+        if ($prestado) {
+            DB::table('cuentas')->where('id', $pro->cuenta_id)->update(['saldo' => 1]);
+        }
+        $id = $this->actingAs($pro)->postJson("/api/cachuelo/trabajos/{$trabajo}/conversacion", ['texto' => $texto], self::H)->assertStatus(201)->json('id');
+        if ($prestado) {
+            DB::table('cuentas')->where('id', $pro->cuenta_id)->update(['saldo' => 0]);
+        }
+        return $id;
     }
 
     private function recargar(User $u, int $centavos): void
@@ -99,6 +108,8 @@ class MensajesTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->postJson("/api/cachuelo/trabajos/{$t['id']}/conversacion", [], self::H)->assertStatus(401);
 
+        // Y saldo en la cuenta, que no se gasta al escribir.
+        $this->recargar($beto, 100);
         $c = $this->actingAs($beto)->postJson("/api/cachuelo/trabajos/{$t['id']}/conversacion", ['texto' => 'Hola, puedo ir hoy'], self::H)
             ->assertStatus(201)->assertJsonPath('nueva', true)->json('id');
         $this->postJson("/api/cachuelo/trabajos/{$t['id']}/conversacion", ['texto' => 'Otra vez'], self::H)
@@ -134,7 +145,9 @@ class MensajesTest extends TestCase
         // El profesional ve al cliente con su nombre corto y su saldo (para la comisión).
         $b = $this->actingAs($beto)->getJson('/api/cachuelo/conversaciones', self::H)->json();
         $this->assertSame(['Ana P.', 'profesional', 0], [$b['conversaciones'][0]['otro']['nombre'], $b['conversaciones'][0]['rol'], $b['noLeidos']]);
-        $this->assertSame(0, $this->ver($beto, $c)['saldo']);
+        $this->assertSame(1, $this->ver($beto, $c)['saldo'], 'escribir no gastó su S/ 1');
+        // A Daniel lo invitaron: responde aunque no tenga saldo.
+        $this->actingAs($dani)->postJson("/api/cachuelo/conversaciones/{$cd}/mensajes", ['texto' => 'Sí, mañana puedo'], self::H)->assertStatus(201);
 
         // Nadie más la ve; el detalle del trabajo le dice al profesional cuál es su conversación y al cliente cuántos escribieron.
         $this->actingAs($carla)->getJson("/api/cachuelo/conversaciones/{$c}", self::H)->assertStatus(404);
@@ -149,6 +162,7 @@ class MensajesTest extends TestCase
     public function test_antispam_de_conversaciones_nuevas_por_dia(): void
     {
         $beto = $this->profesional('Beto Ramos');
+        $this->recargar($beto, 100);
         $ana = $this->usuario('Ana Pérez');
         $eva = $this->usuario('Eva Ríos');
         $ids = [];

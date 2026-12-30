@@ -8,6 +8,7 @@ use App\Servicios\ErrorUso;
 use App\Servicios\Fechas;
 use App\Servicios\Geo;
 use App\Servicios\Perfiles as PerfilesCuenta;
+use App\Servicios\Saldo;
 use App\Servicios\Texto;
 use Illuminate\Support\Facades\DB;
 
@@ -31,6 +32,12 @@ class Perfiles
     public static function fila(int $userId): ?object
     {
         return DB::table('perfiles_cachuelo')->where('user_id', $userId)->first();
+    }
+
+    /** ¿Puede trabajar como profesional? Oficio, rubro y lugar: lo que hace falta para publicar servicios o su catálogo. */
+    public static function completo(?object $p): bool
+    {
+        return $p && $p->modo === 'profesional' && $p->oficio && $p->rubro && $p->place_id;
     }
 
     /** El perfil propio (con todos sus datos); valores por defecto si todavía no tiene. */
@@ -202,17 +209,26 @@ class Perfiles
             ->when($menos, fn ($q) => $q->where('p.user_id', '!=', $menos));
     }
 
+    /** De esos, los que ven los anuncios de trabajo: su cuenta tiene saldo (Saldo::veAnuncios). */
+    private static function conSaldo($consulta)
+    {
+        return $consulta->whereIn('p.user_id', fn ($s) => $s->select('id')->from('users')->whereIn('cuenta_id', Saldo::cuentasQueVenAnuncios()));
+    }
+
     /**
-     * Profesionales cerca de un lugar (vista del cliente), del más cercano al más lejano. La distancia se mide hasta el
-     * centro del lugar de cada profesional, nunca hasta su GPS; no se envían coordenadas ni teléfono.
+     * Profesionales cerca de un lugar (vista del cliente). Orden: recomendados (la zona y, dentro de ella, el saldo de
+     * cada uno; ver Cercania::recomendado), distancia o calificacion. La distancia se mide hasta el centro del lugar de
+     * cada profesional, nunca hasta su GPS; no se envían coordenadas, teléfono ni saldo.
      */
     public static function cercanos(User $u, array $q): array
     {
         $r = Catalogo::radio();
         $q = Validar::datos($q, [
             'lugar' => 'nullable|string|max:100', 'radio' => 'nullable|integer|min:0|max:'.$r['maximo'],
-            'rubro' => ['nullable', Catalogo::regla('rubros')], 'q' => 'nullable|string|max:80', 'pagina' => 'nullable|integer|min:1|max:1000',
+            'rubro' => ['nullable', Catalogo::regla('rubros')], 'q' => 'nullable|string|max:80',
+            'orden' => ['nullable', Catalogo::regla('ordenProfesionales')], 'pagina' => 'nullable|integer|min:1|max:1000',
         ]);
+        $orden = $q['orden'] ?? 'recomendados';
         $perfil = self::fila($u->id);
         $o = Cercania::origen($perfil, $q['lugar'] ?? null);
         $radio = (int) ($q['radio'] ?? $r['maximo']);
@@ -230,14 +246,25 @@ class Perfiles
             $consulta->where('p.pais', $o['pais']);
         }
         $lista = [];
-        foreach ($consulta->limit(2000)->get(['p.*', 'u.name', 'u.avatar', 'l.lat as centro_lat', 'l.lng as centro_lng']) as $p) {
+        foreach ($consulta->limit(2000)->get(['p.*', 'u.name', 'u.avatar', 'u.cuenta_id', 'l.lat as centro_lat', 'l.lng as centro_lng']) as $p) {
             $km = $o ? Geo::haversine($o, ['lat' => (float) $p->centro_lat, 'lng' => (float) $p->centro_lng]) : null;
             if ($km !== null && $radio > 0 && $km > $radio) {
                 continue;
             }
             $lista[] = [$p, $km];
         }
-        usort($lista, fn ($a, $b) => ($a[1] ?? 1e9) <=> ($b[1] ?? 1e9) ?: $b[0]->verificado <=> $a[0]->verificado ?: $a[0]->user_id <=> $b[0]->user_id);
+        $saldos = $orden === 'recomendados' ? Saldo::disponibles(array_map(fn ($x) => (int) $x[0]->cuenta_id, $lista)) : [];
+        $notas = $orden === 'calificacion' ? Resenas::resumenes(array_map(fn ($x) => (int) $x[0]->user_id, $lista), 'profesional') : [];
+        $claves = [];
+        foreach ($lista as [$p, $km]) {
+            $id = (int) $p->user_id;
+            $claves[$id] = match ($orden) {
+                'distancia' => [$km ?? 1e9, $p->verificado ? 0 : 1],
+                'calificacion' => [-($notas[$id]['promedio'] ?? -1), -$notas[$id]['total'], $km ?? 1e9],
+                default => Cercania::recomendado(Cercania::hasta($p, $o), $saldos[(int) $p->cuenta_id] ?? 0, (bool) $p->verificado),
+            };
+        }
+        usort($lista, fn ($a, $b) => $claves[(int) $a[0]->user_id] <=> $claves[(int) $b[0]->user_id] ?: $a[0]->user_id <=> $b[0]->user_id);
         $porPagina = Catalogo::limite('porPagina');
         $pagina = (int) ($q['pagina'] ?? 1);
         $parte = array_slice($lista, ($pagina - 1) * $porPagina, $porPagina);
@@ -264,7 +291,7 @@ class Perfiles
     /**
      * Alcance estimado antes de publicar: cuántos profesionales verían el trabajo en su feed (y cuántos de ese rubro).
      * Usa las mismas reglas del feed: dentro del radio de cada profesional, o dentro del área si el cliente busca más allá
-     * de su distrito; los remotos, quienes aceptan remotos.
+     * de su distrito; los remotos, quienes aceptan remotos. Solo cuentan quienes ven los anuncios (tienen saldo).
      */
     public static function alcance(User $u, array $q): array
     {
@@ -274,7 +301,7 @@ class Perfiles
         ], ['placeId.*' => 'Elige un lugar de la lista']);
         $alcance = $q['alcance'] ?? 'distrito';
         $rubro = $q['rubro'] ?? null;
-        $base = self::profesionales($u->id);
+        $base = self::conSaldo(self::profesionales($u->id));
         if (($q['modalidad'] ?? null) === 'remoto') {
             $remotos = (clone $base)->where('p.acepta_remoto', true);
             return ['total' => (clone $remotos)->count(), 'mismoRubro' => $rubro ? $remotos->where('p.rubro', $rubro)->count() : 0];
@@ -317,12 +344,12 @@ class Perfiles
     }
 
     /**
-     * Para las alertas de trabajos nuevos: los profesionales del rubro del trabajo, con las alertas encendidas, que lo
-     * verían en su feed (los remotos, quienes aceptan remotos). Los más cercanos primero, hasta $limite.
+     * Para las alertas de trabajos nuevos: los profesionales del rubro del trabajo, con saldo y las alertas encendidas, que
+     * lo verían en su feed (los remotos, quienes aceptan remotos). Los más cercanos primero, hasta $limite.
      */
     public static function quienesVen(object $t, int $limite): array
     {
-        $base = self::profesionales((int) $t->user_id)->where('p.rubro', $t->rubro)->where('p.alertas', true);
+        $base = self::conSaldo(self::profesionales((int) $t->user_id))->where('p.rubro', $t->rubro)->where('p.alertas', true);
         if ($t->modalidad === 'remoto') {
             return $base->where('p.acepta_remoto', true)->orderByDesc('p.updated_at')->limit($limite)->pluck('p.user_id')->map(fn ($x) => (int) $x)->all();
         }

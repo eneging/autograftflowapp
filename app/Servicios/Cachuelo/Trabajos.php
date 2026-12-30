@@ -7,6 +7,7 @@ use App\Servicios\Buscar;
 use App\Servicios\ErrorUso;
 use App\Servicios\Fechas;
 use App\Servicios\Geo;
+use App\Servicios\Saldo;
 use App\Servicios\Texto;
 use Illuminate\Support\Facades\DB;
 
@@ -19,6 +20,10 @@ use Illuminate\Support\Facades\DB;
  * la prioridad. Así funciona en el hosting compartido sin extensiones de MySQL.
  *
  * Los trabajos no guardan GPS: se ubican por el centro de su lugar (ver Cachuelo\Cercania).
+ *
+ * Los anuncios son para quien tiene saldo en su cuenta (Saldo::veAnuncios). Con cuenta y sin saldo, no se muestra ninguno,
+ * solo cuántos hay; sin cuenta, una muestra de los más recientes. El enlace directo de un trabajo lo abre cualquiera,
+ * porque se comparte por WhatsApp, pero escribirle al cliente también pide saldo (Conversaciones::postular).
  *
  * Un trabajo «privado» es la solicitud de un servicio (Cachuelo\Servicios::solicitar): está dirigido a quien lo ofrece,
  * no sale en el feed, ni en las alertas, ni en los guardados, no cuenta para el límite de publicaciones abiertas y solo
@@ -165,6 +170,15 @@ class Trabajos
 
     // ------------------------------------------------------------------ leer
 
+    /** Por qué no se muestran todos los anuncios: «cuenta» (sin cuenta, solo una muestra), «saldo» (no tiene) o null (los ve todos). */
+    private static function bloqueo(?User $u): ?string
+    {
+        if (! $u || DB::table('cuentas')->where('id', $u->cuenta_id)->value('invitado')) {
+            return 'cuenta';
+        }
+        return Saldo::veAnuncios((int) $u->cuenta_id) ? null : 'saldo';
+    }
+
     /**
      * Un trabajo. Los que no están publicados (acordados, completados o cerrados) y las solicitudes de servicios solo los
      * ven quien los publicó y los profesionales que conversaron por él. El profesional con un acuerdo (comisión pagada) ve también la dirección «al
@@ -181,7 +195,9 @@ class Trabajos
         $o = $mio ? null : Cercania::origen($u ? Perfiles::fila($u->id) : null, $lugar);
         $extra = $mio
             ? ['interesados' => DB::table('conversaciones')->where('trabajo_id', $t->id)->count()]
-            : ['conversacionId' => $conversacion];
+            : ['conversacionId' => $conversacion,
+                // Para escribirle al cliente le falta saldo (la conversación que ya tenía sigue abierta).
+                'requiereSaldo' => ! $conversacion && $t->estado === 'publicado' && self::bloqueo($u) === 'saldo'];
         $acordadoConmigo = $conversacion && DB::table('acuerdos')->where('conversacion_id', $conversacion)->whereIn('estado', Acuerdos::CON_CONTACTO)->exists();
         if ($acordadoConmigo && $t->direccion_visible === 'acuerdo') {
             $extra += ['direccion' => $t->direccion, 'direccionVisible' => $t->direccion_visible];
@@ -204,15 +220,21 @@ class Trabajos
         return ['trabajos' => $filas->map(fn ($t) => [...self::formato($t, $u, null, $guardados, false), 'interesados' => (int) ($interesados[$t->id] ?? 0)])->all()];
     }
 
-    /** Los trabajos guardados que siguen publicados, del último guardado al primero. */
+    /** Los trabajos guardados que siguen publicados, del último guardado al primero. Sin saldo, solo cuántos son: no se pierden. */
     public static function guardados(User $u): array
     {
+        $consulta = DB::table('trabajos_guardados as g')->join('trabajos as t', 't.id', '=', 'g.trabajo_id')->join('users as u', 'u.id', '=', 't.user_id')
+            ->where('g.user_id', $u->id)->where('t.estado', 'publicado')->where('t.privado', false);
+        if ($bloqueo = self::bloqueo($u)) {
+            return ['trabajos' => [], 'total' => $consulta->count(), 'bloqueo' => $bloqueo];
+        }
         $o = Cercania::origen(Perfiles::fila($u->id), null);
-        $filas = DB::table('trabajos_guardados as g')->join('trabajos as t', 't.id', '=', 'g.trabajo_id')->join('users as u', 'u.id', '=', 't.user_id')
-            ->where('g.user_id', $u->id)->where('t.estado', 'publicado')->where('t.privado', false)->orderByDesc('g.created_at')->orderByDesc('t.id')
-            ->limit(self::MAX_GUARDADOS)->get(self::COLUMNAS);
+        $filas = $consulta->orderByDesc('g.created_at')->orderByDesc('t.id')->limit(self::MAX_GUARDADOS)->get(self::COLUMNAS);
         $ids = $filas->pluck('id')->all();
-        return ['trabajos' => $filas->map(fn ($t) => self::formato($t, $u, $o, array_flip($ids), (int) $t->user_id !== (int) $u->id))->all()];
+        return [
+            'trabajos' => $filas->map(fn ($t) => self::formato($t, $u, $o, array_flip($ids), (int) $t->user_id !== (int) $u->id))->all(),
+            'total' => $filas->count(), 'bloqueo' => null,
+        ];
     }
 
     public static function guardar(User $u, int $id, bool $guardar): array
@@ -246,6 +268,9 @@ class Trabajos
     /**
      * Feed por cercanía. Parámetros: lugar (si no, el del perfil), radio (km; 0: sin límite), remotos, rubro, q (texto),
      * orden (prioridad, distancia, recientes, precio-desc, precio-asc), guardados (solo los guardados) y pagina.
+     *
+     * «bloqueo» dice por qué no van todos: sin cuenta, solo los más recientes («muestraSinCuenta»), en una sola página;
+     * con cuenta y sin saldo, ninguno. «total» cuenta siempre los que hay.
      */
     public static function feed(?User $u, array $q): array
     {
@@ -259,7 +284,8 @@ class Trabajos
         $o = Cercania::origen($perfil, $q['lugar'] ?? null);
         $radio = (int) ($q['radio'] ?? $perfil->radio_km ?? $r['defecto']);
         $remotos = Validar::booleano($q['remotos'] ?? null, (bool) ($perfil->acepta_remoto ?? true));
-        $orden = $q['orden'] ?? 'prioridad';
+        $bloqueo = self::bloqueo($u);
+        $orden = $bloqueo === 'cuenta' ? 'recientes' : ($q['orden'] ?? 'prioridad');
 
         $base = DB::table('trabajos as t')->join('users as u', 'u.id', '=', 't.user_id')->where('t.estado', 'publicado')->where('t.privado', false)
             ->when($u, fn ($c) => $c->where('t.user_id', '!=', $u->id))
@@ -299,11 +325,16 @@ class Trabajos
         };
         usort($lista, fn ($a, $b) => $comparar($a, $b) ?: $b['t']->id <=> $a['t']->id);
 
-        $porPagina = Catalogo::limite('porPagina');
-        $pagina = (int) ($q['pagina'] ?? 1);
+        $porPagina = match ($bloqueo) {
+            'saldo' => 0,
+            'cuenta' => Catalogo::limite('muestraSinCuenta'),
+            default => Catalogo::limite('porPagina'),
+        };
+        $pagina = $bloqueo ? 1 : (int) ($q['pagina'] ?? 1);
         $parte = array_slice($lista, ($pagina - 1) * $porPagina, $porPagina);
         $guardados = self::guardadosDe($u, array_map(fn ($x) => $x['t']->id, $parte));
         return [
+            'bloqueo' => $bloqueo,
             'origen' => Perfiles::origenPublico($o, $radio, $remotos),
             'trabajos' => array_map(fn ($x) => self::formato($x['t'], $u, $o, $guardados, true, $x['c'], $ahora), $parte),
             'total' => count($lista), 'pagina' => $pagina, 'porPagina' => $porPagina,

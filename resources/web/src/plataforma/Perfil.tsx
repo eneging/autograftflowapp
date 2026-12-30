@@ -7,6 +7,7 @@ import {
 import { ErrorApi, plataforma, type Facturacion, type Perfil } from "./api";
 import { fechaHora } from "./Panel";
 import { usarSesion } from "./sesion";
+import { usarCachuelo } from "./cachuelo/contexto";
 import { EditorPerfilCachuelo } from "./cachuelo/PerfilCachuelo";
 import "./perfil.css";
 
@@ -71,10 +72,22 @@ export function PerfilPagina() {
   useEffect(() => {
     if (usuario && !usuario.invitado) plataforma.perfil().then(cargar).catch((e) => setEstado({ tipo: "error", texto: (e as Error).message }));
   }, [usuario?.id]);
-  // Desde «Mi saldo» se llega con #pfComprobantes: se baja hasta ahí cuando ya cargó.
+  // Se llega con #pfComprobantes, #verificacion, #catalogo…: se baja hasta ahí cuando ya cargó (también la parte de Cachuelo,
+  // que se dibuja un instante después).
   const { hash } = useLocation();
-  const cargado = !!perfil;
-  useEffect(() => { if (cargado && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" }); }, [cargado, hash]);
+  const { perfil: enCachuelo } = usarCachuelo();
+  const cargado = !!perfil && enCachuelo !== undefined;
+  useEffect(() => {
+    if (!cargado || !hash) return;
+    const id = setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" }), 50);
+    return () => clearTimeout(id);
+  }, [cargado, hash]);
+  // «Perfil guardado» se ve un momento; después la barra vuelve a su lugar.
+  useEffect(() => {
+    if (estado?.tipo !== "ok") return;
+    const id = setTimeout(() => setEstado(null), 5000);
+    return () => clearTimeout(id);
+  }, [estado]);
 
   if (usuario?.invitado) return (
     <div className="card"><h1>Mi perfil</h1><p>El perfil es para cuentas registradas. <Link to="/registro">Crea tu cuenta</Link> para elegir tu avatar y guardar tus datos de facturación.</p></div>
@@ -199,7 +212,8 @@ export function PerfilPagina() {
         </>}
       </section>
 
-      <div className="pfBarra">
+      {/* Fija abajo solo si hay algo que guardar aquí: el perfil de Cachuelo y el catálogo tienen sus propios botones. */}
+      <div className={`pfBarra ${cambios || estado ? "fija" : ""}`}>
         <span className="pfBarraNota">{estado ? <span className={estado.tipo === "ok" ? "pfOk" : "pfError"} role="status">{estado.texto}</span> : cambios ? "Tienes cambios sin guardar." : "Todo guardado."}</span>
         <button type="button" className="primary" disabled={guardando || !cambios} onClick={guardar}>{guardando ? "Guardando…" : "Guardar perfil"}</button>
       </div>

@@ -5,8 +5,10 @@ import type { Ubicacion } from "../../../../shared/geo";
 import { ErrorApi, cachuelo } from "../api";
 import { usarSesion } from "../sesion";
 import { KusiNota } from "../../componentes/Kusi";
+import { AdministrarCatalogo } from "./Catalogo";
 import { hace } from "./comun";
 import { perfilProfesionalCompleto, usarCachuelo } from "./contexto";
+import { FOTO_PERFIL, reducirFoto } from "./fotos";
 import { SelectorLugar } from "./lugar";
 import "../perfil.css";
 import "./cachuelo.css";
@@ -34,7 +36,7 @@ export function ElegirModo({ valor, alCambiar }: { valor: Modo; alCambiar: (m: M
       {/* Kusi explica el modo en una línea, justo cuando lo eliges. */}
       <div className="cchModoKusi" aria-live="polite">
         <KusiNota key={valor} gesto="explica">{valor === "profesional"
-          ? "¡Chévere! Te muestro los cachuelos cerca de ti y tú eliges a cuáles postular. Conectar es gratis."
+          ? "¡Chévere! Con saldo en tu cuenta te muestro los cachuelos de tu zona y tú eliges a cuáles postular. Mirar y escribir no lo gasta."
           : "¡Bacán! Publicas gratis lo que necesitas y los profesionales de tu zona te escriben."}</KusiNota>
       </div>
     </>
@@ -81,7 +83,7 @@ function ElegirTipo({ valor, alCambiar }: { valor: TipoPerfil; alCambiar: (t: Ti
   );
 }
 
-/** Perfil de Cachuelo (sección de «Mi perfil»): modo, oficio o negocio, ubicación, radio, teléfono privado, verificación y portafolio. */
+/** Perfil de Cachuelo (sección de «Mi perfil»): modo, oficio o negocio, ubicación, radio, teléfono privado, verificación, catálogo y portafolio. */
 export function EditorPerfilCachuelo() {
   const { perfil, guardar } = usarCachuelo();
   const [d, setD] = useState<PerfilCachuelo | null>(null);
@@ -227,6 +229,7 @@ export function EditorPerfilCachuelo() {
             </div>
           </section>
           <SeccionVerificacion />
+          <AdministrarCatalogo />
         </>
       )}
       {perfil.modo === "profesional" && <AdministrarPortafolio />}
@@ -311,27 +314,6 @@ export function VisibilidadDireccionCampo({ valor, alCambiar }: { valor: Visibil
   );
 }
 
-/**
- * Reduce una foto en el navegador antes de subirla: JPG, lado mayor 1600 px y menos de ~880 KB (el servidor acepta
- * hasta 900 KB). Respeta la orientación de la cámara.
- */
-export async function reducirFoto(archivo: File, lado = 1600): Promise<Blob> {
-  const bmp = await createImageBitmap(archivo, { imageOrientation: "from-image" }).catch(() => null);
-  if (!bmp) throw new Error("No se pudo leer la foto. Usa una imagen JPG o PNG.");
-  const escala = Math.min(1, lado / Math.max(bmp.width, bmp.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(bmp.width * escala);
-  c.height = Math.round(bmp.height * escala);
-  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-  bmp.close();
-  for (const calidad of [0.85, 0.72, 0.6]) {
-    const b = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", calidad));
-    if (b && b.size <= 880 * 1024) return b;
-  }
-  if (lado > 1000) return reducirFoto(archivo, 1000);
-  throw new Error("La foto es demasiado pesada. Prueba con otra.");
-}
-
 /** Portafolio: fotos de trabajos hechos (hasta 12), visibles en el perfil público. */
 function AdministrarPortafolio() {
   const [fotos, setFotos] = useState<FotoPortafolio[] | null>(null);
@@ -346,7 +328,7 @@ function AdministrarPortafolio() {
     setSubiendo(true); setError("");
     try {
       for (const a of Array.from(archivos).slice(0, 12 - fotos.length)) {
-        const f = await cachuelo.subirFoto(await reducirFoto(a), "");
+        const f = await cachuelo.subirFoto(await reducirFoto(a, FOTO_PERFIL), "");
         setFotos((x) => [...(x ?? []), f]);
       }
     } catch (e) { setError((e as Error).message); }

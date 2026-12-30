@@ -11,7 +11,7 @@
 | Tema | Decisión |
 |---|---|
 | Comisión | **% del precio acordado**, descontado del saldo del **profesional** cuando se cierra el acuerdo. El cliente le paga directo (efectivo, Yape, Plin). La app no guarda el dinero del trabajo. |
-| Conectar con un cliente | **Gratis**. Hoy en Cachuelo cuesta S/ 3; ese cobro se elimina. |
+| Conectar con un cliente | **Gratis**. Hoy en Cachuelo cuesta S/ 3; ese cobro se elimina. *Desde el 2026-12-30 hay que tener saldo en la cuenta para ver los anuncios y escribir, aunque no se gasta: ver [plan-saldo-exposicion-y-catalogo.md](plan-saldo-exposicion-y-catalogo.md).* |
 | Quién paga | Solo el **profesional** paga comisión. Publicar requerimientos es **gratis** para el cliente. Cualquiera recarga saldo si usa herramientas de pago. |
 | Herramientas locales | **Gratis**: unir, dividir, quitar, extraer, ordenar y escanear PDF, y la pizarra (incluido compartirla, que exporta un archivo). |
 | Herramientas con servidor | **Cobran poco**: enviar a firmar, enviar a varios destinatarios y EX-Trae. |
@@ -199,7 +199,7 @@ Primero, porque es independiente y ya cambia el modelo de cobro.
   - No se borraron migraciones: producción y las instalaciones nuevas las necesitan.
   - Se quitaron los estilos de las tarjetas de planes, la insignia de pago, el botón de invitado y la elección de espacio del registro.
   - En `deploy/` se quitaron los SQL, zips y guías de un solo uso de octubre. Sus copias de código viejo habrían pisado el actual.
-- **SQL para phpMyAdmin**: `deploy/generar-actualizacion.php` genera `deploy/actualizar-2026-12-23.sql` y `deploy/lugares-de-cachuelo.sql.gz`.
+- **SQL para phpMyAdmin**: `deploy/generar-actualizacion.php` genera `deploy/actualizar-2026-12-23.sql` (desde el 2026-12-30, `actualizar-2026-12-30.sql`) y `deploy/lugares-de-cachuelo.sql.gz`.
   - Las sentencias salen de las migraciones (pretend), cada una con su comprobación en `information_schema`.
   - La conversión de los planes a saldo es la de `ConversionPlanes`, en SQL y dentro de una transacción.
   - Con `--verificar` compara en bases temporales el resultado con el de `php artisan migrate`: desde la base de octubre, importando dos veces y sobre una base que ya tenía las migraciones de diciembre. Comprueba además que la base de la aplicación no cambie.

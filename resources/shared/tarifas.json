@@ -10,7 +10,15 @@
   },
   "firmantesIncluidos": 5,
   "comision": { "porcentaje": 5, "minimo": 1, "maximo": 40, "detalle": "Solo para profesionales, al cerrar un acuerdo de trabajo en Cachuelo" },
+  "anuncios": { "saldoMinimo": 0.01, "detalle": "Lo que hay que tener en la cuenta (recargado o en bonos) para ver los anuncios de trabajo de Cachuelo y escribirles a los clientes. No se descuenta" },
+  "conSaldo": [
+    "Ves los cachuelos que publican cerca de ti y les escribes a los clientes",
+    "Te llegan avisos de los trabajos nuevos de tu rubro",
+    "Apareces más arriba: en cada zona salen primero quienes tienen más saldo"
+  ],
   "gratis": [
+    "Publicar lo que necesitas y elegir a quién contratar",
+    "Publicar tus servicios y el catálogo de tu perfil, con fotos",
     "Unir, dividir, ordenar, extraer y quitar páginas de PDF",
     "Escanear documentos a PDF con la cámara",
     "Pizarra Pro Marker (también compartirla)",

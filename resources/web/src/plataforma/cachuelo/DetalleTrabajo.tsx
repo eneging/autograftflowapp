@@ -7,6 +7,7 @@ import { Kusi, usarKusi } from "../../componentes/Kusi";
 import { TARIFAS, formatoPrecio } from "../../../../shared/tarifas";
 import { cachuelo } from "../api";
 import { PortadaMarco } from "../Portada";
+import { EnlaceRecargar } from "../Saldo";
 import { usarSesion } from "../sesion";
 import { BotonGuardar, Compartir, InsigniaCalificacion, InsigniaCercania, emojiRubro, hace } from "./comun";
 import { BotonReportar } from "./confianza";
@@ -78,7 +79,7 @@ function Detalle() {
           </div>
         )}
         <div className="cchTrabajoInsignias">
-          {sol ? <span className="cchPastilla lima">🛎️ {t.esMio ? "Tu solicitud de servicio" : "Solicitud de servicio"}</span>
+          {sol ? <span className="cchPastilla lima">🛎️ {t.esMio ? "Tu solicitud" : "Solicitud"}</span>
             : t.esMio ? <span className="cchPastilla azul">Tu publicación</span> : <InsigniaCercania c={c} />}
           {t.estado === "cerrado" && <span className="cchPastilla gris">Cerrado</span>}
           {t.estado === "acordado" && <span className="cchPastilla verde">🤝 Con acuerdo</span>}
@@ -148,16 +149,16 @@ function Detalle() {
   );
 }
 
-/** El profesional se presenta y abre la conversación con el cliente. Conversar es gratis. */
+/** El profesional se presenta y abre la conversación con el cliente. Hace falta tener saldo en la cuenta, pero no se gasta. */
 function Postular({ t }: { t: Trabajo }) {
   const { perfil } = usarCachuelo();
   const { usuario } = usarSesion();
   const navegar = useNavigate();
   const [texto, setTexto] = useState("");
   const [ocupado, setOcupado] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<unknown>(null);
   const c = TARIFAS.comision;
-  const condiciones = <p className="small cchTenue">Escribir es gratis. Si cierras un acuerdo, pagas una comisión del {c.porcentaje} % del precio (mínimo {formatoPrecio(c.minimo, usuario?.moneda ?? "PEN")}) con tu saldo.</p>;
+  const condiciones = <p className="small cchTenue">Escribir no gasta tu saldo. Si cierras un acuerdo, pagas una comisión del {c.porcentaje} % del precio (mínimo {formatoPrecio(c.minimo, usuario?.moneda ?? "PEN")}).</p>;
   if (perfil === undefined) return null;
   if (!perfilProfesionalCompleto(perfil) || perfil?.modo !== "profesional") {
     return (
@@ -168,18 +169,27 @@ function Postular({ t }: { t: Trabajo }) {
       </>
     );
   }
+  if (t.requiereSaldo) {
+    return (
+      <>
+        <p className="small">Para escribirle al cliente necesitas saldo en tu cuenta.</p>
+        <Link className="boton primary" to="/app/saldo#recargar">Recargar saldo</Link>
+        {condiciones}
+      </>
+    );
+  }
   async function enviar(e: FormEvent) {
     e.preventDefault();
-    setOcupado(true); setError("");
+    setOcupado(true); setError(null);
     try { navegar(`/app/mensajes/${(await cachuelo.postular(t.id, texto.trim())).id}`); }
-    catch (err) { setError((err as Error).message); setOcupado(false); }
+    catch (err) { setError(err); setOcupado(false); }
   }
   return (
     <form className="cchPostular" onSubmit={enviar}>
       <label className="pfCampo"><span>Preséntate al cliente</span>
         <textarea rows={3} maxLength={2000} value={texto} onChange={(e) => setTexto(e.target.value)}
           placeholder="Hola, soy gasfitero con 5 años de experiencia. Puedo ir hoy por la tarde…" /></label>
-      {error && <div className="afAlerta">{error}</div>}
+      {error !== null && <div className="afAlerta" role="alert">{(error as Error).message} <EnlaceRecargar error={error} /></div>}
       <button type="submit" className="primary" disabled={ocupado}>💬 Escribir al cliente</button>
       {condiciones}
     </form>

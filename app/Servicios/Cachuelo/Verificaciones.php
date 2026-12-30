@@ -24,7 +24,7 @@ class Verificaciones
     public static function pedir(User $u, array $e): array
     {
         $p = Perfiles::fila($u->id);
-        if (! $p || $p->modo !== 'profesional' || ! $p->oficio || ! $p->rubro || ! $p->place_id) {
+        if (! Perfiles::completo($p)) {
             throw new ErrorUso('Completa y guarda tu perfil de profesional (oficio, rubro y lugar) antes de pedir la verificación.', 409);
         }
         if ($p->verificado) {

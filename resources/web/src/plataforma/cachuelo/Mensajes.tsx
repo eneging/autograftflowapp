@@ -12,7 +12,7 @@ import { KusiGlobo, kusiDice, usarKusi } from "../../componentes/Kusi";
 import { ErrorApi, cachuelo } from "../api";
 import { usarSesion } from "../sesion";
 import { usarCachuelo } from "./contexto";
-import { reducirFoto } from "./PerfilCachuelo";
+import { reducirFoto } from "./fotos";
 import { Vacio, hace } from "./comun";
 import { BotonReportar, FormResena, HojaCachuelo, InsigniaCalificacion, TarjetaResena, textoError } from "./confianza";
 import "../perfil.css";
@@ -75,7 +75,7 @@ export function Mensajes() {
         {error && <div className="afAlerta">{error}</div>}
         {!lista ? <p id="loading">Cargando…</p>
           : !lista.length
-            ? <Vacio icono="💬" titulo="Aún no tienes conversaciones" texto="Postula a un trabajo o invita a un profesional desde su perfil: conversar es gratis.">
+            ? <Vacio icono="💬" titulo="Aún no tienes conversaciones" texto="Escríbele a quien publicó un trabajo o invita a un profesional desde su perfil: conversar no gasta saldo.">
               <Link className="boton" to="/app/explorar">Explorar</Link>
             </Vacio>
             : <ul className="cchConversaciones">

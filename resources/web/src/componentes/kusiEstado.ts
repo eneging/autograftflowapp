@@ -247,6 +247,7 @@ const DATOS: Readonly<Record<ZonaKusi, readonly string[]>> = {
     "Publicar lo que necesitas es gratis y te toma dos minutos.",
     "Los teléfonos se ven recién al cerrar el acuerdo. Mientras, conversen por aquí.",
     "¿Ofreces siempre lo mismo? Publícalo en «Mis servicios» con su precio y que te busquen.",
+    "¿Vendes algo o haces trabajos lindos? Súbelos con fotos a tu catálogo: salen en tu perfil.",
     "Cuando terminen la chamba, califíquense. Así la gente buena se hace conocida.",
   ],
   autograflow: [

@@ -13,6 +13,7 @@ use App\Servicios\Cachuelo\Resenas;
 use App\Servicios\Cachuelo\Servicios;
 use App\Servicios\Cachuelo\Trabajos;
 use App\Servicios\Cachuelo\Verificaciones;
+use App\Servicios\Cachuelo\Vitrina;
 use App\Servicios\ErrorUso;
 use App\Servicios\Imagenes;
 use Illuminate\Http\Request;
@@ -21,8 +22,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * API de Cachuelo (/api/cachuelo): perfil profesional o cliente (por su cuenta o como negocio), requerimientos de
  * trabajo, feed por cercanía, profesionales cercanos, servicios y sus solicitudes, verificación, guardados, portafolio,
- * conversaciones, propuestas, acuerdos y su ciclo, reseñas, notificaciones y reportes. Conversar es gratis; solo el profesional paga una comisión al cerrar un acuerdo (ver
- * Cachuelo\Acuerdos).
+ * catálogo del perfil, conversaciones, propuestas, acuerdos y su ciclo, reseñas, notificaciones y reportes.
+ *
+ * Los anuncios de trabajo son para quien tiene saldo en su cuenta (Cachuelo\Trabajos), pero verlos y escribir no lo gasta:
+ * solo el profesional paga una comisión, al cerrar un acuerdo (Cachuelo\Acuerdos).
  */
 class CachueloController extends Controlador
 {
@@ -197,8 +200,53 @@ class CachueloController extends Controlador
     /** Foto del portafolio: pública mientras su dueño trabaje como profesional; el navegador la guarda un día. */
     public function foto(Request $r, int $id)
     {
-        $bytes = Portafolio::imagen($r->user(), $id);
+        return $this->fotoPublica(Portafolio::imagen($r->user(), $id));
+    }
+
+    private function fotoPublica(string $bytes)
+    {
         return response($bytes, 200, ['Content-Type' => Imagenes::tipoMime($bytes), 'Cache-Control' => 'public, max-age=86400', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    // Catálogo del perfil: productos y servicios con fotos
+
+    public function catalogo(Request $r)
+    {
+        return ['articulos' => Vitrina::lista($r->user()->id)];
+    }
+
+    public function crearArticulo(Request $r)
+    {
+        return response()->json(Vitrina::guardar($this->persona($r), null, $r->all()), 201);
+    }
+
+    public function editarArticulo(Request $r, int $id)
+    {
+        return Vitrina::guardar($this->persona($r), $id, $r->all());
+    }
+
+    public function eliminarArticulo(Request $r, int $id)
+    {
+        Vitrina::eliminar($this->persona($r), $id);
+        return ['ok' => true];
+    }
+
+    /** La foto llega como cuerpo de la petición, igual que las del portafolio. */
+    public function subirFotoCatalogo(Request $r, int $id)
+    {
+        return response()->json(Vitrina::subirFoto($this->persona($r), $id, $r->getContent()), 201);
+    }
+
+    /** Un cliente pregunta por algo del catálogo: se abre la conversación con su dueño. */
+    public function preguntarArticulo(Request $r, int $id)
+    {
+        return response()->json(Vitrina::preguntar($this->persona($r), $id, $r->input('texto')), 201);
+    }
+
+    /** Foto del catálogo: pública mientras se vea el perfil de su dueño; el navegador la guarda un día. */
+    public function fotoCatalogo(Request $r, int $id)
+    {
+        return $this->fotoPublica(Vitrina::imagen($r->user(), $id));
     }
 
     // Conversaciones

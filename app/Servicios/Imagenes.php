@@ -2,19 +2,24 @@
 
 namespace App\Servicios;
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
- * Imágenes de firmas, sellos, huellas y logos.
+ * Imágenes de firmas, sellos, huellas, logos y las fotos del perfil de cada profesional.
  *
  * Con CLOUDINARY_URL se suben a Cloudinary como imágenes **privadas**: no tienen una URL pública y solo se
  * descargan con una petición firmada desde el servidor, que las entrega al navegador después de comprobar
  * el enlace del firmante o la sesión del dueño. Sin Cloudinary se guardan en el disco del hosting.
  *
- * Cada imagen se guarda como una referencia: «cld:<public_id>.<formato>» o «local:<ruta>».
+ * Las fotos del perfil (portafolio y catálogo) tienen que seguir ahí mañana. Donde el disco se borra al reiniciar, como en
+ * el plan gratuito de Render, y sin Cloudinary, se guardan en la base de datos («fotos_en_base» en config/autograflow.php).
+ *
+ * Cada imagen se guarda como una referencia: «cld:<public_id>.<formato>», «local:<ruta>» o «bd:<id>».
  */
 class Imagenes
 {
@@ -22,6 +27,23 @@ class Imagenes
     {
         $c = config('autograflow.cloudinary');
         return $c['nube'] !== '' && $c['clave'] !== '' && $c['secreto'] !== '';
+    }
+
+    /** Guarda una foto del perfil: como las demás, pero donde el disco se borra al reiniciar va a la base de datos. */
+    public static function guardarDuradera(string $bytes, string $carpeta): string
+    {
+        if (self::cloudinaryActivo() || ! config('autograflow.fotos_en_base')) {
+            return self::guardar($bytes, $carpeta);
+        }
+        self::formato($bytes);
+        $datos = base64_encode($bytes);
+        // Con un tope: si las fotos llenaran la base, la app dejaría de guardar todo lo demás.
+        $tope = (int) config('autograflow.fotos_en_base_mb') * 1024 * 1024;
+        if ((int) DB::table('imagenes')->sum('bytes') + strlen($datos) > $tope) {
+            Log::warning('Las fotos del perfil llegaron al tope de la base de datos (FOTOS_EN_BASE_MB): configura CLOUDINARY_URL.');
+            throw new ErrorUso('Por ahora no hay espacio para más fotos. Inténtalo más adelante.', 507);
+        }
+        return 'bd:'.DB::table('imagenes')->insertGetId(['carpeta' => $carpeta, 'datos' => $datos, 'bytes' => strlen($datos), 'created_at' => now()]);
     }
 
     /** Guarda una imagen (bytes PNG o JPG) y devuelve su referencia. */
@@ -55,6 +77,9 @@ class Imagenes
         if (str_starts_with($ref, 'local:')) {
             return Storage::disk('local')->get(substr($ref, 6)) ?? throw new RuntimeException('Imagen no encontrada');
         }
+        if (str_starts_with($ref, 'bd:')) {
+            return base64_decode(DB::table('imagenes')->where('id', (int) substr($ref, 3))->value('datos') ?? throw new RuntimeException('Imagen no encontrada'));
+        }
         if (! str_starts_with($ref, 'cld:')) {
             throw new RuntimeException('Referencia de imagen inválida');
         }
@@ -76,6 +101,10 @@ class Imagenes
         }
         if (str_starts_with($ref, 'local:')) {
             Storage::disk('local')->delete(substr($ref, 6));
+            return;
+        }
+        if (str_starts_with($ref, 'bd:')) {
+            DB::table('imagenes')->where('id', (int) substr($ref, 3))->delete();
             return;
         }
         if (str_starts_with($ref, 'cld:') && self::cloudinaryActivo()) {

@@ -35,7 +35,7 @@
 @media (max-width: 560px) { .recargar > .primary { width: 100%; min-width: 0; } }
 
 /* Tarifas */
-.tarifas { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+.tarifas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 20px 28px; }
 .tarifas h3 { margin: 0 0 8px; font-size: 15px; }
 .tarifasLista { list-style: none; margin: 0; padding: 0; }
 .tarifasLista li { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -45,6 +45,10 @@
 .tarifasGratis { list-style: none; margin: 0 0 10px; padding: 0; font-size: 14px; }
 .tarifasGratis li { display: flex; gap: 8px; padding: 4px 0; }
 .tarifasGratis li::before { content: "✓"; color: var(--verdeInk); font-weight: 700; }
+/* Lo que da tener saldo: no se gasta, así que va aparte de los cobros, a todo el ancho */
+.tarifasConSaldo { grid-column: 1 / -1; padding: 16px 18px; border-radius: 12px; background: var(--verdeBg); }
+.tarifasConSaldo .tarifasGratis { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 20px; }
+.tarifasConSaldo p { margin: 0; }
 
 .logoCuenta { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .logoVista { width: 180px; height: 80px; border: 1px dashed #cfc6e3; border-radius: 10px; display: grid; place-items: center; background: #fff; }

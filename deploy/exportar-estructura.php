@@ -20,10 +20,10 @@ sort($archivos);
 if ($archivos !== $aplicadas) { throw new RuntimeException('Las migraciones locales no coinciden con las aplicadas. Ejecuta migrate antes de exportar.'); }
 $tablas = array_map(fn ($t) => array_values((array) $t)[0], $conexion->select('SHOW FULL TABLES WHERE Table_type = ?', ['BASE TABLE']));
 sort($tablas);
-$sql = "-- AutograFlow + Cachuelo - instalación nueva de producción, 23 de diciembre de 2026.\n";
+$sql = "-- AutograFlow + Cachuelo - instalación nueva de producción, 30 de diciembre de 2026.\n";
 $sql .= "-- Importar SOLO en una base VACÍA de MySQL/MariaDB seleccionada en phpMyAdmin.\n";
 $sql .= "-- Después importa deploy/lugares-de-cachuelo.sql.gz: el catálogo de lugares de Cachuelo no va aquí.\n";
-$sql .= "-- Incluye saldo, Cachuelo (trabajos, portafolio, mensajes, acuerdos, reseñas, notificaciones y reportes), referidos,\n";
+$sql .= "-- Incluye saldo, Cachuelo (trabajos, servicios, portafolio, catálogo, mensajes, acuerdos, reseñas y reportes), referidos,\n";
 $sql .= "-- Libro de Reclamaciones y guía de introducción.\n";
 $sql .= "-- Sin usuarios, contraseñas, documentos, reclamos, pagos ni sesiones locales.\n";
 $sql .= "-- No usar para actualizar una base con datos: ejecutar php artisan migrate --force.\n\n";

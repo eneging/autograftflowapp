@@ -41,7 +41,7 @@ class Portafolio
         if (DB::table('portafolio')->where('user_id', $u->id)->count() >= self::MAX_FOTOS) {
             throw new ErrorUso('Tu portafolio ya tiene '.self::MAX_FOTOS.' fotos: quita alguna para subir otra.', 409);
         }
-        $ref = Imagenes::guardar($bytes, "portafolio/{$u->id}");
+        $ref = Imagenes::guardarDuradera($bytes, "portafolio/{$u->id}");
         $orden = (int) DB::table('portafolio')->where('user_id', $u->id)->max('orden') + 1;
         $id = DB::table('portafolio')->insertGetId(['user_id' => $u->id, 'imagen' => $ref, 'titulo' => Texto::linea($titulo, 80) ?: null,
             'orden' => $orden, 'created_at' => now(), 'updated_at' => now()]);
@@ -85,7 +85,8 @@ class Portafolio
     /**
      * Perfil público de un profesional o negocio: lo que muestra su página («/p/:id»). Sin teléfono ni coordenadas; la
      * dirección, solo si la hizo pública. Con sesión y ubicación, la distancia hasta el centro de su lugar. Un negocio
-     * sin verificar solo lo ve su dueño (con el aviso de por qué los demás no lo ven).
+     * sin verificar solo lo ve su dueño (con el aviso de por qué los demás no lo ven). Su catálogo de productos y servicios
+     * (Cachuelo\Vitrina) solo se ve aquí.
      */
     public static function perfilPublico(?User $quien, int $id): array
     {
@@ -103,6 +104,7 @@ class Portafolio
             'tipo' => $p->tipo ?? 'persona', 'horario' => $p->horario,
             'direccion' => $p->direccion_visible === 'publica' ? $p->direccion : null,
             'servicios' => Servicios::delProveedor($id),
+            'catalogo' => Vitrina::lista($id),
             'aviso' => $mio ? Servicios::porQueNoSeVen($quien) : null,
             'oficio' => $p->oficio, 'rubro' => $p->rubro, 'tarifaDesde' => $p->tarifa_desde === null ? null : (float) $p->tarifa_desde,
             'sobreMi' => $p->sobre_mi, 'habilidades' => json_decode($p->habilidades ?? '[]', true) ?: [], 'lugarTexto' => $p->lugar_texto,

@@ -107,12 +107,20 @@ Route::prefix('api')->middleware(CabeceraAutograFlow::class)->group(function () 
         Route::get('servicios/{id}', 'servicio')->whereNumber('id')->middleware('throttle:120,1,cch-ver');
         Route::get('profesionales/{id}', 'profesional')->whereNumber('id')->middleware('throttle:120,1,cch-ver');
         Route::get('portafolio/{id}/imagen', 'foto')->whereNumber('id')->middleware('throttle:240,1,cch-fotos');
+        Route::get('catalogo/fotos/{id}/imagen', 'fotoCatalogo')->whereNumber('id')->middleware('throttle:400,1,cch-fotos-catalogo');
         Route::get('profesionales/{id}/resenas', 'resenasDe')->whereNumber('id')->middleware('throttle:60,1,cch-resenas');
         Route::middleware(ConSesion::class)->group(function () {
             Route::get('portafolio', 'portafolio');
             Route::post('portafolio', 'subirFoto')->middleware('throttle:30,1,cch-portafolio');
             Route::put('portafolio/{id}', 'titularFoto')->whereNumber('id');
             Route::delete('portafolio/{id}', 'quitarFoto')->whereNumber('id');
+            // El catálogo del perfil: productos y servicios con fotos (solo se ven en el perfil público)
+            Route::get('catalogo', 'catalogo');
+            Route::post('catalogo', 'crearArticulo')->middleware('throttle:40,1,cch-catalogo');
+            Route::put('catalogo/{id}', 'editarArticulo')->whereNumber('id')->middleware('throttle:60,1,cch-catalogo');
+            Route::delete('catalogo/{id}', 'eliminarArticulo')->whereNumber('id');
+            Route::post('catalogo/{id}/fotos', 'subirFotoCatalogo')->whereNumber('id')->middleware('throttle:60,1,cch-subir-catalogo');
+            Route::post('catalogo/{id}/preguntar', 'preguntarArticulo')->whereNumber('id')->middleware('throttle:20,1,cch-empezar');
             Route::get('perfil', 'perfil');
             Route::put('perfil', 'guardarPerfil')->middleware('throttle:30,1,cch-perfil');
             Route::post('trabajos', 'publicar')->middleware('throttle:20,1,cch-publicar');

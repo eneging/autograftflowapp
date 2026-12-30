@@ -4,7 +4,7 @@ import { TARIFAS, alcanzaPara, costoEnvio, formatoPrecio, type EstadoSaldo, type
 import { ErrorApi, plataforma, urls, type TarifasServidor } from "./api";
 import { fechaHora } from "./Panel";
 import { usarSesion } from "./sesion";
-import { VentanaLegal } from "../componentes/Legal";
+import { TITULAR, VentanaLegal } from "../componentes/Legal";
 
 /*
  * Saldo de la cuenta (reemplaza a los planes): se recarga cuando se quiere y se descuenta solo lo que usa el servidor.
@@ -23,7 +23,7 @@ const soloFecha = (iso: string) => fechaHora(iso).slice(0, 10);
 let consultaTarifas: Promise<TarifasServidor> | null = null;
 /**
  * Moneda del servidor y si los pagos en línea están activos (una sola consulta por carga de la página). Los montos
- * salen de TARIFAS; mientras llega la respuesta se usa la moneda de la sesión.
+ * salen de TARIFAS; mientras llega la respuesta se usa la moneda de la sesión y de los pagos aún no se sabe (undefined).
  */
 export function usarTarifas() {
   const { usuario } = usarSesion();
@@ -34,7 +34,7 @@ export function usarTarifas() {
     consultaTarifas.then((r) => { if (vivo) setT(r); }).catch(() => {});
     return () => { vivo = false; };
   }, []);
-  return { moneda: t?.moneda ?? usuario?.moneda ?? "PEN", pagosActivos: t?.pagosActivos ?? false };
+  return { moneda: t?.moneda ?? usuario?.moneda ?? "PEN", pagosActivos: t?.pagosActivos };
 }
 
 /** Monto sugerido para cubrir lo que falta: el primer monto fijo que alcance, o lo que falta redondeado (dentro del rango). */
@@ -44,7 +44,10 @@ function sugerir(falta: number | null) {
   return montos.find((m) => m >= falta) ?? Math.min(maximo, Math.max(minimo, Math.ceil(falta)));
 }
 
-/** Recargar: montos sugeridos o uno libre; lleva a pagar a la página segura de Mercado Pago. */
+/**
+ * Recargar: montos sugeridos o uno libre; lleva a pagar a la página segura de Mercado Pago. Mientras los pagos en línea no
+ * estén activos en el servidor, la recarga se pide por correo y se suma a mano.
+ */
 export function Recargar({ moneda, pagosActivos, falta = null }: { moneda: string; pagosActivos: boolean; falta?: number | null }) {
   const { montos, minimo, maximo } = TARIFAS.recargas;
   const [elegido, setElegido] = useState<number | "otro">(() => sugerir(falta));
@@ -52,6 +55,7 @@ export function Recargar({ moneda, pagosActivos, falta = null }: { moneda: strin
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState("");
   const [legal, setLegal] = useState(false);
+  const { usuario } = usarSesion();
   const monto = elegido === "otro" ? Number(otro.replace(",", ".")) : elegido;
   const valido = Number.isFinite(monto) && monto >= minimo && monto <= maximo && /^\d+([.,]\d{1,2})?$/.test(elegido === "otro" ? otro.trim() : String(monto));
   async function pagar() {
@@ -84,25 +88,41 @@ export function Recargar({ moneda, pagosActivos, falta = null }: { moneda: strin
           <input type="text" inputMode="decimal" autoFocus placeholder={`Por ejemplo ${montos[2] ?? 20}`} value={otro} onChange={(e) => setOtro(e.target.value)} />
         </label>
       )}
-      <button type="button" className="primary" disabled={enviando || !valido} onClick={pagar}>
-        {enviando ? "Abriendo Mercado Pago…" : valido ? `Recargar ${formatoPrecio(monto, moneda)} con Mercado Pago →` : "Elige un monto"}
-      </button>
+      {!valido || pagosActivos
+        ? <button type="button" className="primary" disabled={enviando || !valido} onClick={pagar}>
+          {enviando ? "Abriendo Mercado Pago…" : valido ? `Recargar ${formatoPrecio(monto, moneda)} con Mercado Pago →` : "Elige un monto"}
+        </button>
+        : <a className="boton primary" href={correoRecarga(formatoPrecio(monto, moneda), usuario?.email)}>✉️ Escríbenos para recargar {formatoPrecio(monto, moneda)}</a>}
       {error && <div className="afAlerta" role="alert">{error}</div>}
       <p className="demoNote">
-        🔒 Pagas en la página segura de <strong>Mercado Pago</strong> (tarjeta, Yape y otros medios). El saldo se suma al confirmarse el pago y <strong>no vence</strong>;
-        no se cobra nada cada mes. <a href="#" onClick={(e) => { e.preventDefault(); setLegal(true); }}>Ver Términos</a>.
-        {!pagosActivos && " Los pagos en línea aún no están activados en este servidor: escríbenos y recargamos tu saldo manualmente (Yape, Plin o transferencia)."}
+        {pagosActivos
+          ? <>🔒 Pagas en la página segura de <strong>Mercado Pago</strong> (tarjeta, Yape y otros medios). El saldo se suma al confirmarse el pago y <strong>no vence</strong>;
+            no se cobra nada cada mes.</>
+          : <>Por ahora las recargas se hacen a mano: escríbenos a <strong>{TITULAR.correo}</strong> con el monto, te decimos cómo pagar (Yape, Plin o transferencia) y sumamos
+            tu saldo. <strong>No vence</strong> y no se cobra nada cada mes.</>}
+        {" "}<a href="#" onClick={(e) => { e.preventDefault(); setLegal(true); }}>Ver Términos</a>.
       </p>
       {legal && <VentanaLegal tipo="terminos" alCerrar={() => setLegal(false)} />}
     </div>
   );
 }
 
-/** Lo que cuesta cada herramienta y lo que es gratis (portada y «Mi saldo»). */
+/** El correo para pedir una recarga a mano, ya escrito. */
+function correoRecarga(monto: string, cuenta?: string) {
+  const cuerpo = `Hola, quiero recargar ${monto} de saldo.${cuenta ? `\nMi cuenta: ${cuenta}` : ""}`;
+  return `mailto:${TITULAR.correo}?subject=${encodeURIComponent("Recarga de saldo")}&body=${encodeURIComponent(cuerpo)}`;
+}
+
+/** Lo que da tener saldo, lo que cuesta cada herramienta y lo que es gratis («Tarifas» y «Mi saldo»). */
 export function TablaTarifas({ moneda }: { moneda: string }) {
   const c = TARIFAS.cobros, com = TARIFAS.comision;
   return (
     <div className="tarifas">
+      <section className="tarifasConSaldo">
+        <h3>Con saldo en tu cuenta, si buscas cachuelos</h3>
+        <ul className="tarifasGratis">{TARIFAS.conSaldo.map((x) => <li key={x}>{x}</li>)}</ul>
+        <p className="small">Por esto no se descuenta nada: basta con tener saldo, recargado o de regalo.</p>
+      </section>
       <section>
         <h3>Se descuenta de tu saldo</h3>
         <ul className="tarifasLista">
@@ -269,7 +289,7 @@ export function SaldoPanel({ estado }: { estado: EstadoSaldo | null }) {
 export function EnlaceRecargar({ error, chico = true }: { error: unknown; chico?: boolean }) {
   const s = error instanceof ErrorApi ? error.saldo : null;
   if (!s) return null;
-  return <Link className={`boton primary ${chico ? "botonChico" : ""}`} to={`/app/saldo?falta=${s.falta}`}>Recargar saldo</Link>;
+  return <Link className={`boton primary ${chico ? "botonChico" : ""}`} to={s.falta > 0 ? `/app/saldo?falta=${s.falta}` : "/app/saldo#recargar"}>Recargar saldo</Link>;
 }
 
 /** Logo propio: aparece a los firmantes y en el certificado de firmas (incluido para todas las cuentas). */

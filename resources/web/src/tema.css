@@ -64,7 +64,8 @@ p, .small, small { color: var(--muted); }
 .centro { text-align: center; }
 .bloque { display: block; }
 a { color: var(--accent); text-decoration-color: rgba(var(--accentRgb), .4); }
-main { max-width: 960px; margin: 0 auto; padding: 32px 40px 64px; }
+/* width: en la columna de la barra lateral, sin él una página con poco contenido se encoge a lo que mide su texto. */
+main { width: 100%; max-width: 960px; margin: 0 auto; padding: 32px 40px 64px; }
 main.mainAncho { max-width: none; padding: 16px 20px 40px; }
 main.mainPortada { max-width: none; margin: 0; padding: 0; }
 #loading { color: var(--muted); }

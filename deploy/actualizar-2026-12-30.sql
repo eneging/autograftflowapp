@@ -1,4 +1,4 @@
--- AutograFlow + Cachuelo: actualización del 2026-12-23 para phpMyAdmin (hosting sin Terminal).
+-- AutograFlow + Cachuelo: actualización del 2026-12-30 para phpMyAdmin (hosting sin Terminal).
 -- Con Terminal no hace falta: basta «php artisan migrate --force».
 --
 -- 1. RESPALDA LA BASE antes (cPanel → Copias de seguridad, o phpMyAdmin → Exportar).
@@ -602,11 +602,35 @@ PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
 INSERT INTO `migrations` (`migration`, `batch`) SELECT '2026_12_23_000002_servicios_de_cachuelo', @af_lote FROM DUAL
   WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE `migration` = '2026_12_23_000002_servicios_de_cachuelo');
 
+-- ====================================================================================================
+-- 2026_12_30_000001_catalogo_del_perfil_y_fotos
+CREATE TABLE IF NOT EXISTS `vitrina` (`id` bigint unsigned not null auto_increment primary key, `user_id` bigint unsigned not null, `tipo` varchar(10) not null default 'producto', `titulo` varchar(100) not null, `descripcion` text not null, `precio` decimal(10, 2) null, `precio_desde` tinyint(1) not null default '0', `orden` smallint unsigned not null default '0', `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vitrina' AND CONSTRAINT_NAME = 'vitrina_user_id_foreign' AND CONSTRAINT_TYPE = 'FOREIGN KEY'),
+  'alter table `vitrina` add constraint `vitrina_user_id_foreign` foreign key (`user_id`) references `users` (`id`) on delete cascade',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vitrina' AND INDEX_NAME = 'vitrina_user_id_orden_index'),
+  'alter table `vitrina` add index `vitrina_user_id_orden_index`(`user_id`, `orden`)',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+CREATE TABLE IF NOT EXISTS `vitrina_fotos` (`id` bigint unsigned not null auto_increment primary key, `articulo_id` bigint unsigned not null, `imagen` varchar(300) not null, `orden` smallint unsigned not null default '0', `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vitrina_fotos' AND CONSTRAINT_NAME = 'vitrina_fotos_articulo_id_foreign' AND CONSTRAINT_TYPE = 'FOREIGN KEY'),
+  'alter table `vitrina_fotos` add constraint `vitrina_fotos_articulo_id_foreign` foreign key (`articulo_id`) references `vitrina` (`id`) on delete cascade',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+SET @af = IF(NOT EXISTS(SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vitrina_fotos' AND INDEX_NAME = 'vitrina_fotos_articulo_id_orden_index'),
+  'alter table `vitrina_fotos` add index `vitrina_fotos_articulo_id_orden_index`(`articulo_id`, `orden`)',
+  'DO 0');
+PREPARE af FROM @af; EXECUTE af; DEALLOCATE PREPARE af;
+CREATE TABLE IF NOT EXISTS `imagenes` (`id` bigint unsigned not null auto_increment primary key, `carpeta` varchar(100) not null, `datos` longtext not null, `bytes` int unsigned not null, `created_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+INSERT INTO `migrations` (`migration`, `batch`) SELECT '2026_12_30_000001_catalogo_del_perfil_y_fotos', @af_lote FROM DUAL
+  WHERE NOT EXISTS (SELECT 1 FROM `migrations` WHERE `migration` = '2026_12_30_000001_catalogo_del_perfil_y_fotos');
+
 SET SESSION sql_mode = @af_modo;
 
 -- Resultado: «migraciones_que_faltan» debe ser 0. «lugares» llega a 48282 al importar el archivo de lugares.
 SELECT
-  11 - (SELECT COUNT(*) FROM `migrations` WHERE `migration` IN ('2026_10_26_000001_textos_de_ex_trae', '2026_10_28_000001_perfil_y_comprobantes', '2026_11_13_000001_suscripcion_basico', '2026_11_13_000002_foto_de_rostro', '2026_12_22_000001_saldo_en_lugar_de_planes', '2026_12_22_000002_base_de_cachuelo', '2026_12_22_000003_portafolio_de_cachuelo', '2026_12_22_000004_mensajes_y_acuerdos_de_cachuelo', '2026_12_22_000005_ciclo_resenas_notificaciones_y_reportes', '2026_12_23_000001_quitar_columnas_de_los_planes', '2026_12_23_000002_servicios_de_cachuelo')) AS migraciones_que_faltan,
+  12 - (SELECT COUNT(*) FROM `migrations` WHERE `migration` IN ('2026_10_26_000001_textos_de_ex_trae', '2026_10_28_000001_perfil_y_comprobantes', '2026_11_13_000001_suscripcion_basico', '2026_11_13_000002_foto_de_rostro', '2026_12_22_000001_saldo_en_lugar_de_planes', '2026_12_22_000002_base_de_cachuelo', '2026_12_22_000003_portafolio_de_cachuelo', '2026_12_22_000004_mensajes_y_acuerdos_de_cachuelo', '2026_12_22_000005_ciclo_resenas_notificaciones_y_reportes', '2026_12_23_000001_quitar_columnas_de_los_planes', '2026_12_23_000002_servicios_de_cachuelo', '2026_12_30_000001_catalogo_del_perfil_y_fotos')) AS migraciones_que_faltan,
   (SELECT COUNT(*) FROM `movimientos` WHERE `tipo` = 'conversion') AS cuentas_convertidas_a_saldo,
   (SELECT COUNT(*) FROM `bonos` WHERE `origen` = 'bienvenida') AS bonos_de_bienvenida,
   (SELECT COUNT(*) FROM `lugares`) AS lugares;

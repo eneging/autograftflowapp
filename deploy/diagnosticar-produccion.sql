@@ -19,7 +19,7 @@ PREPARE af_consulta FROM @af_diagnostico;
 EXECUTE af_consulta;
 DEALLOCATE PREPARE af_consulta;
 
--- Planes de pago que pasarán a saldo con actualizar-2026-12-23.sql (si las columnas de los planes todavía existen).
+-- Planes de pago que pasarán a saldo con actualizar-2026-12-30.sql (si las columnas de los planes todavía existen).
 SET @af_diagnostico = IF(
     EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cuentas' AND COLUMN_NAME = 'plan_vence'),
     'SELECT plan, COUNT(*) AS cuentas, SUM(plan_vence > UTC_TIMESTAMP()) AS con_plan_vigente, SUM(creditos > 0) AS con_documentos_comprados, SUM(GREATEST(creditos, 0)) AS documentos_comprados FROM cuentas GROUP BY plan ORDER BY plan',

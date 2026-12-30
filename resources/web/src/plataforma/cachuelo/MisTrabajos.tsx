@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ACUERDO_VIGENTE, CON_CANTIDAD, UNIDADES, type AcuerdoFila, type EstadoAcuerdo, type Trabajo } from "../../../../shared/cachuelo";
+import { ACUERDO_VIGENTE, CON_CANTIDAD, UNIDADES, type AcuerdoFila, type EstadoAcuerdo, type RespuestaGuardados, type Trabajo } from "../../../../shared/cachuelo";
 import { Avatar } from "../../componentes/Avatar";
 import { cachuelo } from "../api";
+import { SinSaldo } from "./anuncios";
 import { TarjetaTrabajo, Vacio, hace } from "./comun";
 import { BotonReportar, Estrellas, FormResena, HojaCachuelo } from "./confianza";
 import "../perfil.css";
@@ -21,13 +22,14 @@ export function MisTrabajos() {
   const [p, setP] = useSearchParams();
   const pestana: Pestana = PESTANAS.find((x) => x === p.get("ver")) ?? "publicados";
   const [mios, setMios] = useState<Trabajo[] | null>(null);
-  const [guardados, setGuardados] = useState<Trabajo[] | null>(null);
+  // Sin saldo en la cuenta no se ven los guardados (son anuncios), pero no se pierden: «total» dice cuántos hay.
+  const [guardados, setGuardados] = useState<RespuestaGuardados | null>(null);
   const [acuerdos, setAcuerdos] = useState<AcuerdoFila[] | null>(null);
   const [error, setError] = useState("");
   const [ocupado, setOcupado] = useState<number | null>(null);
   useEffect(() => {
     cachuelo.misTrabajos().then((r) => setMios(r.trabajos)).catch((e) => setError((e as Error).message));
-    cachuelo.guardados().then((r) => setGuardados(r.trabajos)).catch(() => setGuardados([]));
+    cachuelo.guardados().then(setGuardados).catch(() => setGuardados({ trabajos: [], total: 0, bloqueo: null }));
     cachuelo.acuerdos().then((r) => setAcuerdos(r.acuerdos)).catch(() => setAcuerdos([]));
   }, []);
 
@@ -49,11 +51,11 @@ export function MisTrabajos() {
   // Publicados: abiertos y con un acuerdo en marcha. Cerrados: los que se cerraron y los que ya se hicieron.
   const abiertos = mios?.filter((t) => t.estado === "publicado" || t.estado === "acordado") ?? null;
   const cerrados = mios?.filter((t) => t.estado === "cerrado" || t.estado === "completado") ?? null;
-  const lista = pestana === "publicados" ? abiertos : pestana === "cerrados" ? cerrados : pestana === "guardados" ? guardados : null;
+  const lista = pestana === "publicados" ? abiertos : pestana === "cerrados" ? cerrados : pestana === "guardados" ? guardados?.trabajos : null;
   const vigentes = acuerdos?.filter((a) => ACUERDO_VIGENTE.includes(a.estado) || a.puedoResenar).length;
   const pestanas: [Pestana, string, number | undefined][] = [
     ["publicados", "Publicados", abiertos?.length], ["acuerdos", "🤝 Acuerdos", vigentes],
-    ["cerrados", "Cerrados", cerrados?.length], ["guardados", "♥ Guardados", guardados?.length],
+    ["cerrados", "Cerrados", cerrados?.length], ["guardados", "♥ Guardados", guardados?.total],
   ];
 
   return (
@@ -83,7 +85,9 @@ export function MisTrabajos() {
         : !lista ? <p id="loading">Cargando…</p>
           : !lista.length
             ? pestana === "guardados"
-              ? <Vacio icono="♡" titulo="Aún no guardas trabajos" texto="Toca ♡ en un trabajo para tenerlo aquí."><Link className="boton" to="/app/explorar">Explorar trabajos</Link></Vacio>
+              ? guardados?.bloqueo === "saldo" && guardados.total > 0
+                ? <SinSaldo titulo={guardados.total === 1 ? "Tienes 1 trabajo guardado" : `Tienes ${guardados.total} trabajos guardados`} />
+              : <Vacio icono="♡" titulo="Aún no guardas trabajos" texto="Toca ♡ en un trabajo para tenerlo aquí."><Link className="boton" to="/app/explorar">Explorar trabajos</Link></Vacio>
               : pestana === "cerrados"
                 ? <Vacio icono="📦" titulo="No tienes trabajos cerrados" texto="Aquí quedan los trabajos completados y las publicaciones que cerraste." />
                 : <Vacio icono="📣" titulo="No tienes publicaciones abiertas" texto="Publica lo que necesitas: es gratis y lo verán los profesionales de tu zona.">
@@ -92,7 +96,7 @@ export function MisTrabajos() {
             : <div className="cchLista">
               {lista.map((t) => (
                 <TarjetaTrabajo key={t.id} t={t} compacta razones={false}
-                  alGuardar={pestana === "guardados" ? (si) => { if (!si) setGuardados((x) => x?.filter((y) => y.id !== t.id) ?? null); } : undefined}
+                  alGuardar={pestana === "guardados" ? (si) => { if (!si) setGuardados((x) => x && { ...x, trabajos: x.trabajos.filter((y) => y.id !== t.id), total: x.total - 1 }); } : undefined}
                   pie={t.esMio && (
                     <>
                       {t.solicitud

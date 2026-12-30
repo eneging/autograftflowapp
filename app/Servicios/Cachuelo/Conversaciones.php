@@ -5,6 +5,7 @@ namespace App\Servicios\Cachuelo;
 use App\Models\User;
 use App\Servicios\ErrorUso;
 use App\Servicios\Fechas;
+use App\Servicios\Geo;
 use App\Servicios\ImagenInvalida;
 use App\Servicios\Imagenes;
 use App\Servicios\Saldo;
@@ -17,7 +18,7 @@ use Illuminate\Support\Str;
 /**
  * Conversaciones de Cachuelo: una por trabajo y profesional. La empieza el profesional al postular a un trabajo
  * publicado, el cliente al invitar a un profesional a uno de sus trabajos o al solicitar un servicio (Cachuelo\Servicios:
- * un trabajo privado que solo ven las dos partes). Conversar es gratis.
+ * un trabajo privado que solo ven las dos partes). Conversar es gratis: postular pide tener saldo, pero no lo gasta.
  *
  * La página consulta cada pocos segundos (?desde=último id): el hosting compartido no tiene WebSockets.
  * Las propuestas y los acuerdos están en Cachuelo\Acuerdos.
@@ -64,6 +65,10 @@ class Conversaciones
             }
             throw new ErrorUso('Completa tu perfil de profesional (oficio, rubro y lugar) para escribirle al cliente.', 409, [], ['perfil' => 'profesional']);
         }
+        // Los anuncios son para quien tiene saldo, también si llegó por un enlace compartido.
+        if (! Saldo::veAnuncios((int) $u->cuenta_id)) {
+            throw Saldo::sinSaldoParaAnuncios();
+        }
         $texto = self::textoMensaje($texto, false);
         self::limiteDiario($u);
         return self::crear($t, (int) $t->user_id, $u->id, 'profesional',
@@ -95,10 +100,24 @@ class Conversaciones
             '✉️ '.Validar::nombreCorto($u->name).' te invitó a su trabajo «'.$t->titulo.'»');
     }
 
-    /** La conversación de una solicitud de servicio (Servicios::solicitar), dentro de su transacción. */
-    public static function abrirSolicitud(object $t, User $cliente, int $proveedorId, string $aviso, string $texto, string $titulo): array
+    /**
+     * Una solicitud privada del cliente a una sola persona, por un servicio (Servicios::solicitar) o por algo de su catálogo
+     * (Vitrina::preguntar): un trabajo que nadie más ve, dirigido a ella, y su conversación con el pedido ($texto) como primer
+     * mensaje. $trabajo: título, rubro, modalidad, precio de referencia… $aviso: cómo empieza el chat; $campana: lo que le llega.
+     */
+    public static function abrirSolicitud(User $cliente, int $proveedorId, string $proveedor, array $trabajo, array $ubicacion, string $alcance,
+        string $aviso, string $texto, string $campana): array
     {
-        return self::crear($t, (int) $cliente->id, $proveedorId, 'cliente', $aviso, (int) $cliente->id, $texto, $titulo);
+        self::limiteDiario($cliente);
+        return DB::transaction(function () use ($cliente, $proveedorId, $proveedor, $trabajo, $ubicacion, $alcance, $aviso, $texto, $campana) {
+            $id = DB::table('trabajos')->insertGetId([
+                ...$trabajo, 'user_id' => $cliente->id, 'descripcion' => $texto, 'tipo' => 'ocasional', ...Geo::columnas($ubicacion),
+                'alcance' => $alcance, 'area_id' => Geo::ancestro($ubicacion['placeId'], $alcance)->id,
+                'alcance_texto' => mb_substr("Solicitud a {$proveedor}", 0, 200), 'direccion_visible' => 'acuerdo',
+                'estado' => 'publicado', 'privado' => true, 'dirigido_a' => $proveedorId, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            return self::crear(DB::table('trabajos')->find($id), (int) $cliente->id, $proveedorId, 'cliente', $aviso, (int) $cliente->id, $texto, $campana);
+        });
     }
 
     /** Crea la conversación con su aviso y el primer mensaje, y le avisa a la otra persona en la campana ($titulo). */
@@ -124,17 +143,17 @@ class Conversaciones
 
     /**
      * Perfil de profesional completo: oficio, rubro y lugar (lo mismo que pide la página para aparecer en «cerca de ti»).
-     * Un profesional suspendido no recibe invitaciones, y un negocio necesita estar verificado para postular o recibirlas.
+     * Un profesional suspendido no recibe invitaciones ni se ve su catálogo, y un negocio necesita estar verificado.
      */
-    private static function esProfesional(int $userId): bool
+    public static function esProfesional(int $userId): bool
     {
         return DB::table('perfiles_cachuelo as p')->join('users as u', 'u.id', '=', 'p.user_id')->where('p.user_id', $userId)->where('p.modo', 'profesional')
             ->whereNotNull('p.oficio')->whereNotNull('p.rubro')->whereNotNull('p.place_id')->whereNull('u.cachuelo_suspendido_en')
             ->where(fn ($w) => $w->where('p.tipo', '!=', 'negocio')->orWhere('p.verificado', true))->exists();
     }
 
-    /** Antispam: cuántas conversaciones nuevas puede empezar una persona en 24 horas (también las solicitudes de servicios). */
-    public static function limiteDiario(User $u): void
+    /** Antispam: cuántas conversaciones nuevas puede empezar una persona en 24 horas (también las solicitudes). */
+    private static function limiteDiario(User $u): void
     {
         $max = Catalogo::limite('conversacionesPorDia');
         $hoy = DB::table('conversaciones')->where('created_at', '>=', now()->subDay())
@@ -182,7 +201,7 @@ class Conversaciones
         return self::insertar($conversacionId, null, ['tipo' => 'sistema', 'texto' => $texto], $actor);
     }
 
-    private static function textoMensaje(mixed $texto, bool $obligatorio): string
+    public static function textoMensaje(mixed $texto, bool $obligatorio): string
     {
         $max = Catalogo::limite('mensaje');
         $limpio = Texto::parrafo($texto, $max + 1);

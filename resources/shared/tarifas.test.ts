@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TARIFAS, alcanzaPara, comision, costoEnvio, formatoPrecio, type Tarifas } from "./tarifas";
+import { TARIFAS, alcanzaPara, comision, costoEnvio, formatoPrecio, veAnuncios, type Tarifas } from "./tarifas";
 
 // Los mismos casos que prueba Laravel (tests/Feature/SaldoTest.php): la página y el servidor deben cobrar lo mismo.
 describe("tarifas", () => {
@@ -60,5 +60,20 @@ describe("tarifas", () => {
     expect(comision(0.5)).toBe(0.5);
     expect(comision(1000)).toBe(40);
     expect(comision(0)).toBe(0);
+  });
+
+  // Los mismos casos que AnunciosTest (Saldo::veAnuncios).
+  it("los anuncios de trabajo se ven con cualquier saldo, y con cero no", () => {
+    expect(veAnuncios(0)).toBe(false);
+    expect(veAnuncios(-1)).toBe(false);
+    expect(veAnuncios(0.01)).toBe(true);
+    expect(veAnuncios(TARIFAS.bienvenida.monto)).toBe(true);
+  });
+
+  it("el saldo mínimo para ver anuncios se compara en centavos, y nunca es cero", () => {
+    const con = (saldoMinimo: number): Tarifas => ({ ...TARIFAS, anuncios: { ...TARIFAS.anuncios, saldoMinimo } });
+    expect(veAnuncios(0.29, con(0.3))).toBe(false);
+    expect(veAnuncios(0.1 + 0.2, con(0.3))).toBe(true);
+    expect(veAnuncios(0, con(0))).toBe(false);
   });
 });

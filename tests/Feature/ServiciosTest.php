@@ -166,6 +166,7 @@ class ServiciosTest extends TestCase
         $this->assertSame(['Notaría Quispe', 'negocio', 'Av. Larco 123', 'Lun a vie 9:00 a 18:00'], [$pub['nombre'], $pub['tipo'], $pub['direccion'], $pub['horario']]);
         $this->assertSame([$s['id']], array_column($pub['servicios'], 'id'));
         $this->assertSame('Notaría Quispe', $this->actingAs($ana)->getJson('/api/cachuelo/profesionales', self::H)->json('profesionales.0.nombre'));
+        $this->recargar($juan, 100);
         $this->actingAs($juan)->postJson("/api/cachuelo/trabajos/{$t['id']}/conversacion", [], self::H)->assertStatus(201);
 
         // Si cambia el nombre del negocio, vuelve a revisión y deja de mostrarse hasta que se apruebe otra vez.

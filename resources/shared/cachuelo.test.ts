@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CACHUELO, MODALIDADES_SERVICIO, rubro, textoPrecioServicio, unidadServicio } from "./cachuelo";
+import { CACHUELO, MODALIDADES_SERVICIO, rubro, textoPrecioArticulo, textoPrecioServicio, tipoArticulo, unidadServicio } from "./cachuelo";
 
 describe("servicios de Cachuelo", () => {
   it("el precio de un servicio, como se muestra", () => {
@@ -24,7 +24,8 @@ describe("servicios de Cachuelo", () => {
     for (const u of CACHUELO.unidadesServicio) expect(formas, u.id).toContain(u.forma);
     expect(unidadServicio("servicio")?.forma).toBe("fijo");
     expect(CACHUELO.modalidadesServicio.map((m) => m.id)).toEqual([...MODALIDADES_SERVICIO]);
-    expect(CACHUELO.ordenServicios.map((o) => o.id)).toEqual(["distancia", "calificacion", "precio-asc", "precio-desc", "recientes"]);
+    expect(CACHUELO.ordenServicios.map((o) => o.id)).toEqual(["recomendados", "distancia", "calificacion", "precio-asc", "precio-desc", "recientes"]);
+    expect(CACHUELO.ordenProfesionales.map((o) => o.id)).toEqual(["recomendados", "distancia", "calificacion"]);
     expect(CACHUELO.tiposPerfil.map((t) => t.id)).toEqual(["persona", "negocio"]);
   });
 
@@ -32,5 +33,24 @@ describe("servicios de Cachuelo", () => {
     const ids = CACHUELO.rubros.map((r) => r.id);
     for (const id of ["tramites", "talleres", "belleza", "mudanzas", "eventos", "mascotas"]) expect(ids).toContain(id);
     expect(ids.at(-1)).toBe("otro");
+  });
+});
+
+describe("catálogo del perfil", () => {
+  it("el precio de un producto o servicio, como se muestra", () => {
+    expect(textoPrecioArticulo(25)).toBe("S/ 25");
+    expect(textoPrecioArticulo(60, true)).toBe("Desde S/ 60");
+    expect(textoPrecioArticulo(12.5)).toBe("S/ 12.50");
+    expect(textoPrecioArticulo(0)).toBe("Gratis");
+    expect(textoPrecioArticulo(0, true)).toBe("Desde S/ 0");
+    expect(textoPrecioArticulo(null)).toBe("Consultar precio");
+    expect(textoPrecioArticulo(null, true)).toBe("Consultar precio");
+  });
+
+  it("los tipos y los límites", () => {
+    expect(CACHUELO.tiposArticulo.map((t) => t.id)).toEqual(["producto", "servicio"]);
+    expect(tipoArticulo("producto")?.nombre).toBe("Producto");
+    expect(tipoArticulo("otro")).toBeNull();
+    for (const k of ["articulos", "fotosArticulo", "descripcionArticulo", "muestraSinCuenta"] as const) expect(CACHUELO.limites[k], k).toBeGreaterThan(0);
   });
 });

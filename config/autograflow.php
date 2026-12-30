@@ -29,6 +29,11 @@ return [
         'api' => rtrim((string) env('CLOUDINARY_API_URL', 'https://api.cloudinary.com'), '/'),
     ],
 
+    // Fotos del perfil (portafolio y catálogo) sin Cloudinary: en la base de datos si el disco se borra al reiniciar. Render
+    // define RENDER=true en sus servicios; con un disco persistente ahí, FOTOS_EN_BASE=false. El tope es en MB.
+    'fotos_en_base' => (bool) env('FOTOS_EN_BASE', env('RENDER', false)),
+    'fotos_en_base_mb' => (int) env('FOTOS_EN_BASE_MB', 250),
+
     'limites' => [
         'pdf_bytes' => 20 * 1024 * 1024,
         'paginas' => 200,
